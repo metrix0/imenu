@@ -24,10 +24,10 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
-import { Trash2 as LucideTrash2, UserRound, MessageCircle } from "lucide-react";
+import { Ban, Trash2 as LucideTrash2, UserRound, MessageCircle } from "lucide-react";
 
 type CustomerMetrics = Pick<CustomerRow, "order_count" | "spending_cents" | "average_ticket_cents">;
-type CustomerSelection = Pick<CustomerRow, "name"> & { phone: string | null; chatId?: string } & Partial<CustomerMetrics>;
+type CustomerSelection = Pick<CustomerRow, "name" | "blocked"> & { phone: string | null; chatId?: string } & Partial<CustomerMetrics>;
 
 type Details = {
   customer: Pick<CustomerRow, "phone" | "name" | "address" | "opted_out_at"> | null;
@@ -74,11 +74,12 @@ export function CustomerProfileButton({ name, onClick, showTooltip = true }: { n
   );
 }
 
-export default function CustomerDetailsModal({ restaurantId, selected, open, onClose, onDelete }: {
+export default function CustomerDetailsModal({ restaurantId, selected, open, onClose, onBlock, onDelete }: {
   restaurantId: string;
   open: boolean;
   selected: CustomerSelection;
   onClose: () => void;
+  onBlock?: () => void;
   onDelete?: () => void;
 }) {
   const plus = useRestaurantPlus(restaurantId);
@@ -280,7 +281,10 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
             </>
           )}
           {phone && onDelete && (
-            <div className="flex justify-start">
+            <div className="flex flex-wrap justify-start gap-2">
+              {onBlock && <Button variant="secondary" onClick={onBlock} leftIcon={<PanelIcon icon={Ban} />}>
+                {selected.blocked ? "Desbloquear cliente" : "Bloquear cliente"}
+              </Button>}
               <Button
                 variant="secondary"
                 onClick={onDelete}

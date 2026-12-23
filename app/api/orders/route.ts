@@ -13,6 +13,7 @@ import {
 } from "@/lib/analytics/metaServer";
 import { readCookie, checkoutCookie, structuredAddress, trustCustomer, savedCheckoutProfile } from "@/lib/services/checkoutCustomer";
 import { attributeMenuOrder, menuCookie, parseMenuVisit } from "@/lib/services/menuOrdering";
+import { orderBlocked } from "@/lib/services/customerBlocks";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
 // app/api/orders/route.ts
 import { after, NextResponse } from "next/server";
@@ -400,6 +401,14 @@ export async function POST(request: Request) {
                     !uuidPattern.test(selectedTableId)))
         ) {
             throw new OrderRequestError("QR Code de mesa inválido.");
+        }
+
+        if (!isTableOrder && panel_order !== true) {
+            const phone = normalizeCustomerPhone(customer_phone);
+            if (!phone) throw new OrderRequestError("Informe o telefone com DDD.");
+            if (await orderBlocked(request, restaurantId, phone)) {
+                throw new OrderRequestError("Não foi possível concluir o pedido. Entre em contato com a loja.", 403);
+            }
         }
 
         const preorderSettings = !isTableOrder

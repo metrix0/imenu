@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { changedRoutes, checkRoutes } from './codex-routes.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 
 const helper = fileURLToPath(new URL('./codex-integrate.mjs', import.meta.url));
@@ -133,6 +134,69 @@ test('accepts menu-related changes locally without running the menu editor regre
     assert.equal(git(f.repo, 'rev-parse', 'HEAD'), integrated);
     assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.published);
     f.assertCleanAndUnlocked();
+});
+
+test('checks only changed entries, including both sides of renames and dynamic handlers', async () => {
+    const routes = changedRoutes([
+        'M', 'app/painel/clientes/page.tsx', 'M', 'components/Widget.tsx',
+        'D', 'app/api/old/route.ts', 'A', 'app/api/(extra)/orders/[id]/route.ts',
+        'M', 'app/api/orders/route.test.ts', 'A', 'app/(new)/page.tsx', 'D', 'app/(old)/page.tsx',
+    ]);
+    const calls = [];
+    await checkRoutes(routes, async (url, { method, redirect }) => {
+        calls.push([method, url, redirect]);
+        if (url.endsWith('/old')) return new Response(null, { status: 400 });
+        return method === 'OPTIONS'
+            ? new Response(null, { status: 204, headers: { Allow: 'POST, OPTIONS' } })
+            : new Response(null);
+    }, async () => {});
+    assert.deepEqual(calls, [
+        ['HEAD', 'http://localhost:3000/painel/clientes', 'manual'],
+        ['OPTIONS', 'http://localhost:3000/api/old', 'manual'],
+        ['OPTIONS', 'http://localhost:3000/api/orders/00000000-0000-4000-8000-000000000000', 'manual'],
+        ['HEAD', 'http://localhost:3000/', 'manual'],
+    ]);
+});
+
+test('retries stale HTML and connection errors, then stops immediately on registration', async () => {
+    const waits = [];
+    let calls = 0;
+    await checkRoutes(changedRoutes(['A', 'app/api/customers/blocks/route.ts']), async () => {
+        if (++calls === 1) throw new Error('offline');
+        if (calls === 2) return new Response('missing', { status: 404 });
+        return new Response(null, { status: 204, headers: { Allow: 'GET, OPTIONS' } });
+    }, async ms => waits.push(ms));
+    assert.deepEqual(waits, [300, 900]);
+});
+
+test('diagnoses stale routes after unlocking, preserving the integrated commit for a safe recheck', t => {
+    const f = fixture(t);
+    const task = path.join(path.dirname(f.repo), 'route-task');
+    git(f.repo, 'worktree', 'add', '--detach', task, f.local);
+    fs.mkdirSync(path.join(task, 'app/api/customers/blocks'), { recursive: true });
+    fs.writeFileSync(path.join(task, 'app/api/customers/blocks/route.ts'), 'export function GET() {}');
+    git(task, 'add', '.');
+    git(task, 'commit', '-m', 'Customer blocks');
+    const mock = path.join(path.dirname(f.repo), 'fetch.mjs');
+    fs.writeFileSync(mock, `
+        import fs from 'node:fs';
+        globalThis.fetch = async () => {
+            if (fs.existsSync(${JSON.stringify(path.join(f.repo, '.git/codex-integration-operation'))})) throw Error('locked');
+            return process.argv[2] === 'submit' ? new Response('html', {status:404, headers:{'content-type':'text/html'}})
+                : new Response(null, {status:204, headers:{Allow:'OPTIONS, GET'}});
+        };`);
+    const invoke = (...args) => spawnSync(process.execPath, ['--import', pathToFileURL(mock).href, helper, ...args], { cwd: task, encoding: 'utf8' });
+    const result = invoke('submit', git(task, 'rev-parse', 'HEAD'), f.local);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /customers\/blocks.*404 text\/html/);
+    assert.doesNotMatch(result.stdout, /ACCEPTED LOCALLY/);
+    f.assertCleanAndUnlocked();
+    const integrated = git(f.repo, 'rev-parse', 'HEAD');
+    assert.notEqual(integrated, f.local);
+    const retry = invoke('check-routes', integrated);
+    assert.equal(retry.status, 0, retry.stderr);
+    assert.match(retry.stdout, /Verified 1/);
+    assert.equal(git(f.repo, 'rev-parse', 'HEAD'), integrated);
 });
 
 function candidate(f, name, file = name + '.txt') {

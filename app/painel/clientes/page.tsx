@@ -11,8 +11,11 @@ import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owne
 import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
 import Pagination from "@/components/ui/Pagination";
-import { Search } from "lucide-react";
+import CustomerBlocksDialog from "@/components/restaurant-owner/clientes/CustomerBlocksDialog";
+import Button from "@/components/ui/Button";
+import { Ban, Search } from "lucide-react";
 import Badge from "@/components/ui/Badge";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Toast from "@/components/ui/Toast";
 import { formatPrice } from "@/lib/utils/formatPrice";
@@ -37,6 +40,8 @@ export default function ClientesPage() {
     [total, setTotal] = useState(0),
     [refreshKey, setRefreshKey] = useState(0);
   const [selected, setSelected] = useState<CustomerRow | null>(null);
+  const [blocks, setBlocks] = useState<CustomerRow | "list" | null>(null);
+  const displayedBlocks = useModalExitSnapshot(Boolean(blocks), blocks);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [customerToDelete, setCustomerToDelete] = useState<CustomerRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -106,7 +111,16 @@ export default function ClientesPage() {
   };
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 pb-20 pt-8 sm:px-6">
-      <PageHeader title="Clientes" description="Conheça quem compra de você e acompanhe cada relacionamento." />
+      <PageHeader title="Clientes" description="Conheça quem compra de você e acompanhe cada relacionamento."
+        rowClassName="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        actionsClassName="shrink-0"
+        actions={<Button variant="secondary" disabled={!id} leftIcon={<PanelIcon icon={Ban} />} onClick={() => setBlocks("list")}>Clientes bloqueados</Button>} />
+      {id && displayedBlocks && <CustomerBlocksDialog key={`${id}:${displayedBlocks === "list" ? "list" : displayedBlocks.phone}`}
+        dialogOpen={Boolean(blocks)} restaurantId={id} profile={displayedBlocks === "list" ? null : displayedBlocks}
+        onClose={() => setBlocks(null)} onChange={message => {
+          setToast({ message, type: "success" });
+          setRefreshKey(key => key + 1);
+        }} />}
       <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(180px,1fr)] sm:gap-4">
         <div className="min-w-0">
           <Input
@@ -261,6 +275,10 @@ export default function ClientesPage() {
           restaurantId={id}
           selected={selected}
           onClose={() => setDetailsOpen(false)}
+          onBlock={() => {
+            setDetailsOpen(false);
+            setBlocks(selected);
+          }}
           onDelete={() => {
             setCustomerToDelete(selected);
             setDetailsOpen(false);
