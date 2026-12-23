@@ -9,7 +9,7 @@ jest.mock("@/lib/auth/restaurantOwner", () => ({
 }));
 
 const id = "30000000-0000-4000-8000-000000000001";
-const body = { phone: "(11) 99999-0000", days: 7, reason: " teste " };
+const body = { phone: "(11) 99999-0000", days: 7 };
 const request = (method: string, data = body) => new NextRequest(
   `https://example.com/api/customers/blocks?restaurantId=${id}`,
   { method, body: method === "GET" ? undefined : JSON.stringify(data) },
@@ -29,7 +29,7 @@ it.each(["GET", "POST", "DELETE"])("requires store ownership for %s", async meth
 
 it("normalizes numbers and scopes both actions to the store", async () => {
   expect((await POST(request("POST"))).status).toBe(200);
-  expect(query).toHaveBeenCalledWith(expect.stringContaining("INSERT"), [id, "5511999990000", "teste", 7]);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("INSERT"), [id, "5511999990000", 7]);
   expect((await DELETE(request("DELETE"))).status).toBe(200);
   expect(query).toHaveBeenCalledWith(expect.stringContaining("DELETE"), [id, "5511999990000"]);
 });

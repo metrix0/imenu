@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { changedRoutes, checkRoutes } from './codex-routes.mjs';
 import { queueAcceptedWorktree } from './codex-cleanup.mjs';
 
 const [action = 'status', input, reviewedInput] = process.argv.slice(2);
@@ -193,7 +194,7 @@ function queueAcceptance(state) {
     } catch (error) {
         console.warn('Local acceptance succeeded, but worktree cleanup was not queued: ' + error.message);
     }
-    console.log('ACCEPTED LOCALLY ' + state.integrated + '; no remote push.');
+    accepted = state.integrated;
 }
 function assertReviewedChanges(parent, source, base) {
     if (sha(reviewedInput) !== base) fail('Local preview changed since review. Compare against current accepted preview, revalidate affected behavior outside the lock and retry submit.');
@@ -204,6 +205,8 @@ function assertReviewedChanges(parent, source, base) {
     if (overlap.length) fail('Concurrent changes overlap the candidate: ' + overlap.join(', ') + '. Reconcile and revalidate in the isolated task before submitting.');
 }
 
+let accepted;
+let verify;
 let operationClaimed = false;
 let publishQueued = false;
 try {
@@ -219,12 +222,16 @@ try {
         sha(reviewedInput);
         await waitForOperation(false);
         operationClaimed = true;
-    } else if (action !== 'status') {
+    } else if (action !== 'status' && action !== 'check-routes') {
         operationClaimed = tryOperation();
         if (!operationClaimed) fail('Another integration command is running; wait. An abandoned operation lock requires manual inspection.');
         if (action === 'begin' && pendingPublish().length) fail('Publication is queued; wait for it to finish.');
     }
-    if (action === 'status') {
+    if (action === 'check-routes') {
+        assertPreview();
+        verify = sha(input);
+        if (!ancestor(verify, head())) fail('Revision is not in local preview.');
+    } else if (action === 'status') {
         console.log(JSON.stringify({ primary, branch: branch(), head: head(), lease: fs.existsSync(lock) ? readState() : null, pendingPublish: pendingPublish() }, null, 2));
     } else if (action === 'begin' || action === 'submit') {
         const source = sha(input);
@@ -310,7 +317,7 @@ try {
             release();
         }
     } else {
-        fail('Usage: node scripts/codex-integrate.mjs status|submit <candidate-sha> <reviewed-preview-sha>|publish [tested-sha]|begin <sha>|accept <sha>|reject <sha>');
+        fail('Usage: node scripts/codex-integrate.mjs status|check-routes <integrated-sha>|submit <candidate-sha> <reviewed-preview-sha>|publish [tested-sha]|begin <sha>|accept <sha>|reject <sha>');
     }
 } catch (error) {
     console.error(error.message);
@@ -318,4 +325,20 @@ try {
 } finally {
     try { if (operationClaimed) fs.rmdirSync(operationLock); }
     finally { if (publishQueued) fs.rmSync(publishRequest, { force: true }); }
+}
+
+// Never hold the Git operation lock while waiting for hot reload.
+if (!process.exitCode && (accepted || verify)) {
+    const revision = accepted || verify;
+    try {
+        const diff = git(primary, 'diff', '--name-status', '--no-renames', '-z', revision + '^', revision, '--', 'app');
+        const routes = changedRoutes(diff.split('\0').filter(Boolean));
+        await checkRoutes(routes);
+        if (routes.length) console.log('Verified ' + routes.length + ' affected route(s) on localhost:3000.');
+        if (accepted) console.log('ACCEPTED LOCALLY ' + revision + '; no remote push.');
+    } catch (error) {
+        console.error('Local route verification failed for ' + revision + ':\n' + error.message);
+        console.error('Commit already integrated. Do not resubmit. Diagnose localhost:3000 and retry with node scripts/codex-integrate.mjs check-routes ' + revision);
+        process.exitCode = 1;
+    }
 }

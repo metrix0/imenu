@@ -19,9 +19,9 @@ async function handle(request: NextRequest) {
       if (request.method === "DELETE") {
         await unblockCustomer(id, phone);
       } else {
-        if (![0, 1, 7, 30].includes(body.days) || typeof body.reason !== "string" || body.reason.length > 200)
-          return failure("Verifique o motivo e a duração.", 400);
-        if (!await blockCustomer(id, phone, body.days, body.reason.trim()))
+        if (![0, 1, 7, 30].includes(body.days))
+          return failure("Verifique a duração.", 400);
+        if (!await blockCustomer(id, phone, body.days))
           return failure("Este número já está bloqueado.", 409);
       }
     }

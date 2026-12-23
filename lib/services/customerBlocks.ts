@@ -4,7 +4,7 @@ import { checkoutSignature, savedCheckoutProfile } from "./checkoutCustomer";
 
 export async function listCustomerBlocks(id: string) {
   const { rows } = await query(
-    `SELECT b.phone, c.name, b.created_at, b.expires_at, b.reason
+    `SELECT b.phone, c.name, b.created_at, b.expires_at
      FROM public.customer_order_blocks b
      LEFT JOIN public.customers c USING (restaurant_id, phone)
      WHERE b.restaurant_id=$1 AND (b.expires_at IS NULL OR b.expires_at>now())
@@ -13,14 +13,14 @@ export async function listCustomerBlocks(id: string) {
   return rows;
 }
 
-export async function blockCustomer(id: string, phone: string, days: number, reason: string) {
+export async function blockCustomer(id: string, phone: string, days: number) {
   const result = await query(
-    `INSERT INTO public.customer_order_blocks AS b (restaurant_id, phone, reason, expires_at)
-     VALUES ($1,$2,$3,now()+nullif($4::int,0)*interval '1 day')
+    `INSERT INTO public.customer_order_blocks AS b (restaurant_id, phone, expires_at)
+     VALUES ($1,$2,now()+nullif($3::int,0)*interval '1 day')
      ON CONFLICT (restaurant_id,phone) DO UPDATE SET
-       reason=excluded.reason, created_at=now(), expires_at=excluded.expires_at,
+       created_at=now(), expires_at=excluded.expires_at,
        ip_hash=NULL, ip_until=NULL
-     WHERE b.expires_at <= now()`, [id, phone, reason || null, days],
+     WHERE b.expires_at <= now()`, [id, phone, days],
   );
   return result.rowCount > 0;
 }
