@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import DataTable from "@/components/ui/DataTable";
 import Dropdown from "@/components/ui/Dropdown";
 import Combobox from "@/components/ui/Combobox";
+import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -20,7 +21,8 @@ const endpoint = "/api/customers/blocks";
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR");
 const label = (contact: Contact) => [contact.name, formatPhone(contact.phone)].filter(Boolean).join(" · ");
 
-export default function CustomerBlocksDialog({ restaurantId, profile, onClose, onChange }: {
+export default function CustomerBlocksDialog({ dialogOpen, restaurantId, profile, onClose, onChange }: {
+  dialogOpen: boolean;
   restaurantId: string;
   profile: Contact | null;
   onClose: () => void;
@@ -89,7 +91,7 @@ export default function CustomerBlocksDialog({ restaurantId, profile, onClose, o
     }
   }
 
-  return <Modal open onClose={() => { if (!busy) onClose(); }} height={560} fixedHeight className="!max-w-3xl max-sm:!h-[600px] max-sm:!max-h-[min(600px,calc(100dvh-24px))]" showCloseButton>
+  return <Modal open={dialogOpen} onClose={() => { if (!busy) onClose(); }} height={560} fixedHeight className="!max-w-3xl max-sm:!h-[600px] max-sm:!max-h-[min(600px,calc(100dvh-24px))]" showCloseButton>
     <div className="flex h-full flex-col gap-5 p-5 sm:p-6">
       <div>
         <h2 className="pr-7 text-lg panel-type-lg font-semibold panel-text-primary">Clientes bloqueados</h2>
@@ -121,16 +123,34 @@ export default function CustomerBlocksDialog({ restaurantId, profile, onClose, o
           onClick={() => phone && void update(phone, !!blocked)}>{blocked ? "Desbloquear" : "Bloquear"}</Button>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {(blocks || !error) && <div className="min-h-40 flex-1 overflow-y-auto">
+      {(blocks || !error) && <div className="min-h-40 flex-1 overflow-y-auto [&_table]:table-fixed max-sm:[&_thead]:sr-only
+        max-sm:[&_tbody_tr]:grid max-sm:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] max-sm:[&_tbody_tr]:items-center
+        max-sm:[&_tbody_tr]:border-b max-sm:[&_tbody_tr]:border-[#e2e5e9] max-sm:[&_tbody_tr:last-child]:border-b-0
+        max-sm:[&_tbody_tr]:gap-y-3 max-sm:[&_tbody_tr]:p-3 max-sm:[&_td]:border-b-0 max-sm:[&_td]:!p-0 max-sm:[&_td[colspan]]:col-span-2">
         <DataTable rows={blocks ?? []} loading={!blocks} rowKey={b => b.phone} emptyMessage="Nenhum cliente bloqueado."
-          columns={[{ key: "phone", label: "Bloqueios ativos", render: b => <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-auto basis-40 [overflow-wrap:anywhere]">
-              {b.name && <p className="font-medium">{b.name}</p>}
-              <p>{formatPhone(b.phone)}</p>
-              <p className="mt-1 panel-text-secondary">{date(b.created_at)} · <span className="whitespace-nowrap">{b.expires_at ? "Até " + date(b.expires_at) : "Sem prazo"}</span></p>
-            </div>
-            <Button variant="secondary" disabled={busy} onClick={() => void update(b.phone, true)}>Desbloquear</Button>
-          </div> }]} />
+          columns={[
+            {
+              key: "phone", label: "Cliente", className: "max-sm:col-span-2",
+              render: b => <div className="flex items-center gap-3">
+                <InitialsAvatar name={b.name} colorKey={b.phone} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-gray-900 panel-text-primary" title={b.name || "Sem nome"}>{b.name || "Sem nome"}</p>
+                  <p className="mt-1 whitespace-nowrap text-gray-500 panel-text-secondary">{formatPhone(b.phone)}</p>
+                </div>
+              </div>,
+            },
+            {
+              key: "period", label: "Período do bloqueio", className: "sm:w-52",
+              render: b => <>
+                <p>Desde {date(b.created_at)}</p>
+                <p className="mt-1 panel-text-secondary">{b.expires_at ? "Até " + date(b.expires_at) : "Sem prazo"}</p>
+              </>,
+            },
+            {
+              key: "actions", label: "Ação", className: "sm:w-36 text-right",
+              render: b => <Button variant="secondary" disabled={busy} onClick={() => void update(b.phone, true)}>Desbloquear</Button>,
+            },
+          ]} />
       </div>}
     </div>
   </Modal>;

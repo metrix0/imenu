@@ -15,6 +15,7 @@ import CustomerBlocksDialog from "@/components/restaurant-owner/clientes/Custome
 import Button from "@/components/ui/Button";
 import { Ban, Search } from "lucide-react";
 import Badge from "@/components/ui/Badge";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Toast from "@/components/ui/Toast";
 import { formatPrice } from "@/lib/utils/formatPrice";
@@ -40,6 +41,7 @@ export default function ClientesPage() {
     [refreshKey, setRefreshKey] = useState(0);
   const [selected, setSelected] = useState<CustomerRow | null>(null);
   const [blocks, setBlocks] = useState<CustomerRow | "list" | null>(null);
+  const displayedBlocks = useModalExitSnapshot(Boolean(blocks), blocks);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [customerToDelete, setCustomerToDelete] = useState<CustomerRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -113,7 +115,8 @@ export default function ClientesPage() {
         rowClassName="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         actionsClassName="shrink-0"
         actions={<Button variant="secondary" disabled={!id} leftIcon={<PanelIcon icon={Ban} />} onClick={() => setBlocks("list")}>Clientes bloqueados</Button>} />
-      {id && blocks && <CustomerBlocksDialog key={id} restaurantId={id} profile={blocks === "list" ? null : blocks}
+      {id && displayedBlocks && <CustomerBlocksDialog key={`${id}:${displayedBlocks === "list" ? "list" : displayedBlocks.phone}`}
+        dialogOpen={Boolean(blocks)} restaurantId={id} profile={displayedBlocks === "list" ? null : displayedBlocks}
         onClose={() => setBlocks(null)} onChange={message => {
           setToast({ message, type: "success" });
           setRefreshKey(key => key + 1);
