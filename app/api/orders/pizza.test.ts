@@ -54,6 +54,27 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 const send = (patch: Record<string, unknown> = {}) => POST(new Request("https://preview.imenuapp.com.br/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ...patch }) }));
+it("checks the signed profile and store-scoped IP before creating an order or charging Pix", async () => {
+    const secret = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "local-test-secret";
+    try {
+        const saved = trustCustomer(NextResponse.json({}), restaurant, "11988880000");
+        (query as jest.Mock).mockResolvedValueOnce({ rows: [{ blocked: true }] });
+        const response = await POST(new Request("https://test.invalid/api/orders", {
+            method: "POST", body: JSON.stringify({ ...payload, paymentMethod: "pix" }),
+            headers: { cookie: saved.headers.get("set-cookie")!, "x-forwarded-for": "192.0.2.1, 203.0.113.1" },
+        }));
+        expect(response.status).toBe(403);
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("customer_order_blocks"), [
+            restaurant, "5511999990000", "5511988880000", checkoutSignature(`order-block:${restaurant}:203.0.113.1`),
+        ]);
+        expect(withTransaction).not.toHaveBeenCalled();
+        expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+    } finally {
+        if (secret === undefined) delete process.env.CRON_SECRET;
+        else process.env.CRON_SECRET = secret;
+    }
+});
 it.each(["dinheiro", "pix"])("remembers up to eight same-customer menu receipts after %s checkout", async paymentMethod => {
     const secret = process.env.CRON_SECRET;
     process.env.CRON_SECRET = "local-test-secret";

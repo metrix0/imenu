@@ -7,6 +7,7 @@ export const PURCHASE_SQL =
 export const HABIT_PRODUCTS_SQL = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',oi.item_id,'name',oi.name)) FROM order_items oi WHERE oi.order_id=o.id AND oi.item_id IS NOT NULL),'[]'::jsonb)`;
 const CUSTOMER_PROFILE_SQL = "(c.opted_out_at IS NULL OR c.name IS NOT NULL OR c.address IS NOT NULL)";
 export type CustomerRow = {
+  blocked?: boolean;
   phone: string;
   name: string | null;
   address: Record<string, string> | null;
@@ -46,7 +47,9 @@ export async function listCustomers(
               max(created_at) last_purchase
             FROM orders WHERE restaurant_id=$1 AND ${PURCHASE_SQL} GROUP BY 1
         ), customers_with_metrics AS (
-            SELECT c.phone,c.name,c.address,c.opted_out_at, coalesce(m.order_count,0) order_count, coalesce(m.spending_cents,0) spending_cents,
+            SELECT c.phone,c.name,c.address,c.opted_out_at,
+              EXISTS (SELECT 1 FROM public.customer_order_blocks b WHERE b.restaurant_id=c.restaurant_id
+                AND b.phone=c.phone AND (b.expires_at IS NULL OR b.expires_at>now())) AS blocked, coalesce(m.order_count,0) order_count, coalesce(m.spending_cents,0) spending_cents,
               coalesce(m.average_ticket_cents,0) average_ticket_cents, m.last_purchase,
               CASE WHEN m.last_purchase IS NULL OR m.last_purchase <= now()-interval '60 days' THEN 'Inativo'
                 WHEN m.last_purchase <= now()-interval '30 days' THEN 'Em risco'
