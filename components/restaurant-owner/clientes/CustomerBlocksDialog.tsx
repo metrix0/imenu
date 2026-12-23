@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Ban, Search } from "lucide-react";
 import Button from "@/components/ui/Button";
 import DataTable from "@/components/ui/DataTable";
 import Dropdown from "@/components/ui/Dropdown";
-import Input from "@/components/ui/Input";
+import Combobox from "@/components/ui/Combobox";
 import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -35,12 +35,9 @@ export default function CustomerBlocksDialog({ restaurantId, profile, onClose, o
   const [days, setDays] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const listId = useId();
-  const input = useRef<HTMLInputElement>(null);
   const numeric = /^[+()\d.\s-]+$/.test(search);
   const phone = contact?.phone ?? (numeric ? normalizeCustomerPhone(search) : null);
   const blocked = blocks?.some(b => b.phone === phone);
-  const visible = open && !!results?.customers.length;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,14 +64,12 @@ export default function CustomerBlocksDialog({ restaurantId, profile, onClose, o
     setSearch(value);
     setPage(0);
     setResults(null);
-    setOpen(true);
     setError("");
   }
 
   async function update(target: string, remove: boolean) {
     if (busy) return;
     setBusy(true);
-    setOpen(false);
     setError("");
     try {
       setBlocks(await crmRequest(endpoint, restaurantId, {
@@ -101,34 +96,24 @@ export default function CustomerBlocksDialog({ restaurantId, profile, onClose, o
         <p className="mt-1 text-sm panel-text-secondary">Estes números não podem fazer novos pedidos na sua loja.</p>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_170px_auto]">
-        <div className="relative min-w-0 max-sm:col-span-2" onBlur={e => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-        }} onKeyDown={e => {
-          if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); }
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            const options = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'));
-            const index = options.indexOf(e.target as HTMLButtonElement);
-            if (e.key === "ArrowDown") options[index + 1]?.focus();
-            else if (index > 0) options[index - 1].focus();
-            else e.currentTarget.querySelector("input")?.focus();
-          }
-        }}>
-          <Input ref={input} label="Cliente ou telefone com DDD" icon={<PanelIcon icon={Search} />} autoComplete="off"
-            role="combobox" aria-expanded={visible} aria-controls={listId} aria-autocomplete="list"
-            placeholder="Nome ou telefone" disabled={!blocks || busy} value={contact ? label(contact) : search}
-            onFocus={() => { if (!contact) setOpen(true); }} onChange={e => edit(e.target.value)} onClear={() => { edit(""); input.current?.focus(); }} />
-          {visible && <div data-ui="dropdown-menu" className="absolute inset-x-0 top-full z-30 mt-2 max-h-60 overflow-y-auto rounded-lg border border-[#e2e5e9] bg-white p-1.5 shadow-lg">
-            <div id={listId} role="listbox" aria-label="Clientes">
-              {results.customers.map(c => <button key={c.phone} type="button" role="option" aria-selected={contact?.phone === c.phone}
-                onMouseDown={e => e.preventDefault()} onClick={() => { setContact(c); setOpen(false); }}
-                className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-[#f5f5f5] focus:bg-[#fff1ea]">
-                <span className="truncate font-medium">{c.name || "Sem nome"}</span>
-                <span className="panel-text-secondary">{formatPhone(c.phone)}</span>
-              </button>)}
-            </div>
-            {results.total > 25 && <Pagination page={page} pageCount={Math.ceil(results.total / 25)} onChange={setPage} />}
-          </div>}
+        <div className="min-w-0 max-sm:col-span-2">
+          <Combobox
+            label="Cliente ou telefone com DDD" listLabel="Clientes" icon={<PanelIcon icon={Search} />}
+            placeholder="Nome ou telefone" autoComplete="off" disabled={!blocks || busy} clearable
+            value={contact ? label(contact) : search} openOnFocus={!contact}
+            onOpenChange={next => {
+              setOpen(next);
+              if (!next) setResults(null);
+            }}
+            onChange={edit} onSelect={setContact}
+            options={results?.customers ?? []} optionKey={c => c.phone}
+            renderOption={c => <>
+              <span className="truncate font-medium">{c.name || "Sem nome"}</span>
+              <span className="panel-text-secondary">{formatPhone(c.phone)}</span>
+            </>}
+            footer={results && results.total > 25 &&
+              <Pagination page={page} pageCount={Math.ceil(results.total / 25)} onChange={setPage} />}
+          />
         </div>
         <Dropdown label="Duração" disabled={busy || blocked} value={days} onChange={e => setDays(Number(e.target.value))}
           options={[{ value: 0, label: "Sem prazo" }, { value: 1, label: "24 horas" }, { value: 7, label: "7 dias" }, { value: 30, label: "30 dias" }]} />
