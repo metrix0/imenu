@@ -1,0 +1,55 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { test } = require("node:test");
+const { refreshReference } = require("./capture-visual-reference.cjs");
+const { scenes, viewports } = require("../lib/dev/visual-reference.json");
+
+const firstRelease = "1".repeat(40);
+const secondRelease = "2".repeat(40);
+
+async function captureFixture(directory) {
+    for (const [viewport, { width, height }] of Object.entries(viewports)) {
+        const image = Buffer.alloc(24);
+        Buffer.from("89504e470d0a1a0a", "hex").copy(image);
+        image.writeUInt32BE(width, 16);
+        image.writeUInt32BE(height, 20);
+        for (const scene of scenes) {
+            await fs.writeFile(path.join(directory, `${scene.id}-${viewport}.png`), image);
+        }
+    }
+}
+
+test("publishes only complete references for the release still in production", async context => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "imenu-visual-reference-test-"));
+    context.after(() => fs.rm(root, { recursive: true, force: true }));
+    const current = () => fs.readFile(path.join(root, "current"), "utf8");
+
+    const first = await refreshReference(root, { readSha: async () => firstRelease, capture: captureFixture });
+    assert.equal(first.sha, firstRelease);
+    assert.equal(await current(), firstRelease);
+
+    const skipCapture = async () => { throw new Error("unexpected capture"); };
+    assert.deepEqual(await refreshReference(root, { readSha: async () => firstRelease, capture: skipCapture }), first);
+    assert.equal(await refreshReference(root, {
+        readSha: async () => firstRelease, capture: skipCapture, expectedSha: secondRelease,
+    }), null);
+
+    await assert.rejects(refreshReference(root, {
+        readSha: async () => secondRelease, capture: async () => {},
+    }), { code: "ENOENT" });
+    assert.equal(await current(), firstRelease);
+
+    let reads = 0;
+    await assert.rejects(refreshReference(root, {
+        readSha: async () => reads++ === 0 ? secondRelease : firstRelease,
+        capture: captureFixture,
+    }), /changed during screenshot capture/);
+    assert.equal(await current(), firstRelease);
+
+    const second = await refreshReference(root, { readSha: async () => secondRelease, capture: captureFixture });
+    assert.equal(second.sha, secondRelease);
+    assert.equal(await current(), secondRelease);
+    assert.deepEqual((await fs.readdir(root)).sort(), ["current", "versions"]);
+});

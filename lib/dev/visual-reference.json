@@ -1,0 +1,17 @@
+{
+  "viewports": {
+    "desktop": { "width": 1366, "height": 900 },
+    "mobile": { "width": 390, "height": 844 }
+  },
+  "scenes": [
+    { "id": "painel", "label": "Painel", "route": "/painel" },
+    { "id": "historico", "label": "Histórico", "route": "/painel/historico" },
+    { "id": "cardapio", "label": "Cardápio", "route": "/painel/cardapio" },
+    { "id": "configuracoes", "label": "Configurações", "route": "/painel/configuracoes" },
+    { "id": "loja", "label": "Loja", "route": "/painel/loja" },
+    { "id": "plus", "label": "Venda do iMenu Plus", "route": "/painel/conversas" },
+    { "id": "adicionar-categoria", "label": "Adicionar categoria", "route": "/painel/cardapio" },
+    { "id": "configuracoes-item", "label": "Configurações do item", "route": "/painel/cardapio" },
+    { "id": "perfil-cliente", "label": "Perfil do cliente", "route": "/painel/clientes" }
+  ]
+}
