@@ -122,11 +122,20 @@ export default function Modal({
     height,
 }: ModalProps) {
     const panel = usePanelAppearance();
-    const [mounted, setMounted] = useState(open);
+    const [presence, setPresence] = useState<"unmounted" | "present" | "hidden">(open ? "present" : "unmounted");
+    const closedPresence = keepMounted ? "hidden" : "unmounted";
     const [active, setActive] = useState(false);
     const releaseScrollLock = useRef<(() => void) | null>(null);
-    const snapshot = useModalExitSnapshot(open, { children, className, bodyClassName, showCloseButton, fixedHeight, height });
-    if (panel) ({ children, className, bodyClassName, showCloseButton, fixedHeight, height } = snapshot);
+    const backdropRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const layout = { children, className, bodyClassName, showCloseButton, fixedHeight, height };
+    const lastOpenLayout = useRef(layout);
+    useLayoutEffect(() => {
+        if (open) lastOpenLayout.current = layout;
+    }, [open, layout]);
+    if (panel && !open && presence === "present") {
+        ({ children, className, bodyClassName, showCloseButton, fixedHeight, height } = lastOpenLayout.current);
+    }
     const requestedHeight = typeof height === "number" ? `${height}px` : height;
     const childUsesFixedPanelLayout =
         panel &&
@@ -146,24 +155,40 @@ export default function Modal({
 
     useEffect(() => {
         if (open) {
-            setMounted(true);
+            setPresence("present");
             lockPageScroll();
             return;
         }
 
         setActive(false);
-        if (keepMounted) setMounted(true);
+        setPresence(current => current === "present" ? current : closedPresence);
+    }, [open, closedPresence]);
 
-        const timer = window.setTimeout(() => {
-            if (!keepMounted) setMounted(false);
+    useLayoutEffect(() => {
+        if (open || presence !== "present") return;
+
+        // Read the committed exit transitions on both layers, ignoring animations inside the dialog.
+        const transitions = [
+            ...(backdropRef.current?.getAnimations() ?? []),
+            ...(dialogRef.current?.getAnimations() ?? []),
+        ].filter(animation => "transitionProperty" in animation);
+        let cancelled = false;
+        const finishExit = () => {
+            if (cancelled) return;
+            setPresence(closedPresence);
             restorePageScroll();
-        }, 200);
+        };
 
-        return () => window.clearTimeout(timer);
-    }, [open, keepMounted]);
+        if (transitions.length === 0) {
+            finishExit();
+            return;
+        }
+        void Promise.allSettled(transitions.map(transition => transition.finished)).then(finishExit);
+        return () => { cancelled = true; };
+    }, [open, presence, closedPresence]);
 
     useEffect(() => {
-        if (keepMounted || !open || !mounted) return;
+        if (keepMounted || !open || presence !== "present") return;
 
         setActive(false);
 
@@ -176,7 +201,7 @@ export default function Modal({
             cancelAnimationFrame(firstFrame);
             if (secondFrame) cancelAnimationFrame(secondFrame);
         };
-    }, [open, mounted, keepMounted]);
+    }, [open, presence, keepMounted]);
 
     useEffect(() => {
         if (!open) return;
@@ -196,13 +221,14 @@ export default function Modal({
         []
     );
 
-    if (!mounted) return null;
-    const visible = keepMounted ? open : active;
+    if (presence === "unmounted") return null;
+    const visible = open && (keepMounted || active);
 
     return createPortal(
         <div aria-hidden={!open} className={`${keepMounted && !open ? "pointer-events-none" : ""} ${panel ? "panel-essencial panel-modal" : ""} fixed inset-0 z-50 isolate flex min-h-[100dvh] w-screen items-center justify-center overflow-y-auto p-3 sm:p-6 ${panel ? "" : "2xl:p-8"}`}>
             {/* Backdrop blur disabled: causes major scroll FPS drops in Chrome without GPU acceleration. */}
             <button
+                ref={backdropRef}
                 type="button"
                 aria-label="Fechar modal pelo fundo"
                 onClick={open ? onClose : undefined}
@@ -217,6 +243,7 @@ export default function Modal({
             />
 
             <div
+                ref={dialogRef}
                 role="dialog"
                 style={
                     panel
