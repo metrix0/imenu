@@ -11,7 +11,7 @@ import { SUPPORT_COUPON_DEFAULT_DAYS, SUPPORT_COUPON_MAX_DAYS } from "@/lib/addo
 
 type Restaurant = { id: string; name: string; owner_email?: string | null };
 
-export default function SupportCouponDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SupportCouponDialog({ onClose }: { onClose: () => void }) {
     const [search, setSearch] = useState("");
     const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
     const [restaurantId, setRestaurantId] = useState("");
@@ -29,7 +29,7 @@ export default function SupportCouponDialog({ open, onClose }: { open: boolean; 
 
     useEffect(() => {
         const term = search.trim();
-        if (!open || !term) return;
+        if (!term) return;
         const controller = new AbortController();
         const timer = setTimeout(() => {
             void devJson<{ restaurants: Restaurant[] }>("/api/dev/restaurants?q=" + encodeURIComponent(term), { signal: controller.signal })
@@ -38,7 +38,7 @@ export default function SupportCouponDialog({ open, onClose }: { open: boolean; 
                 .finally(() => { if (!controller.signal.aborted) setSearching(false); });
         }, 300);
         return () => { clearTimeout(timer); controller.abort(); };
-    }, [open, search]);
+    }, [search]);
 
     function resetLink() { setLink(""); setCopied(false); setError(""); }
     async function generate() {
@@ -59,7 +59,7 @@ export default function SupportCouponDialog({ open, onClose }: { open: boolean; 
         }
     }
 
-    return <DevDialog open={open} onClose={onClose} title="Gerar cupom" footer={
+    return <DevDialog open onClose={onClose} title="Gerar cupom" footer={
         <Button onClick={() => void generate()} loading={generating} disabled={!restaurantId || !validDiscount || !validDuration}>Gerar cupom</Button>
     }>
         <div className="space-y-4">
