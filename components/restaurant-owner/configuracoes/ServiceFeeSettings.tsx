@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Input from "@/components/ui/Input";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import SaveStatus from "@/components/ui/SaveStatus";
+import SettingsToggle from "@/components/ui/SettingsToggle";
+import TextButton from "@/components/ui/TextButton";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
     isServiceFeePercentage, readServiceFeeConfiguration, SERVICE_FEE_CHANNELS,
@@ -17,6 +19,7 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 export default function ServiceFeeSettings({ restaurantId, initialValue }: { restaurantId: string; initialValue: unknown }) {
     const [settings, setSettings] = useState(() => readServiceFeeConfiguration(initialValue));
     const [expanded, setExpanded] = useState(false);
+    const [adding, setAdding] = useState(false);
     const [draft, setDraft] = useState("");
     const save = useAutoSave<Settings>(restaurantId, async value => {
         const { error } = await supabase.from("restaurants")
@@ -30,62 +33,70 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
         setSettings(next);
         save.schedule(next);
     };
-    const percentage = Number(draft.trim().replace(",", "."));
-    const canAdd = /^\d+(?:[.,]\d{1,2})?$/.test(draft.trim()) &&
+    const enteredRate = draft.trim().replace(/\s*%$/, "");
+    const percentage = Number(enteredRate.replace(",", "."));
+    const canAdd = /^\d+(?:[.,]\d{1,2})?$/.test(enteredRate) &&
         isServiceFeePercentage(percentage) && !settings.percentages.includes(percentage);
+    const closeRateEditor = () => {
+        setAdding(false);
+        setDraft("");
+    };
 
     return <ConfigurationCard title="Taxa de serviço"
         description="Ofereça percentuais opcionais nos cardápios selecionados."
         checked={settings.enabled}
         onChange={enabled => {
             update({ ...settings, enabled });
-            if (!enabled) setExpanded(false);
+            setExpanded(enabled);
         }}
+        ariaLabel="Ativar taxa de serviço"
         collapse={{ open: expanded, onOpenChange: setExpanded }}
         footer={<SaveStatus status={save.status} />}>
-        <div className="space-y-4">
-            <fieldset>
-                <legend className="mb-2 text-sm font-medium panel-text-primary">Cardápios</legend>
-                <div className="flex flex-wrap gap-x-5 gap-y-1">
-                    {SERVICE_FEE_CHANNELS.map(({ value, label }) => (
-                        <label key={value} className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm panel-text-primary">
-                            <input type="checkbox" className="size-4 cursor-pointer accent-brand"
-                                checked={settings.channels.includes(value)}
-                                onChange={event => update({
-                                    ...settings,
-                                    channels: event.target.checked
-                                        ? [...settings.channels, value]
-                                        : settings.channels.filter(channel => channel !== value),
-                                })} />
-                            {label}
-                        </label>
-                    ))}
-                </div>
-            </fieldset>
-            <form className="flex items-end gap-2" onSubmit={event => {
-                event.preventDefault();
-                if (!canAdd) return;
-                update({ ...settings, percentages: [...settings.percentages, percentage].sort((a, b) => a - b) });
-                setDraft("");
-            }}>
-                <div className="min-w-0 max-w-44 flex-1">
-                    <Input label="Percentual (%)" inputMode="decimal" value={draft}
-                        onChange={event => setDraft(event.target.value)} />
-                </div>
-                <Button type="submit" variant="secondary" size="field" disabled={!canAdd}>Adicionar</Button>
-            </form>
-            {settings.percentages.length > 0 && <div aria-label="Opções exibidas" className="flex flex-wrap items-center gap-2 text-sm panel-text-primary">
-                {settings.percentages.map(value => (
-                    <span key={value} className="inline-flex items-center gap-1 rounded-lg border panel-border-standard py-0.5 pl-3 pr-0.5">
-                        {value.toLocaleString("pt-BR")}%
-                        <button type="button" aria-label={`Remover ${value.toLocaleString("pt-BR")}%`}
-                            className="grid size-7 cursor-pointer place-items-center rounded-md hover:bg-gray-100 panel-text-secondary"
-                            onClick={() => update({ ...settings, percentages: settings.percentages.filter(entry => entry !== value) })}>
-                            <PanelIcon icon={X} iconSize={14} aria-hidden="true" />
-                        </button>
-                    </span>
+        <div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4 py-4">
+                {SERVICE_FEE_CHANNELS.map(({ value, label }) => (
+                    <SettingsToggle key={value} label={label} checked={settings.channels.includes(value)}
+                        onChange={checked => update({
+                            ...settings,
+                            channels: checked ? [...settings.channels, value] : settings.channels.filter(channel => channel !== value),
+                        })} />
                 ))}
-            </div>}
+            </div>
+            <div className="space-y-3 border-t border-gray-200 panel-border-standard pt-4">
+                <h3 className="text-sm panel-type-sm font-medium panel-text-primary">Opções para o cliente</h3>
+                <ul aria-label="Opções para o cliente" className="flex flex-wrap items-center gap-2 text-sm panel-type-sm panel-text-primary">
+                    <li className="inline-flex min-h-8 items-center rounded-lg bg-gray-50 panel-bg-canvas px-3">Nenhum</li>
+                    {settings.percentages.map(value => (
+                        <li key={value} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-gray-50 panel-bg-canvas pl-3 pr-0.5">
+                            {value.toLocaleString("pt-BR")}%
+                            <TextButton aria-label={`Remover ${value.toLocaleString("pt-BR")}%`}
+                                className="size-7 justify-center"
+                                onClick={() => update({ ...settings, percentages: settings.percentages.filter(entry => entry !== value) })}>
+                                <PanelIcon icon={X} iconSize={14} aria-hidden="true" />
+                            </TextButton>
+                        </li>
+                    ))}
+                </ul>
+                {adding ? (
+                    <form className="flex flex-wrap items-center gap-2" onSubmit={event => {
+                        event.preventDefault();
+                        if (!canAdd) return;
+                        update({ ...settings, percentages: [...settings.percentages, percentage].sort((a, b) => a - b) });
+                        closeRateEditor();
+                    }}>
+                        <div className="min-w-32 max-w-44 flex-1">
+                            <Input aria-label="Nova opção" inputMode="decimal" placeholder="Exemplo 12,5%" autoFocus
+                                value={draft} onChange={event => setDraft(event.target.value)} />
+                        </div>
+                        <Button type="submit" variant="secondary" size="field" disabled={!canAdd}>Adicionar</Button>
+                        <TextButton className="min-h-11 px-2 text-sm panel-type-sm" onClick={closeRateEditor}>Cancelar</TextButton>
+                    </form>
+                ) : (
+                    <TextButton className="min-h-8 text-sm panel-type-sm font-medium"
+                        leftIcon={<PanelIcon icon={Plus} iconSize={16} aria-hidden="true" />}
+                        onClick={() => setAdding(true)}>Adicionar opção</TextButton>
+                )}
+            </div>
         </div>
     </ConfigurationCard>;
 }
