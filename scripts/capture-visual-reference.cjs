@@ -32,9 +32,6 @@ async function openScene(page, scene, base) {
         case "historico":
             await page.getByRole("heading", { name: /Histórico/ }).first().waitFor();
             break;
-        case "cardapio":
-            await page.getByRole("heading", { name: "Cardápio" }).waitFor();
-            break;
         case "configuracoes":
             await page.getByRole("heading", { name: "Configurações" }).waitFor();
             break;
@@ -134,7 +131,10 @@ async function captureScenes(output) {
                         path: path.join(output, `${scene.id}-${viewport}.png`),
                         fullPage,
                         animations: "disabled",
-                        style: "input[type=email], input[type=tel], input[autocomplete=street-address] { -webkit-text-fill-color: transparent !important; }",
+                        style: [
+                            'button[aria-label="Suporte via WhatsApp"] { display: none !important; }',
+                            "input[type=email], input[type=tel], input[autocomplete=street-address] { -webkit-text-fill-color: transparent !important; }",
+                        ].join("\n"),
                     });
                     assert(image.readUInt32BE(20) >= expectedHeight, "Screenshot clipped the document");
                 } catch (error) {
