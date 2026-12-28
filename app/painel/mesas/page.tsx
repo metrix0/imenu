@@ -2,7 +2,7 @@
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { PageHeader } from "@/components/ui/SaveStatus";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Image from "next/image";
 
@@ -23,7 +23,7 @@ import { updateQrTableDesign, qrTableAuthenticatedFetch } from "@/lib/qr-table/c
 import { downloadQrDesign } from "@/lib/qr-table/downloadQrDesign";
 import type { QrTableSettings } from "@/lib/qr-table/types";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { ConciergeBell as LucideConciergeBell, Palette as LucidePalette, Plus as LucidePlus, QrCode as LucideQrCode, Copy as LucideCopy, Download as LucideDownload, Image as LucideImage, Armchair as LucideArmchair, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
+import { ConciergeBell as LucideConciergeBell, Palette as LucidePalette, Plus as LucidePlus, QrCode as LucideQrCode, Copy as LucideCopy, Check as LucideCheck, Download as LucideDownload, Image as LucideImage, Armchair as LucideArmchair, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -75,6 +75,8 @@ export default function MesasPage() {
         useState<RestaurantTable | null>(null);
     const [deletingTable, setDeletingTable] = useState(false);
     const [toast, setToast] = useState<ToastState | null>(null);
+    const [copiedUniversalUrl, setCopiedUniversalUrl] = useState<string | null>(null);
+    const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const active = true;
 
@@ -170,6 +172,10 @@ export default function MesasPage() {
             });
         }
     }, [loadData]);
+
+    useEffect(() => () => {
+        if (copyTimeoutRef.current !== null) clearTimeout(copyTimeoutRef.current);
+    }, []);
 
     const menuBaseUrl = useMemo(() => {
         if (!restaurant) return "";
@@ -319,6 +325,16 @@ export default function MesasPage() {
     const copyUrl = async (url: string) => {
         await navigator.clipboard.writeText(url);
         setToast({ message: "Link copiado!", type: "success" });
+    };
+
+    const copyUniversalUrl = async (url: string) => {
+        await copyUrl(url);
+        if (copyTimeoutRef.current !== null) clearTimeout(copyTimeoutRef.current);
+        setCopiedUniversalUrl(url);
+        copyTimeoutRef.current = setTimeout(() => {
+            setCopiedUniversalUrl(null);
+            copyTimeoutRef.current = null;
+        }, 2000);
     };
 
     const downloadQr = async (url: string, fileName: string) => {
@@ -540,7 +556,7 @@ export default function MesasPage() {
                                                     </span>
                                                     <button
                                                         type="button"
-                                                        onClick={() => void copyUrl(universalUrl)}
+                                                        onClick={() => void copyUniversalUrl(universalUrl)}
                                                         aria-label="Copiar link universal"
                                                         aria-describedby="universal-link-value"
                                                         title="Copiar link"
@@ -550,7 +566,8 @@ export default function MesasPage() {
                                                             {universalDisplayUrl}
                                                         </span>
                                                         <PanelIcon
-                                                            icon={LucideCopy}
+                                                            icon={copiedUniversalUrl === universalUrl ? LucideCheck : LucideCopy}
+                                                            iconSize="1em"
                                                             aria-hidden="true"
                                                             className="shrink-0 text-gray-500 panel-text-secondary group-hover:text-brand"
                                                         />
