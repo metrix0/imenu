@@ -15,11 +15,3 @@ Payout notifications reuse `whatsapp_outbound_messages.dedupe_key`, one atomic c
 Response times pair each first successful reply with the latest preceding inbound, exclude blast conversations/messages, and split bot (model or automated dedupe key) from human replies. Unknown historical message authors cannot be reconstructed beyond the metadata already stored.
 
 The shared /dev layout uses DevShell to verify the admin before mounting navigation or pages. Keep dashboard styles in dashboard.module.css; do not change global UI components for this area. Reuse DevPage, DevDialog and PagedTable. Blast history comes first; /dev/messages redirects there. Only campaign and explicitly requested automation messages belong in Blast, never routine chatbot replies or order notifications. Keep sections free of refresh buttons and polling.
-
-## Production visual references
-
-`/dev/ai` in iMenu Dev reads the active gallery from `%LOCALAPPDATA%/iMenu-QA/visual-reference/full-page-v4` behind the existing developer authorization. Its `current` file contains the production SHA. The images and timestamp are in `versions/<sha>`. Desktop pages use the full document height. Mobile references and modal captures use the visible viewport. The expanded NFC-e reference starts at the card and fits the entire editor on desktop. The floating WhatsApp support button is hidden during capture. Reviewers must receive every PNG from the active gallery. The sample customer and free-plan offer use browser-only fixtures.
-
-`node scripts/capture-visual-reference.cjs` runs with the existing local QA browser and account. It verifies the active production SHA before capture and publication, then promotes a complete gallery in one step. Run the same command at QA startup to catch up after the machine was offline.
-
-At QA startup, run the capture script with `--watch`. It listens to the production release stream, which reports the SHA loaded by the running release. On reconnection it receives the then-current SHA and verifies health before capturing. A release that replaces or restarts the production process closes existing streams. The watcher also reconnects after a bounded connection expires. It uses the existing QA workstation and keeps the image files there.
