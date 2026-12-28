@@ -143,6 +143,7 @@ function CheckoutPriceSummary({
 }
 
 export default function CartModal({
+                                       open,
                                        onClose,
                                        restaurant,
     cartBarRef,
@@ -163,6 +164,7 @@ export default function CartModal({
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
     manuallyClosedToday: boolean;
+    open: boolean;
     onClose: () => void;
     restaurant: any;
     catalogItemsByCategory: ItemsByCategory;
@@ -201,7 +203,7 @@ export default function CartModal({
         address: restaurantAddress, hasAddress: hasRestaurantAddress,
         deliveryDisabled, missingDeliveryOrigin, pickupAvailable, pickupRequired, isPickup,
     } = getCheckoutFulfillment(restaurant, isTableOrder, savedPickup, neighborhoodMode);
-    const [openModal, setOpenModal] = useState(false);
+    const [readyToOpen, setReadyToOpen] = useState(false);
     const [visitedInfo, setVisitedInfo] = useState(false);
     const [visitedCheckout, setVisitedCheckout] = useState(false);
     const modalRef = useRef<HTMLDivElement>(null);
@@ -449,7 +451,8 @@ export default function CartModal({
     }, [automaticRecommendations, catalogById, items, manualUpsells]);
 
     useEffect(() => {
-        requestAnimationFrame(() => setOpenModal(true));
+        const frame = requestAnimationFrame(() => setReadyToOpen(true));
+        return () => cancelAnimationFrame(frame);
     }, []);
 
     useEffect(() => {
@@ -471,23 +474,15 @@ export default function CartModal({
         }
     }, [step, isPickup, isTableOrder]);
 
-    const closeWithAnimation = () => {
-        setOpenModal(false);
-        setTimeout(() => {
-            setStep("cart");
-            onClose();
-        }, 200);
-    };
-
     const goBack = () => {
         if (step === "info") setStep("cart");
         else if (step === "checkout") setStep("info");
-        else closeWithAnimation();
+        else onClose();
     };
 
     function clearItems() {
         clear();
-        setTimeout(closeWithAnimation, 150);
+        setTimeout(onClose, 150);
     }
 
     useEffect(() => {
@@ -649,9 +644,10 @@ export default function CartModal({
     return (
         <div ref={modalRef} className="fixed inset-0 z-41 flex justify-center items-end">
             <ModalMobile
-                open={openModal}
-                onClose={closeWithAnimation}
+                open={open && readyToOpen}
+                onClose={onClose}
                 compensateScrollbar
+                notifyCloseImmediately
                 height={0.93}
                 handle={false}
                 xPadding={false}
@@ -682,7 +678,7 @@ export default function CartModal({
                     </button>
                     <button
                         className="hidden md:block absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
-                        onClick={()=>{setStep("cart");closeWithAnimation()}}
+                        onClick={onClose}
                     >
                         <FontAwesomeIcon
                             icon={icons.faTimes}
@@ -756,7 +752,7 @@ export default function CartModal({
                             </span>
                             <button
                                 type="button"
-                                onClick={closeWithAnimation}
+                                onClick={onClose}
                                 className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[13px] 2xl:text-lg text-left"
                             >
                                 Adicionar mais itens
@@ -861,7 +857,7 @@ export default function CartModal({
                     {!showLoyaltyCard && (
                         <div className="mt-6 mb-20">
                             <button
-                                onClick={closeWithAnimation}
+                                onClick={onClose}
                                 className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full mt-8"
                             >
                                 Adicionar mais itens

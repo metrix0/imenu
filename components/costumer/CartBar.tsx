@@ -30,16 +30,18 @@ export default function CartBar({
                                     barRef,
                                     onOpenCartAction,
                                     cartOpen,
+                                    cartClosing,
                                     restaurant,
-                                    setCartOpenAction,
+                                    onCloseCartAction,
     closeItemModalOpen, trackMeta, metaPixelId, slug, tableOrder, selectedTableId,
     selectedTableName, promotionResult, serviceFee, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
                                 }: {
     barRef: Ref<HTMLDivElement>;
     onOpenCartAction: () => void,
     cartOpen: boolean,
+    cartClosing: boolean,
     restaurant: any,
-    setCartOpenAction: React.Dispatch<React.SetStateAction<boolean>>;
+    onCloseCartAction: () => void;
     closeItemModalOpen: () => void;
     trackMeta?: TrackMetaFunnelEvent;
     metaPixelId?: string | null;
@@ -110,9 +112,10 @@ export default function CartBar({
     const firstGiftWord = promotionLabels[0]?.match(/^Grátis: \d+× .*?\p{L}\S*/su)?.[0];
     const measureFirstWord = Boolean(firstGiftWord);
     const measurePromotions = items.length > 0 && hasPromotions;
-    const actionLabel = isTableOrder && step === "info"
-        ? "Confirmar pedido"
-        : cartOpen ? step === "checkout" ? "Confirmar" : "Continuar" : "Ver Sacola";
+    const actionLabel = !cartOpen
+        ? "Ver Sacola"
+        : isTableOrder && step === "info" ? "Confirmar pedido" : step === "checkout" ? "Confirmar" : "Continuar";
+    const actionLoading = cartOpen && isContinueBlocked;
     const footerRow = useRef<HTMLDivElement>(null);
     const previousButtonSize = useRef<{ width: number; viewport: number } | null>(null);
     const buttonWidthAnimation = useRef<Animation | null>(null);
@@ -140,7 +143,7 @@ export default function CartBar({
             [{ width: startWidth + "px" }, { width: width + "px" }],
             { duration: 180, easing: "ease-out" },
         );
-    }, [actionLabel, isContinueBlocked, items.length > 0]);
+    }, [actionLabel, actionLoading, items.length > 0]);
 
     const totalColumn = useRef<HTMLDivElement>(null);
     const promotionMeasurement = useRef<HTMLSpanElement>(null);
@@ -360,7 +363,16 @@ export default function CartBar({
     async function handleClick() {
         if (deliveryUnavailable) return;
         closeItemModalOpen();
-        if (cartOpen && step === "cart") {
+        if (!cartOpen) {
+            captureConsumerEvent(
+                CONSUMER_EVENTS.informationStarted,
+                consumerProperties()
+            );
+            onOpenCartAction();
+            return;
+        }
+
+        if (step === "cart") {
             const totalCents = items.reduce((acc,i)=>acc+i.total_cents,0);
 
             if (!isTableOrder && totalCents < restaurant.min_order_cents) {
@@ -423,15 +435,6 @@ export default function CartBar({
 
         if (!isTableOrder && !isPickup && cartOpen && step === "info" && fee === null) {
             setShowAddressWarning(true)
-            return;
-        }
-
-        if (!cartOpen) {
-            captureConsumerEvent(
-                CONSUMER_EVENTS.informationStarted,
-                consumerProperties()
-            );
-            onOpenCartAction();
             return;
         }
 
@@ -798,7 +801,7 @@ export default function CartBar({
             </p>
             <Button variant="primary" className="w-full py-3 text-sm" onClick={() => {
                 setCartWarningVisible(false);
-                setCartOpenAction(false);
+                onCloseCartAction();
             }}>
                 Adicionar mais itens
             </Button>
@@ -822,7 +825,7 @@ export default function CartBar({
 
     return (
         <>
-            <div ref={barRef} className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
+            <div ref={barRef} className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen || cartClosing ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
                 {hasPromotions && promotionPlacement !== "inline" && (
                     <div className={`${promotionRowStyles} mb-2 overflow-hidden [&>[data-ui=badge]:not(:first-child)]:shrink-0`} aria-live="polite">
                         {promotionPlacement === "above-overflow" ? (
@@ -875,7 +878,7 @@ export default function CartBar({
                             appearance="storefront"
                             onClick={handleClick}
                             style={{ overflow: "hidden", whiteSpace: "nowrap" }}
-                            loading={isContinueBlocked}
+                            loading={actionLoading}
                             disabled={disabledContinue}
                             className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-5 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
                         >

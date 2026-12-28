@@ -222,6 +222,7 @@ export default function MenuClientPage({
     const coupon_discount_cents = useCheckoutStore((s) => s.coupon_discount_cents);
     const setField = useCheckoutStore((s) => s.setField);
     const cartBarRef = useRef<HTMLDivElement>(null);
+    const [cartClosing, setCartClosing] = useState(false);
     const [cartOpen, setCartOpen] = useState(false);
     const [serviceSelection, setServiceSelection] = useState<{ channel: ServiceFeeChannel; percentage: number } | null>(null);
     const cartStep = useCheckoutStore(s => s.step);
@@ -229,6 +230,16 @@ export default function MenuClientPage({
         const checkout = useCheckoutStore.getState();
         checkout.setStep(typeof next === "function" ? next(checkout.step) : next);
     }, []);
+    const closeCart = useCallback(() => {
+        setCartOpen(false);
+        setCartClosing(false);
+        setCartStep("cart");
+    }, [setCartStep]);
+    useEffect(() => {
+        if (!cartClosing) return;
+        const timeout = window.setTimeout(closeCart, 300);
+        return () => window.clearTimeout(timeout);
+    }, [cartClosing, closeCart]);
     const [cartBackLayers, setCartBackLayers] = useState<MenuBackLayer[]>([]);
     const [flavorSearch, setFlavorSearch] = useState(false);
     const [nextOpening, setNextOpening] = useState<Date | null>(null);
@@ -1099,10 +1110,7 @@ export default function MenuClientPage({
         if (flavorSearch) backLayers.push({ close: () => setFlavorSearch(false) });
     }
     if (!readOnly && canOrderFromMenu && cartOpen) {
-        backLayers.push({ close: () => {
-            setCartOpen(false);
-            setCartStep("cart");
-        } });
+        backLayers.push({ close: closeCart });
         if (cartStep !== "cart") backLayers.push({ close: () => setCartStep("cart") });
         if (cartStep === "checkout") backLayers.push({ close: () => setCartStep("info") });
     }
@@ -1432,7 +1440,7 @@ export default function MenuClientPage({
                 <MenuVideoPreviews
                     menu={menuCards}
                     visibleItems={filteredItemsByCat}
-                    enabled={!openedItem && !cartOpen && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
+                    enabled={!openedItem && !cartOpen && !cartClosing && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
                 />
             </div>
 
@@ -1469,11 +1477,14 @@ export default function MenuClientPage({
                         if (!cartOpen) {
                             setServiceSelection(null);
                             setCartOpen(true);
+                            setCartClosing(false);
+                            setCartStep("cart");
                         } else {setCartStep("info");
                         }
                     }}
                     cartOpen={cartOpen}
-                    setCartOpenAction={setCartOpen}
+                    cartClosing={cartClosing}
+                    onCloseCartAction={closeCart}
                     restaurant={restaurant}
                     deliveryCpfRequired={deliveryCpfRequired}
                     requiresSchedule={requiresSchedule}
@@ -1491,8 +1502,9 @@ export default function MenuClientPage({
             )}
 
 
-            {!readOnly && canOrderFromMenu && cartOpen && (
+            {!readOnly && canOrderFromMenu && (cartOpen || cartClosing) && (
                 <CartModal
+                    open={cartOpen}
                     cartBarRef={cartBarRef}
                     catalogItemsByCategory={itemsByCategory}
                     requiresSchedule={requiresSchedule}
@@ -1505,15 +1517,14 @@ export default function MenuClientPage({
                     onServiceFeeChange={percentage => setServiceSelection({ channel: serviceChannel, percentage })}
                     loyaltyOffer={loyaltyOffer}
                     onOpenLoyalty={() => {
-                        setCartOpen(false);
-                        setCartStep("cart");
+                        closeCart();
                         openHistory("loyalty");
                     }}
                     restaurant={restaurant}
                     deliveryCpfRequired={deliveryCpfRequired}
                     onClose={() => {
                         setCartOpen(false);
-                        setCartStep("cart");
+                        setCartClosing(true);
                     }}
                     step={cartStep}
                     setStep={setCartStep}
@@ -1527,8 +1538,7 @@ export default function MenuClientPage({
 
 
                     onSelectItem={(item: Item) => {
-                        setCartOpen(false);
-                        setCartStep("cart");
+                        closeCart();
                         handleItemClick(item);
                     }}
                 />

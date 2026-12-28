@@ -22,6 +22,7 @@ type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
     contentClassName?: string;
     keepMounted?: boolean;
     compensateScrollbar?: boolean;
+    notifyCloseImmediately?: boolean;
     mobileBackdropDuration?: 250 | 300;
     children: React.ReactNode;
 };
@@ -36,6 +37,7 @@ export default function DraggableModal({
                                            contentClassName,
                                            keepMounted = false,
                                            compensateScrollbar = false,
+                                           notifyCloseImmediately = false,
                                            mobileBackdropDuration = 300,
                                            children,
                                             ...props
@@ -120,13 +122,10 @@ export default function DraggableModal({
         document.removeEventListener("touchmove", onMove as any);
         document.removeEventListener("touchend", onEnd);
 
-        setAnimating(true);
-
         if (currentY.current > 120) {
-            closingRef.current = true;
-            setTranslateY(1000);
-            setTimeout(onClose, 250);
+            dismiss();
         } else {
+            setAnimating(true);
             setTranslateY(0);
         }
     };
@@ -159,23 +158,22 @@ export default function DraggableModal({
         if (!drag || drag.id !== event.pointerId) return;
         pointerDrag.current = null;
         if (closingRef.current) return;
-        setAnimating(true);
         if (!cancelled && drag.axis === 'y' && drag.distance > 120) {
-            closingRef.current = true;
-            setTranslateY(1000);
-            setTimeout(onClose, 250);
+            dismiss();
         } else {
+            setAnimating(true);
             setTranslateY(0);
         }
     };
 
-    const backdropClose = () => {
+    const dismiss = () => {
         if (closingRef.current) return;
 
         closingRef.current = true;
         setAnimating(true);
         setTranslateY(1000);
-        setTimeout(onClose, 250);
+        if (notifyCloseImmediately) onClose();
+        else setTimeout(onClose, 250);
     };
 
     useEffect(() => {
@@ -215,7 +213,7 @@ export default function DraggableModal({
                 ...(panel ? {} : { background: "rgba(0,0,0,0.35)" }),
                 overscrollBehavior: "none",
             }}
-            onClick={backdropClose}
+            onClick={dismiss}
             inert={!open}
         >
             <div
