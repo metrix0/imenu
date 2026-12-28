@@ -26,9 +26,6 @@ async function openScene(page, scene, base) {
 
     const dialog = page.getByRole("dialog").filter({ visible: true });
     switch (scene.id) {
-        case "painel":
-            await page.getByRole("heading", { name: "Pedidos Ativos" }).waitFor();
-            break;
         case "historico":
             await page.getByRole("heading", { name: /Histórico/ }).first().waitFor();
             break;
@@ -45,9 +42,6 @@ async function openScene(page, scene, base) {
             });
             break;
         }
-        case "loja":
-            await page.getByRole("heading", { name: "Perfil da Loja" }).waitFor();
-            break;
         case "adicionar-categoria":
             await page.getByRole("button", { name: /^(Adicionar|Nova) categoria$/ }).filter({ visible: true }).first().click();
             await dialog.getByRole("heading", { name: "Adicionar categoria" }).waitFor();
@@ -102,23 +96,27 @@ async function registerCaptureRoutes(context, base) {
     });
 }
 
-async function fitCaptureViewport(page, selector, size) {
+async function frameCaptureViewport(page, selector, size, fitEntireSection) {
     const section = page.locator(selector);
-    const height = await section.evaluate(async element => {
+    await section.evaluate(async element => {
         await document.fonts.ready;
         await Promise.allSettled(element.getAnimations({ subtree: true })
             .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime))
             .map(animation => animation.finished));
-        const topMargin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
-        return Math.ceil(element.getBoundingClientRect().height + topMargin + 24);
     });
-    if (height > size.height) await page.setViewportSize({ width: size.width, height });
-    const fits = await section.evaluate(element => {
+    if (fitEntireSection) {
+        const height = await section.evaluate(element => {
+            const topMargin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+            return Math.ceil(element.getBoundingClientRect().height + topMargin + 24);
+        });
+        if (height > size.height) await page.setViewportSize({ width: size.width, height });
+    }
+    const framed = await section.evaluate((element, fitEntireSection) => {
         element.scrollIntoView({ block: "start", behavior: "instant" });
         const bounds = element.getBoundingClientRect();
-        return bounds.top >= 0 && bounds.bottom <= innerHeight + 1;
-    });
-    assert(fits, "The expanded editor does not fit in the viewport");
+        return bounds.top >= 0 && bounds.top < innerHeight && (!fitEntireSection || bounds.bottom <= innerHeight + 1);
+    }, fitEntireSection);
+    assert(framed, "Could not frame the expanded editor");
 }
 
 async function captureScenes(output) {
@@ -141,7 +139,8 @@ async function captureScenes(output) {
                 try {
                     await page.setViewportSize(size);
                     await openScene(page, scene, base);
-                    if (scene.fitViewportTo) await fitCaptureViewport(page, scene.fitViewportTo, size);
+                    const desktop = viewport === "desktop";
+                    if (scene.fitViewportTo) await frameCaptureViewport(page, scene.fitViewportTo, size, desktop);
                     await page.evaluate(async () => {
                         await document.fonts.ready;
                         const visibleImages = [...document.images].filter(image => {
@@ -153,7 +152,7 @@ async function captureScenes(output) {
                             new Promise(resolve => setTimeout(resolve, 4000)),
                         ]);
                     });
-                    const fullPage = scene.fullPage === true;
+                    const fullPage = desktop && scene.fullPage === true;
                     const expectedHeight = fullPage
                         ? await page.evaluate(() => document.scrollingElement.scrollHeight)
                         : page.viewportSize().height;
@@ -183,7 +182,8 @@ async function checkImages(directory) {
             const name = `${scene.id}-${viewport}.png`;
             const image = await fs.readFile(path.join(directory, name));
             const height = image.length >= 24 ? image.readUInt32BE(20) : 0;
-            const expectedHeight = scene.fullPage || scene.fitViewportTo ? height >= size.height : height === size.height;
+            const fullHeight = viewport === "desktop" && (scene.fullPage || scene.fitViewportTo);
+            const expectedHeight = fullHeight ? height >= size.height : height === size.height;
             assert(image.length >= 24 && image.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
                 && image.readUInt32BE(16) === size.width && expectedHeight,
             `Invalid reference image: ${name}`);

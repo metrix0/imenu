@@ -47,6 +47,8 @@ test("ignores missing references and rejects filenames outside of the catalog", 
     jest.mocked(readFile).mockRejectedValueOnce(Object.assign(new Error("missing"), { code: "ENOENT" }));
     expect(await (await GET(request())).json()).toEqual({ manifest: null });
     expect((await GET(request(`?sha=${sha}&image=..%2Fsecret.txt`))).status).toBe(400);
-    expect((await GET(request(`?sha=${sha}&image=cardapio-desktop.png`))).status).toBe(400);
+    for (const removedPage of ["cardapio", "loja", "painel"]) {
+        expect((await GET(request(`?sha=${sha}&image=${removedPage}-desktop.png`))).status).toBe(400);
+    }
     expect(readFile).toHaveBeenCalledTimes(1);
 });

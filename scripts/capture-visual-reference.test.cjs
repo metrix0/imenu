@@ -15,7 +15,8 @@ async function captureFixture(directory) {
         Buffer.from("89504e470d0a1a0a", "hex").copy(image);
         image.writeUInt32BE(width, 16);
         for (const scene of scenes) {
-            image.writeUInt32BE(scene.fullPage || scene.fitViewportTo ? height * 3 : height, 20);
+            const fullHeight = viewport === "desktop" && (scene.fullPage || scene.fitViewportTo);
+            image.writeUInt32BE(fullHeight ? height * 3 : height, 20);
             await fs.writeFile(path.join(directory, `${scene.id}-${viewport}.png`), image);
         }
     }
@@ -54,12 +55,14 @@ test("publishes only complete references for the release still in production", a
     assert.deepEqual((await fs.readdir(root)).sort(), ["current", "versions"]);
 });
 
-test("rejects a clipped page or an oversized modal and keeps the active gallery", async context => {
+test("rejects a clipped desktop page or oversized viewport capture and keeps the active gallery", async context => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "imenu-visual-reference-test-"));
     context.after(() => fs.rm(root, { recursive: true, force: true }));
     await refreshReference(root, { readSha: async () => firstRelease, capture: captureFixture });
-    for (const [file, height] of [["configuracoes-mobile.png", viewports.mobile.height - 1],
-        ["adicionar-categoria-mobile.png", viewports.mobile.height + 1]]) {
+    for (const [file, height] of [["configuracoes-desktop.png", viewports.desktop.height - 1],
+        ["configuracoes-mobile.png", viewports.mobile.height + 1],
+        ["nfce-expandida-mobile.png", viewports.mobile.height + 1],
+        ["adicionar-categoria-desktop.png", viewports.desktop.height + 1]]) {
         await assert.rejects(refreshReference(root, {
             readSha: async () => secondRelease,
             capture: async directory => {

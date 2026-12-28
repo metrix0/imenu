@@ -1,15 +1,13 @@
 {
-  "format": "full-page-v3",
+  "format": "full-page-v4",
   "viewports": {
     "desktop": { "width": 1366, "height": 900 },
     "mobile": { "width": 390, "height": 844 }
   },
   "scenes": [
-    { "id": "painel", "fullPage": true, "label": "Painel", "route": "/painel" },
     { "id": "historico", "fullPage": true, "label": "Histórico", "route": "/painel/historico" },
     { "id": "configuracoes", "fullPage": true, "label": "Configurações", "route": "/painel/configuracoes" },
     { "id": "nfce-expandida", "label": "NFC-e expandida", "route": "/painel/configuracoes", "fitViewportTo": "#nfce" },
-    { "id": "loja", "fullPage": true, "label": "Loja", "route": "/painel/loja" },
     { "id": "plus", "label": "Venda do iMenu Plus", "route": "/painel/conversas" },
     { "id": "adicionar-categoria", "label": "Adicionar categoria", "route": "/painel/cardapio" },
     { "id": "configuracoes-item", "label": "Configurações do item", "route": "/painel/cardapio" },
