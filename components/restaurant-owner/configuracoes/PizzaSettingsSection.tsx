@@ -75,7 +75,7 @@ export default function PizzaSettingsSection({ restaurantId, categories }: { res
     >
             {loaded && <fieldset className="space-y-5">
                 <div>
-                    <p className="mb-2 font-medium">Preço da pizza</p>
+                    <p className="mb-2 text-xs panel-type-xs font-medium leading-[18px] text-[var(--im-menu-text,#1d1d1d)]">Preço da pizza</p>
                     <ChoiceCardGroup
                         value={settings.pricing_rule}
                         disabled={status === "saving"}
@@ -100,12 +100,10 @@ export default function PizzaSettingsSection({ restaurantId, categories }: { res
                     }))}
                     className="cursor-pointer disabled:cursor-not-allowed"
                 />
-                <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4">
-                    <SettingsToggle label="Combinar apenas pizzas da mesma categoria"
-                        description="Apenas pizzas da mesma categoria podem ser combinadas. Na lista de itens, só aparecerão pizzas da mesma categoria."
-                        checked={settings.same_category_only} disabled={status === "saving"}
-                        onChange={(checked) => void save({ ...settings, same_category_only: checked })} />
-                </div>
+                <SettingsToggle label="Combinar apenas pizzas da mesma categoria"
+                    description="Apenas pizzas da mesma categoria podem ser combinadas. Na lista de itens, só aparecerão pizzas da mesma categoria."
+                    checked={settings.same_category_only} disabled={status === "saving"}
+                    onChange={(checked) => void save({ ...settings, same_category_only: checked })} />
                 <div>
                     <p className="font-medium">Categorias que podem combinar sabores</p>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Os produtos destas categorias podem ser combinados entre si, inclusive entre categorias diferentes.</p>
