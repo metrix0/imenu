@@ -1,5 +1,11 @@
 # iMenu — AI working rules
 
+## Shared AI development
+
+- Personal iMenu Dev serves local `preview` at `http://localhost:3000`. For AI tasks, edit directly in `C:/Users/Usuario/WebstormProjects/iMenu-AI` on `ai` and coordinate overlapping files. The QA manager keeps one separate warm server at `http://localhost:3100`.
+- Test the live AI files, including uncommitted edits, with `require("C:/Users/Usuario/AI-Apps/iMenu-QA/session.cjs").withQA(callback)` or hold a lease with `node C:/Users/Usuario/AI-Apps/iMenu-QA/pool.cjs shared`. Browser jobs keep separate sessions with the shared CPU and RAM queue. Record the observed live state and repeat tests affected by overlapping edits.
+- After QA passes, review the current local `preview` commit. Prepare a Git patch with only the verified task files and hunks. Run `node C:/Users/Usuario/AI-Apps/iMenu-QA/save-preview.cjs <reviewed-preview-sha> <task.patch> "Commit message"`. The helper checks the patch against live `ai`, creates the one task commit internally, and uses the existing local integration checks. Resolve overlapping changes and revalidate before retrying. Preserve the existing account, visual QA and diagnostic safeguards.
+
 ## Scope and conduct
 - **Reference-first implementation:** Before coding, find the closest existing implementation. Reuse its components, layout, calculations, and interactions as the default. Deviate from the established pattern only when the request requires it or reuse is technically impossible.
 - **Scope:** Implement the requested outcome fully, including necessary dependent changes. Prefer the smallest complete and correct solution. Do not introduce unrelated changes or speculative improvements. Investigation, explanation, and suggestion requests remain read-only unless implementation is explicitly requested.
