@@ -534,30 +534,28 @@ export default function MesasPage() {
                                         </p>
                                         {universalUrl && (
                                             <div className="mt-5 max-w-2xl">
-                                                <Input
-                                                    label="Link universal"
-                                                    value={universalDisplayUrl}
-                                                    readOnly
-                                                    locked
-                                                    iconPosition="right"
-                                                    icon={
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                void copyUrl(
-                                                                    universalUrl
-                                                                )
-                                                            }
-                                                            aria-label="Copiar link universal"
-                                                            title="Copiar link"
-                                                            className="cursor-pointer text-gray-500 panel-text-secondary hover:text-brand"
-                                                        >
-                                                            <PanelIcon
-                                                                icon={LucideCopy}
-                                                            />
-                                                        </button>
-                                                    }
-                                                />
+                                                <div className="flex min-w-0 flex-col gap-1.5">
+                                                    <span className="text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]">
+                                                        Link universal
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void copyUrl(universalUrl)}
+                                                        aria-label="Copiar link universal"
+                                                        aria-describedby="universal-link-value"
+                                                        title="Copiar link"
+                                                        className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-[#f1f3f5] px-3 py-[11px] text-left text-sm panel-type-sm leading-5 text-[#626973] focus-visible:outline-2 focus-visible:outline-[#d93d00]"
+                                                    >
+                                                        <span id="universal-link-value" className="truncate">
+                                                            {universalDisplayUrl}
+                                                        </span>
+                                                        <PanelIcon
+                                                            icon={LucideCopy}
+                                                            aria-hidden="true"
+                                                            className="shrink-0 text-gray-500 panel-text-secondary group-hover:text-brand"
+                                                        />
+                                                    </button>
+                                                </div>
                                                 <div className="mt-3 flex flex-wrap gap-3">
 
                                                     <Button
