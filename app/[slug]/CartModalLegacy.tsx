@@ -3,6 +3,7 @@
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
+import ServiceFeeSelect from "@/components/costumer/ServiceFeeSelect";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
 
@@ -111,9 +112,15 @@ export default function CartModal({
                                        restaurant,
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
-    selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false
+    selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
+    serviceFeeOptions = [], serviceFeePercentage = 0, serviceFeeBase = 0, serviceFeeAmount = 0, onServiceFeeChange,
                                    }: {
     promotionResult?: PromotionResult;
+    serviceFeeOptions?: number[];
+    serviceFeePercentage?: number;
+    serviceFeeBase?: number;
+    serviceFeeAmount?: number;
+    onServiceFeeChange?: (percentage: number) => void;
     loyaltyOffer?: LoyaltyOffer | null;
     onOpenLoyalty?: () => void;
     requiresSchedule?: boolean;
@@ -919,17 +926,19 @@ export default function CartModal({
                                     </span>
                                 </div>
                                 <PromotionSummary promotion={promotionResult?.promotion} />
+                                {onServiceFeeChange && <ServiceFeeSelect options={serviceFeeOptions}
+                                    value={serviceFeePercentage} baseCents={serviceFeeBase} onChange={onServiceFeeChange} />}
                                 <div className="mt-3 flex justify-between border-t border-[var(--im-menu-border,#e5e7eb)] pt-3 text-lg font-bold text-[var(--im-menu-text,#111827)] 2xl:text-xl">
                                     <span>Total</span>
                                     <span>
                                         {formatPrice(
-                                            promotionResult?.total_cents ?? items.reduce(
+                                            (promotionResult?.total_cents ?? items.reduce(
                                                 (total, item) =>
                                                     total +
                                                     (promotionPrice(item) ||
                                                         item.total_cents),
                                                 0
-                                            )
+                                            )) + serviceFeeAmount
                                         )}
                                     </span>
                                 </div>
@@ -1193,7 +1202,7 @@ export default function CartModal({
                             Math.max(
                                 items.reduce((acc, i) => acc + (promotionPrice(i) || i.total_cents), 0) +
                                 (effectiveDeliveryFeeCents ?? 0) -
-                                (coupon_discount_cents ? Number(coupon_discount_cents) : 0) - (promotionResult?.promotion?.discount_cents || 0),
+                                (coupon_discount_cents ? Number(coupon_discount_cents) : 0) - (promotionResult?.promotion?.discount_cents || 0) + serviceFeeAmount,
                                 0
                             ) < 100 && (
                             <WarningBox
@@ -1275,6 +1284,8 @@ export default function CartModal({
                             </span>
                         </div>)}
 
+                        {!isTableOrder && onServiceFeeChange && <ServiceFeeSelect options={serviceFeeOptions}
+                            value={serviceFeePercentage} baseCents={serviceFeeBase} onChange={onServiceFeeChange} />}
                         <div className="flex justify-between font-semibold text-[18px] 2xl:text-xl mt-4">
                             <span>Total</span>
                             <span>
@@ -1284,7 +1295,7 @@ export default function CartModal({
                                         0
                                     ) /
                                     100 +
-                                    (((effectiveDeliveryFeeCents ?? 0) / 100)-(coupon_discount_cents ? coupon_discount_cents / 100 : 0)) - (promotionResult?.promotion?.discount_cents || 0) / 100
+                                    (((effectiveDeliveryFeeCents ?? 0) / 100)-(coupon_discount_cents ? coupon_discount_cents / 100 : 0)) - (promotionResult?.promotion?.discount_cents || 0) / 100 + serviceFeeAmount / 100
                                 )
                                     .toFixed(2)
                                     .replace(".", ",")}

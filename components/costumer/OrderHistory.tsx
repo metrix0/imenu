@@ -76,7 +76,8 @@ export const ReorderContext = createContext<((orderId: string) => void) | null>(
 
 function OrderDetails({ order }: { order: HistoryOrder }) {
     const delivery = Number(order.delivery_cents ?? 0);
-    const discount = Number(order.subtotal_cents ?? 0) + delivery - order.total_cents;
+    const serviceFee = Number(order.service_fee_cents) || 0;
+    const discount = Number(order.subtotal_cents ?? 0) + delivery + serviceFee - order.total_cents;
     const fulfillment = order.is_delivery === "retirada" ? "Retirada" : order.is_delivery === "mesa" ? "Mesa" : "Balcão";
 
     return <div className="space-y-3 py-3 text-sm">
@@ -99,6 +100,7 @@ function OrderDetails({ order }: { order: HistoryOrder }) {
                 ? <p className="flex justify-between">Entrega <span>{delivery ? formatPrice(delivery) : "Grátis"}</span></p>
                 : order.is_delivery && <p>{fulfillment}</p>}
             {discount > 0 && <p className="flex justify-between">Desconto <span>−{formatPrice(discount)}</span></p>}
+            {serviceFee > 0 && <p className="flex justify-between">Taxa de serviço <span>{formatPrice(serviceFee)}</span></p>}
         </div>
     </div>;
 }

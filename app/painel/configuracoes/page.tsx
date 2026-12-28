@@ -20,6 +20,7 @@ import SettingsShortcut from "@/components/ui/SettingsShortcut";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import PanelSection from "@/components/ui/PanelSection";
 import SaveStatus from "@/components/ui/SaveStatus";
+import ServiceFeeSettings from "@/components/restaurant-owner/configuracoes/ServiceFeeSettings";
 import { PageLoader } from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -37,6 +38,7 @@ import type { AddressData } from "@/lib/types/types";
 import { Settings as LucideSettings, Palette as LucidePalette, Receipt as LucideReceipt, LogOut as LucideLogOut, Crown as LucideCrown, Volume2 as LucideVolume2, Info as LucideInfo, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Restaurant = {
+    service_fee_settings?: unknown;
     id: string;
     name: string;
     url_slug?: string | null;
@@ -367,7 +369,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period, service_fee_settings",
                         )
                         .eq("id", targetId)
                         .single();
@@ -883,6 +885,7 @@ export default function ConfiguracoesPage() {
                         )}
 
 
+                        {restaurant && <ServiceFeeSettings key={restaurant.id} restaurantId={restaurant.id} initialValue={restaurant.service_fee_settings} />}
                         {restaurant && <ResetOrderCountSection restaurantId={restaurant.id} />}
                     </SettingsSection>
 

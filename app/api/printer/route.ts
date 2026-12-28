@@ -199,7 +199,7 @@ export async function POST(request: Request) {
                     `SELECT id, display_id, created_at, scheduled_for, customer_name,
                             customer_phone, customer_address, payment_method, is_delivery,
                             table_name_snapshot, subtotal_cents, delivery_cents,
-                            coupon_discount_cents, total_cents
+                            coupon_discount_cents, service_fee_cents, total_cents
                      FROM public.orders WHERE id = $1 AND restaurant_id = $2 LIMIT 1`,
                     [orderId, restaurantId]
                 );

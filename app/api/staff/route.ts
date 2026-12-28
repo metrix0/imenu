@@ -5,7 +5,7 @@ import { getStaffRestaurant, STAFF_OPEN_TABLE_STATUSES } from "@/lib/auth/staffA
 import { RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { recentDeliveryDays, recentDeliveryRange, deliveryDateKey } from "@/lib/delivery/staffPanelDates";
 
-const ORDER_SELECT = "id, restaurant_id, display_id, created_at, updated_at, scheduled_for, delivery_eta, status, customer_name, customer_phone, customer_address, subtotal_cents, delivery_cents, total_cents, payment_method, is_delivery, table_id, table_name_snapshot, coupon_discount_cents, coupon_code, loyalty_points_used, loyalty_credited, applied_promotion, order_items(id, item_id, pizza, quantity, price_cents, name, observation, total_cents, original_value, order_item_subitems(id, subitem_id, name, price_cents, quantity))";
+const ORDER_SELECT = "id, restaurant_id, display_id, created_at, updated_at, scheduled_for, delivery_eta, status, customer_name, customer_phone, customer_address, subtotal_cents, delivery_cents, service_fee_percentage, service_fee_cents, total_cents, payment_method, is_delivery, table_id, table_name_snapshot, coupon_discount_cents, coupon_code, loyalty_points_used, loyalty_credited, applied_promotion, order_items(id, item_id, pizza, quantity, price_cents, name, observation, total_cents, original_value, order_item_subitems(id, subitem_id, name, price_cents, quantity))";
 const TABLE_SELECT = "id, name, public_token, position";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

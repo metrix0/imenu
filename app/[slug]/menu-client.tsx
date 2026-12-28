@@ -43,6 +43,7 @@ import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { applyMenuOrder, type MenuOrder } from "@/lib/menu/automaticOrder";
 import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
+import { readServiceFeeSettings, serviceFeeBaseCents, serviceFeeCents, serviceFeeChannel, type ServiceFeeChannel } from "@/lib/menu/serviceFee";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { useMenuBackNavigation } from "@/lib/menu/useMenuBackNavigation";
@@ -221,6 +222,7 @@ export default function MenuClientPage({
     const coupon_discount_cents = useCheckoutStore((s) => s.coupon_discount_cents);
     const setField = useCheckoutStore((s) => s.setField);
     const [cartOpen, setCartOpen] = useState(false);
+    const [serviceSelection, setServiceSelection] = useState<{ channel: ServiceFeeChannel; percentage: number } | null>(null);
     const cartStep = useCheckoutStore(s => s.step);
     const setCartStep = useCallback<React.Dispatch<React.SetStateAction<"cart" | "info" | "checkout">>>((next) => {
         const checkout = useCheckoutStore.getState();
@@ -346,6 +348,19 @@ export default function MenuClientPage({
         pickup: promotionIsPickup,
         channel: isTableOrder ? "mesa" : "delivery", at: promotionDate,
     }) : undefined;
+    const serviceChannel = serviceFeeChannel(isTableOrder, promotionIsPickup);
+    const serviceSettings = readServiceFeeSettings(restaurant.service_fee_settings);
+    const serviceOptions = serviceSettings.channels.includes(serviceChannel) ? serviceSettings.percentages : [];
+    const servicePercentage = serviceSelection?.channel === serviceChannel && serviceOptions.includes(serviceSelection.percentage)
+        ? serviceSelection.percentage : 0;
+    const deliveryCents = isTableOrder || promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0;
+    const serviceCoupon = isTableOrder || (promotionIsPickup && coupon_type === "delivery") ? 0 : Number(coupon_discount_cents) || 0;
+    const serviceBase = serviceFeeBaseCents(
+        promotionResult?.total_cents ?? promotionCartSubtotal(promotionCart) + deliveryCents - serviceCoupon,
+        deliveryCents,
+        promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0,
+    );
+    const serviceAmount = serviceFeeCents(serviceBase, servicePercentage);
     const visiblePromotions = promotionNow ? automaticPromotions.filter(p => p.show_on_menu &&
         promotionAvailable(p, isTableOrder ? "mesa" : "delivery", promotionNow) &&
         [...p.rules, ...p.benefits].every(r =>
@@ -1447,8 +1462,10 @@ export default function MenuClientPage({
             {!readOnly && canOrderFromMenu && (
                 <CartBar
                     promotionResult={promotionResult}
+                    serviceFee={servicePercentage > 0 ? { percentage: servicePercentage, cents: serviceAmount } : undefined}
                     onOpenCartAction={() => {
                         if (!cartOpen) {
+                            setServiceSelection(null);
                             setCartOpen(true);
                         } else {setCartStep("info");
                         }
@@ -1478,6 +1495,11 @@ export default function MenuClientPage({
                     requiresSchedule={requiresSchedule}
                     manuallyClosedToday={closedForToday}
                     promotionResult={promotionResult}
+                    serviceFeeOptions={serviceOptions}
+                    serviceFeePercentage={servicePercentage}
+                    serviceFeeBase={serviceBase}
+                    serviceFeeAmount={serviceAmount}
+                    onServiceFeeChange={percentage => setServiceSelection({ channel: serviceChannel, percentage })}
                     loyaltyOffer={loyaltyOffer}
                     onOpenLoyalty={() => {
                         setCartOpen(false);

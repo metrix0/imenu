@@ -9,6 +9,7 @@ import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/res
 import { deliveryFiscalEnvironment } from "@/lib/nfce/service";
 import { readFiscalRecipient } from "@/lib/nfce/sefaz";
 import type { AutomaticPromotion } from "@/lib/promotions/automatic";
+import type { ServiceFeeSettings } from "@/lib/menu/serviceFee";
 
 jest.mock("@/lib/database/sql", () => ({
   query: jest.fn(),
@@ -65,6 +66,7 @@ let transactions: string[];
 let client: { query: jest.Mock };
 let loyaltyBalance: boolean;
 let allowedPaymentMethods: string[];
+let serviceFeeSettings: ServiceFeeSettings | null;
 
 beforeEach(() => {
   jest.mocked(deliveryFiscalEnvironment).mockReset().mockResolvedValue(null);
@@ -77,6 +79,7 @@ beforeEach(() => {
   giftProductEnabled = false;
   loyaltyBalance = false;
   allowedPaymentMethods = ["pix", "dinheiro", "trazer-maquininha"];
+  serviceFeeSettings = null;
   insert = null;
   writes = [];
   transactions = [];
@@ -92,7 +95,7 @@ beforeEach(() => {
       if (/INSERT|UPDATE/.test(sql) && !sql.includes("FOR UPDATE"))
         writes.push(sql);
       if (sql.includes("SELECT url_slug, automatic_promotions"))
-        return { rows: [{ url_slug: "teste", automatic_promotions: offers, allowed_payment_methods: allowedPaymentMethods }] };
+        return { rows: [{ url_slug: "teste", automatic_promotions: offers, allowed_payment_methods: allowedPaymentMethods, service_fee_settings: serviceFeeSettings }] };
       if (sql.includes("LEFT JOIN promotions"))
         return {
           rows: [
@@ -166,6 +169,61 @@ const send = (patch: Record<string, any> = {}, headers: Record<string, string> =
     }),
   );
 const saved = () => insert as unknown as any[];
+
+describe("optional service fee", () => {
+  beforeEach(() => {
+    serviceFeeSettings = { channels: ["entrega", "mesa", "retirada"], percentages: [10, 20] };
+  });
+
+  it("charges Pix on the discounted delivery order and saves the selected fee separately", async () => {
+    const response = await send({
+      paymentMethod: "pix",
+      service_fee_percentage: 10,
+      expected_service_fee_cents: 450,
+      expected_promotion: { id: offer.id, total_cents: 4500 },
+    });
+    expect(response.status).toBe(200);
+    expect(saved()[4]).toBe(4950);
+    expect(saved().slice(20)).toEqual([10, 450]);
+    expect(createMercadoPagoPixCharge).toHaveBeenCalledWith(expect.objectContaining({ amount: 49.5 }));
+  });
+
+  it("preserves the delivery charge outside the service fee base", async () => {
+    offers = [];
+    const response = await send({ service_fee_percentage: 20, expected_service_fee_cents: 1000 });
+    expect(response.status).toBe(200);
+    expect(saved()[4]).toBe(6800);
+    expect(saved().slice(20)).toEqual([20, 1000]);
+  });
+
+  test.each(["mesa", "retirada"])("applies the opted-in fee to %s without delivery", async is_delivery => {
+    const response = await send({
+      is_delivery, ...(is_delivery === "mesa" ? { table_token: tableId, table_id: tableId, paymentMethod: null } : {}),
+      service_fee_percentage: 10, expected_service_fee_cents: 450,
+    });
+    expect(response.status).toBe(200);
+    expect(saved()[3]).toBe(0);
+    expect(saved()[4]).toBe(4950);
+    expect(saved().slice(20)).toEqual([10, 450]);
+  });
+
+  it("leaves the total alone when no fee is selected", async () => {
+    expect((await send()).status).toBe(200);
+    expect(saved()[4]).toBe(4500);
+    expect(saved().slice(20)).toEqual([null, null]);
+  });
+
+  test.each([[20, "entrega", 1], [15, "entrega", 675], [10, "retirada", 450]])(
+    "rejects an unconfirmed fee for %s%%, %s, quoted as %s cents",
+    async (percentage, destination, cents) => {
+      serviceFeeSettings = { channels: ["entrega"], percentages: [10, 20] };
+      const response = await send({ is_delivery: destination, service_fee_percentage: percentage, expected_service_fee_cents: cents });
+      expect(response.status).toBe(409);
+      expect(insert).toBeNull();
+      expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+    },
+  );
+});
 
 describe("fiscal CPF for web delivery", () => {
   const previousEnv = process.env.NFCE_ENV, previousKey = process.env.NFCE_KEY;

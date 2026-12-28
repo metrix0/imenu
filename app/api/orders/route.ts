@@ -3,6 +3,7 @@ import { getStaffRestaurant, assertStaffRestaurant } from "@/lib/auth/staffAcces
 import { loadWhatsAppCheckoutRestaurant, quoteWhatsAppOrder } from "@/lib/services/whatsappOrderPricing";
 import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod, isCheckoutCardMethodEnabled, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
+import { isServiceFeePercentage, readServiceFeeSettings, serviceFeeBaseCents, serviceFeeCents, serviceFeeChannel } from "@/lib/menu/serviceFee";
 import { isCategoryAvailable, type CategorySchedule } from "@/lib/menu/categorySchedule";
 import { getOrderScheduleDate, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
@@ -238,6 +239,8 @@ export async function POST(request: Request) {
             table_token,
             table_id,
             expected_promotion,
+            service_fee_percentage,
+            expected_service_fee_cents,
             panel_order,
         } = body;
 
@@ -747,7 +750,7 @@ export async function POST(request: Request) {
                     }
 
                     const restaurantResult = await client.query(
-                        "SELECT url_slug, automatic_promotions, pizza_settings, allowed_payment_methods, paused_at, auto_accept_orders, vacation_period FROM restaurants WHERE id = $1 FOR SHARE",
+                        "SELECT url_slug, automatic_promotions, pizza_settings, allowed_payment_methods, paused_at, auto_accept_orders, vacation_period, service_fee_settings FROM restaurants WHERE id = $1 FOR SHARE",
                         [restaurantId]
                     );
                     if (!restaurantResult.rows[0]) throw new OrderRequestError("Restaurante não encontrado.");
@@ -812,9 +815,26 @@ export async function POST(request: Request) {
                         // applied_promotion keeps the automatic/coupon breakdown.
                         safeCouponDiscount = pricing.result.discount_cents;
                         total = pricing.result.total_cents;
-                        isOnlinePix = !isTableOrder && paymentMethod === "pix" && total > 0;
-                        orderStatus = isOnlinePix ? "pending_online_payment" : "pending_physical_payment";
                     }
+
+                    let serviceFee = 0;
+                    if (service_fee_percentage != null) {
+                        const settings = readServiceFeeSettings(restaurantResult.rows[0].service_fee_settings);
+                        const channel = serviceFeeChannel(isTableOrder, isPickup);
+                        if (whatsapp || panel_order === true || isCounterOrder || !isServiceFeePercentage(service_fee_percentage) ||
+                            !settings.channels.includes(channel) || !settings.percentages.includes(service_fee_percentage)) {
+                            throw new OrderRequestError("A taxa de serviço mudou. Confira as opções antes de confirmar novamente.", 409);
+                        }
+                        const deliveryDiscount = pricing.result.promotion ? pricing.result.delivery_discount_cents ?? 0
+                            : coupon_type === "delivery" ? safeCouponDiscount : 0;
+                        serviceFee = serviceFeeCents(serviceFeeBaseCents(total, safeDeliveryFeeCents, deliveryDiscount), service_fee_percentage);
+                        if (expected_service_fee_cents !== serviceFee) {
+                            throw new OrderRequestError("O valor da taxa de serviço mudou. Confira o total antes de confirmar novamente.", 409);
+                        }
+                        total += serviceFee;
+                    }
+                    isOnlinePix = !isTableOrder && paymentMethod === "pix" && total > 0;
+                    orderStatus = isOnlinePix ? "pending_online_payment" : "pending_physical_payment";
 
                     const lockedItems =
                         new Map<string, any>();
@@ -1043,7 +1063,9 @@ export async function POST(request: Request) {
                                     table_id,
                                     table_name_snapshot,
                                     applied_promotion,
-                                    whatsapp_chat_id
+                                    whatsapp_chat_id,
+                                    service_fee_percentage,
+                                    service_fee_cents
                                 )
                                 VALUES (
                                     $1,
@@ -1065,7 +1087,9 @@ export async function POST(request: Request) {
                                     $17,
                                     $18,
                                     $19::jsonb,
-                                    $20
+                                    $20,
+                                    $21,
+                                    $22
                                 )
                                 RETURNING id
                             `,
@@ -1102,6 +1126,8 @@ export async function POST(request: Request) {
                                 validatedTable?.name ?? null,
                                 appliedPromotion ? JSON.stringify(appliedPromotion) : null,
                                 whatsapp?.chatId ?? null,
+                                service_fee_percentage ?? null,
+                                service_fee_percentage != null ? serviceFee : null,
                             ]
                         );
 

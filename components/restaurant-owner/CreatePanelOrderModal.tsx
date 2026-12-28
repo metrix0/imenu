@@ -1,5 +1,7 @@
 "use client";
 
+import { serviceFeeBaseCents, serviceFeeCents } from "@/lib/menu/serviceFee";
+
 import { staffAuthorization, staffRead } from "@/lib/auth/staffAccessClient";
 import { CARD_AT_DELIVERY_METHODS, LEGACY_CARD_METHOD, cardAtDeliveryLabel, isPhysicalPaymentMethod, type PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 
@@ -128,6 +130,7 @@ export default function CreatePanelOrderModal({
     const [isLoadingExisting, setIsLoadingExisting] = useState(false);
     const [editBlockReason, setEditBlockReason] = useState<string | null>(null);
     const [originalDeliveryType, setOriginalDeliveryType] = useState<string | null>(null);
+    const [originalServicePercentage, setOriginalServicePercentage] = useState(0);
     const [isOnlinePayment, setIsOnlinePayment] = useState(false);
     const [deliveryFeeInput, setDeliveryFeeInput] = useState("");
     const [deliveryRestaurant, setDeliveryRestaurant] = useState<Record<string, any> | null>(null);
@@ -265,6 +268,7 @@ export default function CreatePanelOrderModal({
             setSelectedTableId(fixedTableId || "balcao");
             setPaymentMethod("dinheiro");
             setOriginalDeliveryType(null);
+            setOriginalServicePercentage(0);
             setIsOnlinePayment(false);
             return;
         }
@@ -274,7 +278,7 @@ export default function CreatePanelOrderModal({
                 const { data, error } = staffToken
                     ? await staffRead(staffToken, "garcom", "order", { id: editingOrder.id })
                     : await supabase.from("orders")
-                    .select("id, customer_name, customer_phone, customer_address, delivery_cents, payment_method, is_delivery, table_id, coupon_code, loyalty_points_used, loyalty_credited, order_items(id, item_id, name, quantity, price_cents, total_cents, original_value, observation, pizza, order_item_subitems(subitem_id, name, price_cents, quantity))")
+                    .select("id, customer_name, customer_phone, customer_address, delivery_cents, payment_method, is_delivery, table_id, coupon_code, loyalty_points_used, loyalty_credited, service_fee_percentage, order_items(id, item_id, name, quantity, price_cents, total_cents, original_value, observation, pizza, order_item_subitems(subitem_id, name, price_cents, quantity))")
                     .eq("id", editingOrder.id).eq("restaurant_id", restaurantId).single();
                 if (error || !data) throw new Error("Não foi possível carregar o pedido.");
                 const lines = (data.order_items || []) as Array<{
@@ -305,6 +309,7 @@ export default function CreatePanelOrderModal({
                 setCustomerAddress(data.customer_address || "");
                 setSelectedTableId(data.is_delivery === "mesa" ? data.table_id || "" : data.is_delivery === "balcao" ? "balcao" : "");
                 setOriginalDeliveryType(data.is_delivery);
+                setOriginalServicePercentage(Number(data.service_fee_percentage) || 0);
                 setPaymentMethod(isPhysicalPaymentMethod(data.payment_method) ? data.payment_method : "dinheiro");
                 setIsOnlinePayment(data.payment_method === "pix" || data.payment_method === "cartao");
                 setDeliveryFeeInput((Number(data.delivery_cents || 0) / 100).toFixed(2).replace(".", ","));
@@ -667,7 +672,11 @@ export default function CreatePanelOrderModal({
     const promotionResult = automaticPromotions.length
         ? evaluateAutomaticPromotions(automaticPromotions, { ...promotionInput, items: orderItems })
         : undefined;
-    const totalCents = promotionResult?.total_cents ?? itemsTotalCents + promotionInput.delivery_cents;
+    const totalBeforeService = promotionResult?.total_cents ?? itemsTotalCents + promotionInput.delivery_cents;
+    const serviceFee = serviceFeeCents(serviceFeeBaseCents(totalBeforeService,
+        promotionInput.pickup ? 0 : promotionInput.delivery_cents, promotionResult?.delivery_discount_cents ?? 0),
+        editingOrder ? originalServicePercentage : 0);
+    const totalCents = totalBeforeService + serviceFee;
     const selectedItemCount = orderItems.reduce((sum, item) => sum + item.qty, 0);
 
     const selectedQuantityByItemId = useMemo(() => {
@@ -1303,6 +1312,9 @@ export default function CreatePanelOrderModal({
 
                         <div className="shrink-0 border-t border-gray-200 panel-border-standard bg-white px-4 py-4 md:px-6">
                             <PromotionSummary promotion={promotionResult?.promotion} />
+                            {serviceFee > 0 && <p className="mb-2 flex justify-between text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                <span>Taxa de serviço</span><span>{formatPrice(serviceFee)}</span>
+                            </p>}
                             {promotionLoadError && <p role="alert" className="mb-3 text-sm panel-type-sm text-red-600">Não foi possível carregar as promoções. <button onClick={() => setMenuVersion(v => v + 1)} className="underline">Tentar novamente</button></p>}
                             <div className="flex items-center gap-4">
                                 <div className="min-w-0 flex-1">

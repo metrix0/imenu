@@ -29,7 +29,7 @@ export default function CartBar({
                                     restaurant,
                                     setCartOpenAction,
     closeItemModalOpen, trackMeta, metaPixelId, slug, tableOrder, selectedTableId,
-    selectedTableName, promotionResult, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
+    selectedTableName, promotionResult, serviceFee, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
                                 }: {
     onOpenCartAction: () => void,
     cartOpen: boolean,
@@ -43,6 +43,7 @@ export default function CartBar({
     selectedTableId?: string | null;
     selectedTableName?: string | null;
     promotionResult?: PromotionResult;
+    serviceFee?: { percentage: number; cents: number };
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
     onBackLayersChange?: (layers: MenuBackLayer[]) => void;
@@ -214,6 +215,7 @@ export default function CartBar({
 
     const originalTotalCents = total + delivery_fee_cents;
     const finalTotalCents = promotionResult?.total_cents ?? Math.max(originalTotalCents - discount_cents, 0);
+    const displayedServiceFee = cartOpen && step === (isTableOrder ? "info" : "checkout") ? serviceFee?.cents ?? 0 : 0;
     const hasDiscount = (promotionResult?.discount_cents ?? discount_cents) > 0;
 
     const consumerProperties = () => {
@@ -437,7 +439,8 @@ export default function CartBar({
             : "";
         const changeObservation = changeFor ? `Troco para: R$ ${changeFor}` : "";
         const currentPromotion = promotionResult;
-        const total_cents = currentPromotion?.total_cents ?? subtotal_cents + delivery_fee_cents - discount_cents;
+        const totalBeforeServiceFee = currentPromotion?.total_cents ?? subtotal_cents + delivery_fee_cents - discount_cents;
+        const total_cents = totalBeforeServiceFee + (serviceFee?.cents ?? 0);
 
         if (trackMeta && !isTableOrder && checkout.pagamento && !metaCheckout.current.payment) {
             metaCheckout.current.payment = true;
@@ -456,7 +459,8 @@ export default function CartBar({
         const body = {
             restaurantId: restaurant.id,
             ...(metaPixelId ? { meta_tracking: true } : {}),
-            expected_promotion: { id: currentPromotion?.promotion?.id || null, total_cents },
+            expected_promotion: { id: currentPromotion?.promotion?.id || null, total_cents: totalBeforeServiceFee },
+            ...(serviceFee ? { service_fee_percentage: serviceFee.percentage, expected_service_fee_cents: serviceFee.cents } : {}),
             customer_name: checkout.nome,
             customer_address_details: pickup || isTableOrder ? null : {cep:checkout.cep,rua:checkout.rua,bairro:checkout.bairro,numero:checkout.numero,cidade:checkout.cidade,estado:checkout.estado,complemento:checkout.complemento,referencia:checkout.referencia},
             customer_phone: isTableOrder ? null : checkout.celular,
@@ -727,9 +731,9 @@ export default function CartBar({
                         </span>
                         <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
                             <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
-                                {formatPrice(hasDiscount ? finalTotalCents : displayTotalCents)}
+                                {formatPrice((hasDiscount ? finalTotalCents : displayTotalCents) + displayedServiceFee)}
                             </strong>
-                            {hasDiscount && <del className="whitespace-nowrap">{formatPrice(displayTotalCents)}</del>}
+                            {hasDiscount && <del className="whitespace-nowrap">{formatPrice(displayTotalCents + displayedServiceFee)}</del>}
                             <span className="whitespace-nowrap">{itemCount} {itemCount === 1 ? "item" : "itens"}</span>
                         </span>
                     </div>

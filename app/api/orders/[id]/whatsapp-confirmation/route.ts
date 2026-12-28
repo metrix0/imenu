@@ -81,6 +81,7 @@ type OrderRow = {
     subtotal_cents: number | null;
     delivery_cents: number | null;
     coupon_discount_cents: number | null;
+    service_fee_cents: number | null;
     total_cents: number | null;
     store_whatsapp: string | null;
     restaurant_phone: string | null;
@@ -196,11 +197,12 @@ function buildComanda(
     const delivery =
         pickup || tableOrder ? 0 : Number(order.delivery_cents) || 0;
     const storedDiscount = Number(order.coupon_discount_cents) || 0;
+    const service = Number(order.service_fee_cents) || 0;
     const total = Number(order.total_cents) || 0;
     const discount =
         storedDiscount > 0
             ? storedDiscount
-            : Math.max(subtotal + delivery - total, 0);
+            : Math.max(subtotal + delivery + service - total, 0);
 
     lines.push(separator, `💰 Subtotal: ${formatMoney(subtotal)}`);
 
@@ -212,6 +214,7 @@ function buildComanda(
         lines.push(`🏷️ Desconto: -${formatMoney(discount)}`);
     }
 
+    if (service > 0) lines.push(`Taxa de serviço: ${formatMoney(service)}`);
     lines.push(`💵 *TOTAL: ${formatMoney(total)}*`);
 
     return lines.join("\n");
@@ -241,6 +244,7 @@ export async function GET(
                     orders.subtotal_cents,
                     orders.delivery_cents,
                     orders.coupon_discount_cents,
+                    orders.service_fee_cents,
                     orders.total_cents,
                     restaurants.store_whatsapp,
                     restaurants.phone AS restaurant_phone,

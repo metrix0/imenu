@@ -101,7 +101,7 @@ export type ReceiptData = {
         display_id: number | string | null; created_at: string; scheduled_for?: string | null;
         customer_name?: string | null; customer_phone?: string | null; customer_address?: string | null;
         payment_method?: string | null; is_delivery?: string | null; table_name_snapshot?: string | null;
-        subtotal_cents: Cents; delivery_cents: Cents; coupon_discount_cents?: Cents; total_cents: Cents;
+        subtotal_cents: Cents; delivery_cents: Cents; coupon_discount_cents?: Cents; service_fee_cents?: Cents; total_cents: Cents;
     };
     items: { id: string; name: string; quantity: number; observation?: string | null; price_cents: Cents; total_cents: Cents }[];
     subitems: { order_item_id: string; name: string; quantity: number; price_cents: Cents }[];
@@ -172,8 +172,9 @@ export function layoutMobileReceipt(data: ReceiptData, settings: ReceiptRenderSe
     if (settings.title.trim()) { add(settings.title.trim(), base, true, "center"); gap(); }
     const subtotal = numeric(order.subtotal_cents), delivery = pickup || table ? 0 : numeric(order.delivery_cents);
     const storedDiscount = numeric(order.coupon_discount_cents);
-    const discount = storedDiscount > 0 ? storedDiscount : Math.max(subtotal + delivery - numeric(order.total_cents), 0);
-    const total = numeric(order.total_cents, subtotal + delivery - discount);
+    const service = numeric(order.service_fee_cents);
+    const discount = storedDiscount > 0 ? storedDiscount : Math.max(subtotal + delivery + service - numeric(order.total_cents), 0);
+    const total = numeric(order.total_cents, subtotal + delivery + service - discount);
     const renderSection: Record<ReceiptSection, () => void> = {
         orderNumber() {
             if (layout.showOrderNumber) add("PEDIDO #" + (order.display_id ?? "-"), font(layout.orderSize), true, "center");
@@ -224,6 +225,7 @@ export function layoutMobileReceipt(data: ReceiptData, settings: ReceiptRenderSe
             row("Subtotal", money(subtotal));
             if (delivery > 0) row("Entrega", money(delivery));
             if (discount > 0) row("Desconto", "-" + money(discount));
+            if (service > 0) row("Taxa de serviço", money(service));
             gap();
             const amount = money(total);
             const size = font(layout.totalSize);

@@ -47,6 +47,8 @@ type OrderDetail = Omit<Order, "status"> & {
     subtotal_cents: number;
     delivery_cents: number;
     coupon_discount_cents: number | null;
+    service_fee_cents?: number | null;
+    service_fee_percentage?: number | null;
     coupon_code: string | null;
     customer_phone: string | null;
     customer_address: string | null;
@@ -109,10 +111,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const fmtDate = (dateStr: string) => new Date(dateStr).toLocaleString("pt-BR");
     const storedCouponDiscountCents = Number(details?.coupon_discount_cents) || 0;
+    const serviceFee = Number(details?.service_fee_cents) || 0;
     const derivedCouponDiscountCents = details
         ? Math.max(
             (Number(details.subtotal_cents) || 0) +
-            (Number(details.delivery_cents) || 0) -
+            (Number(details.delivery_cents) || 0) + serviceFee -
             (Number(details.total_cents) || 0),
             0
         )
@@ -507,6 +510,10 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                                                 <span>-{fmtMoney(couponDiscountCents)}</span>
                                             </div>
                                         )}
+                                        {serviceFee > 0 && <div className="flex justify-between text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
+                                            <span>Taxa de serviço ({Number(details.service_fee_percentage).toLocaleString("pt-BR")}%)</span>
+                                            <span>{fmtMoney(serviceFee)}</span>
+                                        </div>}
                                         <div className="flex justify-between text-lg panel-type-lg 2xl:text-xl font-bold panel-weight-medium text-gray-900 panel-text-primary border-t border-gray-200 panel-border-standard pt-2 mt-2">
                                             <span>Total</span>
                                             <span>{fmtMoney(details.total_cents)}</span>
