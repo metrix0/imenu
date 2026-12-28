@@ -5,7 +5,7 @@ export const SERVICE_FEE_CHANNELS = [
 ] as const;
 
 export type ServiceFeeChannel = (typeof SERVICE_FEE_CHANNELS)[number]["value"];
-export type ServiceFeeSettings = { channels: ServiceFeeChannel[]; percentages: number[]; required: boolean };
+export type ServiceFeeSettings = { channels: ServiceFeeChannel[]; percentages: number[]; required: boolean; defaultPercentage: number };
 export type ServiceFeeConfiguration = ServiceFeeSettings & { enabled: boolean };
 
 const defaultPercentages = [10, 15, 20];
@@ -23,6 +23,7 @@ export function readServiceFeeConfiguration(value: unknown): ServiceFeeConfigura
     const percentages = hasSavedPercentages ? savedPercentages : defaultPercentages;
     const validChannels = SERVICE_FEE_CHANNELS.map(channel => channel.value).filter(channel => channels.includes(channel));
     const validPercentages = [...new Set(percentages.filter(isServiceFeePercentage))].sort((a, b) => a - b);
+    const defaultPercentage = settings?.defaultPercentage ?? 0;
     return {
         enabled: typeof settings?.enabled === "boolean"
             ? settings.enabled
@@ -30,12 +31,13 @@ export function readServiceFeeConfiguration(value: unknown): ServiceFeeConfigura
         channels: validChannels,
         percentages: validPercentages,
         required: settings?.required === true && validPercentages.length > 0,
+        defaultPercentage: validPercentages.includes(defaultPercentage) ? defaultPercentage : 0,
     };
 }
 
 export function readServiceFeeSettings(value: unknown): ServiceFeeSettings {
-    const { enabled, channels, percentages, required } = readServiceFeeConfiguration(value);
-    return enabled ? { channels, percentages, required } : { channels: [], percentages: [], required: false };
+    const { enabled, ...settings } = readServiceFeeConfiguration(value);
+    return enabled ? settings : { channels: [], percentages: [], required: false, defaultPercentage: 0 };
 }
 
 export function serviceFeeChannel(table: boolean, pickup: boolean): ServiceFeeChannel {

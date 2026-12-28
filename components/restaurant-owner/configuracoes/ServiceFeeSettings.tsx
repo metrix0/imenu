@@ -7,6 +7,7 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import SaveStatus from "@/components/ui/SaveStatus";
@@ -108,7 +109,12 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
         exitOption(chip, () => {
             const current = latestSettings.current;
             const percentages = current.percentages.filter(entry => entry !== value);
-            update({ ...current, percentages, required: current.required && percentages.length > 0 });
+            update({
+                ...current,
+                percentages,
+                required: current.required && percentages.length > 0,
+                defaultPercentage: current.defaultPercentage === value ? 0 : current.defaultPercentage,
+            });
         });
     };
     const toggleRequired = (required: boolean) => {
@@ -196,6 +202,15 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                         </CollapsibleContent>
                     </li>
                 </ul>
+                <div className="mt-4 max-w-60">
+                    <Dropdown label="Opção padrão para o cliente" value={settings.defaultPercentage}
+                        disabled={!settings.percentages.length}
+                        options={[
+                            { value: 0, label: settings.required ? "Sem pré-seleção" : "Nenhum" },
+                            ...settings.percentages.map(value => ({ value, label: `${value.toLocaleString("pt-BR")}%` })),
+                        ]}
+                        onChange={event => update({ ...latestSettings.current, defaultPercentage: Number(event.target.value) })} />
+                </div>
                 <div className="mt-4">
                     <SettingsToggle label="Tornar taxa obrigatória" checked={settings.required}
                         disabled={!settings.percentages.length} onChange={toggleRequired}

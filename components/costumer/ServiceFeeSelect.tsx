@@ -16,7 +16,7 @@ export default function ServiceFeeSelect({ options, value, onChange, baseCents, 
     const maxAmount = serviceFeeCents(baseCents, Math.max(...options));
     const amount = serviceFeeCents(baseCents, value);
 
-    return <div className="@container mt-3">
+    return <div className="@container">
         <div role="radiogroup" aria-labelledby={groupId} aria-required={required || undefined}
             className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 text-[15px] @min-[420px]:grid-cols-[auto_minmax(0,1fr)_auto] 2xl:text-lg">
             <span id={groupId} className="col-start-1 row-start-1 flex min-h-9 items-center">{label}</span>
@@ -24,7 +24,7 @@ export default function ServiceFeeSelect({ options, value, onChange, baseCents, 
                 {percentages.map(percentage => <label key={percentage} className="relative cursor-pointer">
                     <input type="radio" name={groupId} value={percentage} checked={value === percentage}
                         onChange={() => onChange(percentage)} className="peer sr-only" />
-                    <span className="inline-flex min-h-9 min-w-9 select-none items-center justify-center rounded-full border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] px-2.5 text-sm font-medium text-[var(--im-menu-text,#1d1d1d)] peer-checked:border-[var(--im-menu-link,#c43700)] peer-checked:bg-[var(--im-menu-accent-soft,#fff1ea)] peer-checked:ring-1 peer-checked:ring-inset peer-checked:ring-[var(--im-menu-link,#c43700)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--im-menu-link,#c43700)]">
+                    <span className="inline-flex min-h-9 min-w-9 select-none items-center justify-center rounded-lg bg-[var(--im-menu-soft,#f3f4f6)] px-2.5 text-sm font-medium text-[var(--im-menu-text,#1d1d1d)] peer-checked:bg-[color-mix(in_srgb,var(--im-menu-action,#f14400)_24%,var(--im-menu-surface,#fff))] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--im-menu-link,#c43700)]">
                         {percentage === 0 ? "Nenhum" : `${percentage.toLocaleString("pt-BR")}%`}
                     </span>
                 </label>)}

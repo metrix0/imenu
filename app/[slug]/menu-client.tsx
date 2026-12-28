@@ -364,8 +364,12 @@ export default function MenuClientPage({
     const serviceSettings = readServiceFeeSettings(restaurant.service_fee_settings);
     const serviceOptions = serviceSettings.channels.includes(serviceChannel) ? serviceSettings.percentages : [];
     const serviceFeeRequired = serviceSettings.required && serviceOptions.length > 0;
-    const servicePercentage = serviceSelection?.channel === serviceChannel && serviceOptions.includes(serviceSelection.percentage)
-        ? serviceSelection.percentage : 0;
+    const requestedServicePercentage = serviceSelection?.channel === serviceChannel ? serviceSelection.percentage : undefined;
+    const allowedServicePercentage = requestedServicePercentage !== undefined && (
+        serviceOptions.includes(requestedServicePercentage) || (requestedServicePercentage === 0 && !serviceFeeRequired)
+    );
+    const servicePercentage = serviceOptions.length === 0 ? 0
+        : allowedServicePercentage ? requestedServicePercentage : serviceSettings.defaultPercentage;
     const deliveryCents = isTableOrder || promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0;
     const serviceCoupon = isTableOrder || (promotionIsPickup && coupon_type === "delivery") ? 0 : Number(coupon_discount_cents) || 0;
     const serviceBase = serviceFeeBaseCents(
