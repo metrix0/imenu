@@ -845,7 +845,7 @@ export default function CartBar({
                             onClick={handleClick}
                             loading={isContinueBlocked}
                             disabled={disabledContinue}
-                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 ${cartOpen && step !== "checkout" && !(isTableOrder && step === "info") ? "!px-5" : "!px-4"} sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
+                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-5 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
                         >
                             {isTableOrder && step === "info"
                                 ? "Confirmar pedido"
