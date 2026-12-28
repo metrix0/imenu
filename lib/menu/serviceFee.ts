@@ -6,20 +6,31 @@ export const SERVICE_FEE_CHANNELS = [
 
 export type ServiceFeeChannel = (typeof SERVICE_FEE_CHANNELS)[number]["value"];
 export type ServiceFeeSettings = { channels: ServiceFeeChannel[]; percentages: number[] };
+export type ServiceFeeConfiguration = ServiceFeeSettings & { enabled: boolean };
 
 export function isServiceFeePercentage(value: unknown): value is number {
     return typeof value === "number" && value > 0 && value <= 100 &&
         Math.round(value * 100) / 100 === value;
 }
 
-export function readServiceFeeSettings(value: unknown): ServiceFeeSettings {
-    const settings = value as Partial<ServiceFeeSettings> | null | undefined;
+export function readServiceFeeConfiguration(value: unknown): ServiceFeeConfiguration {
+    const settings = value as Partial<ServiceFeeConfiguration> | null | undefined;
     const channels = Array.isArray(settings?.channels) ? settings.channels : [];
     const percentages = Array.isArray(settings?.percentages) ? settings.percentages : [];
+    const validChannels = SERVICE_FEE_CHANNELS.map(channel => channel.value).filter(channel => channels.includes(channel));
+    const validPercentages = [...new Set(percentages.filter(isServiceFeePercentage))].sort((a, b) => a - b);
     return {
-        channels: SERVICE_FEE_CHANNELS.map(channel => channel.value).filter(channel => channels.includes(channel)),
-        percentages: [...new Set(percentages.filter(isServiceFeePercentage))].sort((a, b) => a - b),
+        enabled: typeof settings?.enabled === "boolean"
+            ? settings.enabled
+            : validChannels.length > 0 && validPercentages.length > 0,
+        channels: validChannels,
+        percentages: validPercentages,
     };
+}
+
+export function readServiceFeeSettings(value: unknown): ServiceFeeSettings {
+    const { enabled, channels, percentages } = readServiceFeeConfiguration(value);
+    return enabled ? { channels, percentages } : { channels: [], percentages: [] };
 }
 
 export function serviceFeeChannel(table: boolean, pickup: boolean): ServiceFeeChannel {

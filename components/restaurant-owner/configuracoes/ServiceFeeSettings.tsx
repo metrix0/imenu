@@ -9,13 +9,14 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
-    isServiceFeePercentage, readServiceFeeSettings, SERVICE_FEE_CHANNELS,
-    type ServiceFeeSettings as Settings,
+    isServiceFeePercentage, readServiceFeeConfiguration, SERVICE_FEE_CHANNELS,
+    type ServiceFeeConfiguration as Settings,
 } from "@/lib/menu/serviceFee";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 export default function ServiceFeeSettings({ restaurantId, initialValue }: { restaurantId: string; initialValue: unknown }) {
-    const [settings, setSettings] = useState(() => readServiceFeeSettings(initialValue));
+    const [settings, setSettings] = useState(() => readServiceFeeConfiguration(initialValue));
+    const [expanded, setExpanded] = useState(false);
     const [draft, setDraft] = useState("");
     const save = useAutoSave<Settings>(restaurantId, async value => {
         const { error } = await supabase.from("restaurants")
@@ -35,8 +36,14 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
 
     return <ConfigurationCard title="Taxa de serviço"
         description="Ofereça percentuais opcionais nos cardápios selecionados."
+        checked={settings.enabled}
+        onChange={enabled => {
+            update({ ...settings, enabled });
+            if (!enabled) setExpanded(false);
+        }}
+        collapse={{ open: expanded, onOpenChange: setExpanded }}
         footer={<SaveStatus status={save.status} />}>
-        <div className="mt-4 space-y-4">
+        <div className="space-y-4">
             <fieldset>
                 <legend className="mb-2 text-sm font-medium panel-text-primary">Cardápios</legend>
                 <div className="flex flex-wrap gap-x-5 gap-y-1">
@@ -62,13 +69,12 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                 setDraft("");
             }}>
                 <div className="min-w-0 max-w-44 flex-1">
-                    <Input label="Percentual (%)" inputMode="decimal" placeholder="10" value={draft}
+                    <Input label="Percentual (%)" inputMode="decimal" value={draft}
                         onChange={event => setDraft(event.target.value)} />
                 </div>
                 <Button type="submit" variant="secondary" size="field" disabled={!canAdd}>Adicionar</Button>
             </form>
-            <div aria-label="Opções exibidas" className="flex flex-wrap items-center gap-2 text-sm panel-text-primary">
-                <span className="rounded-lg border panel-border-standard px-3 py-1.5">Nenhum</span>
+            {settings.percentages.length > 0 && <div aria-label="Opções exibidas" className="flex flex-wrap items-center gap-2 text-sm panel-text-primary">
                 {settings.percentages.map(value => (
                     <span key={value} className="inline-flex items-center gap-1 rounded-lg border panel-border-standard py-0.5 pl-3 pr-0.5">
                         {value.toLocaleString("pt-BR")}%
@@ -79,7 +85,7 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                         </button>
                     </span>
                 ))}
-            </div>
+            </div>}
         </div>
     </ConfigurationCard>;
 }
