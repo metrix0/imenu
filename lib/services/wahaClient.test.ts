@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
-import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo, setWahaSessionPresence, sendWahaList, sendWahaPoll, isWahaListRejected473, ensureWahaSession } from "./wahaClient";
+import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo, setWahaSessionPresence, sendWahaList, sendWahaPoll, isWahaListRejected473, ensureWahaSession, WahaPollVotesUnavailableError } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/services/wahaAlerts", () => ({
   ...jest.requireActual("@/lib/services/wahaAlerts"),
@@ -221,14 +221,17 @@ test.each([true, false])("sends a single-choice poll only if the restaurant rece
       events: subscribed ? ["message", "poll.vote"] : ["message"] }] },
   }), { status: 200 })).mockResolvedValueOnce(new Response('{"id":"poll-id"}', { status: 201 }));
   global.fetch = fetchMock;
-  const send = sendWahaPoll("session", "123@c.us", "Como posso ajudar?", ["Cardápio", "Pagamento"]);
+  const beforeSend = jest.fn(async () => { expect(fetchMock).toHaveBeenCalledTimes(1); });
+  const send = sendWahaPoll("session", "123@c.us", "Como posso ajudar?", ["Cardápio", "Pagamento"], beforeSend);
   if (subscribed) {
     await expect(send).resolves.toEqual({ id: "poll-id" });
+    expect(beforeSend).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[1][0]).toBe("http://waha.test/api/sendPoll");
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ session: "session", chatId: "123@c.us",
       poll: { name: "Como posso ajudar?", options: ["Cardápio", "Pagamento"], multipleAnswers: false } });
   } else {
-    await expect(send).rejects.toThrow("sem recebimento de respostas de enquete");
+    await expect(send).rejects.toBeInstanceOf(WahaPollVotesUnavailableError);
+    expect(beforeSend).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   }
 });

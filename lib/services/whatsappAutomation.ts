@@ -32,6 +32,7 @@ import {
     resolveWahaChatPhone,
     startWahaTyping,
     stopWahaTyping,
+    WahaPollVotesUnavailableError,
     type WahaListRow,
     type WahaTextHistoryMessage,
 } from "@/lib/services/wahaClient";
@@ -527,21 +528,16 @@ async function finishOutboundSafely(
     }
 }
 
-async function sendTrackedText({
-    dedupeKey,
-    restaurantId,
-    sessionName,
-    chatId,
-    text,
-    allowHuman = false,
-}: {
+type OutboundText = {
     dedupeKey: string;
     restaurantId: string;
     sessionName: string;
     chatId: string;
     text: string;
-    allowHuman?: boolean;
-}): Promise<boolean> {
+};
+
+async function sendTrackedText(message: OutboundText & { allowHuman?: boolean }): Promise<boolean> {
+    const { dedupeKey, restaurantId, chatId, allowHuman = false } = message;
     const claimed = await claimOutboundMessage({
         dedupeKey,
         restaurantId,
@@ -551,6 +547,10 @@ async function sendTrackedText({
     });
     if (!claimed) return false;
 
+    return sendClaimedText(message);
+}
+
+async function sendClaimedText({ dedupeKey, restaurantId, sessionName, chatId, text }: OutboundText): Promise<boolean> {
     const startedAt = Date.now();
     try {
         const response = await sendWahaText(sessionName, chatId, text);
@@ -615,6 +615,7 @@ async function sendTrackedMenu({
     chatId,
     rows = MENU_ROWS,
     description,
+    menuLink,
 }: {
     dedupeKey: string;
     restaurantId: string;
@@ -622,6 +623,7 @@ async function sendTrackedMenu({
     chatId: string;
     rows?: WahaListRow[];
     description?: string;
+    menuLink?: string;
 }): Promise<boolean> {
     const claimed = await claimOutboundMessage({
         dedupeKey,
@@ -658,16 +660,23 @@ async function sendTrackedMenu({
     } catch (error) {
         if (rows.length > 1 && isWahaListRejected473(error)) {
             try {
-                await query(`UPDATE whatsapp_outbound_messages
-                    SET context = context || jsonb_build_object('menu_poll_rows', $2::jsonb)
-                    WHERE dedupe_key = $1`, [dedupeKey, JSON.stringify(rows)]);
                 const response = await sendWahaPoll(sessionName, chatId,
-                    description || "Como posso ajudar?", rows.map(row => row.title));
+                    description || "Como posso ajudar?", rows.map(row => row.title), async () => {
+                        await query(`UPDATE whatsapp_outbound_messages
+                            SET context = context || jsonb_build_object('menu_poll_rows', $2::jsonb)
+                            WHERE dedupe_key = $1`, [dedupeKey, JSON.stringify(rows)]);
+                    });
                 await retryWhatsAppInternalStep("registrar enquete", () =>
                     finishOutboundMessage(dedupeKey, "sent", response));
                 console.info("[WHATSAPP_AUTOMATION] outbound_list_fallback_poll", { restaurantId });
                 return true;
             } catch (fallbackError) {
+                if (fallbackError instanceof WahaPollVotesUnavailableError) {
+                    const text = menuLink && !fallbackText.includes(menuLink)
+                        ? `${fallbackText}\n\n${menuLink}`
+                        : fallbackText;
+                    return sendClaimedText({ dedupeKey, restaurantId, sessionName, chatId, text });
+                }
                 await finishOutboundSafely(dedupeKey, "failed", fallbackError);
                 console.warn("[WHATSAPP_AUTOMATION] outbound_send_failed", {
                     restaurantId, messageType: "list", error, fallbackError,
@@ -1168,6 +1177,7 @@ async function respondToBotMessage({
         await sendTrackedMenu({
             dedupeKey: `${messageId}:main_menu`,
             restaurantId, sessionName, chatId,
+            menuLink: variables.LINK_DO_CARDAPIO,
         });
         return;
     }
@@ -1193,6 +1203,7 @@ async function respondToBotMessage({
             sessionName,
             chatId,
             description: renderWhatsAppTemplate(templates.welcome, variables) + "\n\nOu escolha uma opção abaixo:",
+            menuLink: variables.LINK_DO_CARDAPIO,
         });
         return;
     }
@@ -1203,6 +1214,7 @@ async function respondToBotMessage({
         sessionName,
         chatId,
         description: "Não entendi essa mensagem.\n\nEscolha uma opção abaixo:",
+        menuLink: variables.LINK_DO_CARDAPIO,
     });
 }
 

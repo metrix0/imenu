@@ -90,6 +90,13 @@ class WahaHttpError extends Error {
     }
 }
 
+export class WahaPollVotesUnavailableError extends Error {
+    constructor() {
+        super("Sessão WAHA sem recebimento de respostas de enquete.");
+        this.name = "WahaPollVotesUnavailableError";
+    }
+}
+
 export function isWahaHttpErrorStatus(
     error: unknown,
     status: number
@@ -838,7 +845,8 @@ export async function sendWahaPoll(
     sessionName: string,
     chatId: string,
     question: string,
-    options: string[]
+    options: string[],
+    beforeSend?: () => Promise<void>
 ): Promise<{ id: string }> {
     await assertWahaRecipientAllowed(sessionName, chatId);
     const session = await getWahaSession(sessionName, WAHA_SEND_TIMEOUT_MS);
@@ -850,10 +858,12 @@ export async function sendWahaPoll(
         normalizedWebhookUrl(webhook?.url) === normalizedWebhookUrl(webhookUrl) && Array.isArray(webhook.events) &&
         (webhook.events.includes("poll.vote") || webhook.events.includes("*"))
     );
-    if (session?.status !== "WORKING" || !subscribed) {
+    if (session?.status !== "WORKING") {
         throw new Error("Sessão WAHA sem recebimento de respostas de enquete.");
     }
+    if (!subscribed) throw new WahaPollVotesUnavailableError();
 
+    await beforeSend?.();
     // Keep ordering links clickable and long custom greetings within the poll question limit.
     const separateGreeting = question.length > 255 || /https?:\/\//i.test(question);
     const name = separateGreeting ? "Como posso ajudar?" : question;
