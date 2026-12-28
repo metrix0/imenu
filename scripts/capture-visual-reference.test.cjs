@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
+const sharp = require("sharp");
 const { refreshReference } = require("./capture-visual-reference.cjs");
 const { scenes, viewports } = require("../lib/dev/visual-reference.json");
 
@@ -11,13 +12,13 @@ const secondRelease = "2".repeat(40);
 
 async function captureFixture(directory) {
     for (const [viewport, { width, height }] of Object.entries(viewports)) {
-        const image = Buffer.alloc(24);
-        Buffer.from("89504e470d0a1a0a", "hex").copy(image);
-        image.writeUInt32BE(width, 16);
+        const create = height => sharp({ create: { width, height, channels: 3, background: "#f1f3f5" } })
+            .png().toBuffer();
+        const viewportImage = await create(height);
+        const fullPageImage = viewport === "desktop" ? await create(height * 3) : viewportImage;
         for (const scene of scenes) {
             const fullHeight = viewport === "desktop" && (scene.fullPage || scene.fitViewportTo);
-            image.writeUInt32BE(fullHeight ? height * 3 : height, 20);
-            await fs.writeFile(path.join(directory, `${scene.id}-${viewport}.png`), image);
+            await fs.writeFile(path.join(directory, `${scene.id}-${viewport}.png`), fullHeight ? fullPageImage : viewportImage);
         }
     }
 }
@@ -31,8 +32,13 @@ test("publishes only complete references for the release still in production", a
     assert.equal(first.sha, firstRelease);
     assert.equal(await current(), firstRelease);
 
+    const sheet = path.join(root, "versions", firstRelease, "contact-sheet.jpg");
+    assert.equal((await sharp(sheet).metadata()).format, "jpeg");
+    await fs.unlink(sheet);
+
     const skipCapture = async () => { throw new Error("unexpected capture"); };
     assert.deepEqual(await refreshReference(root, { readSha: async () => firstRelease, capture: skipCapture }), first);
+    assert.equal((await sharp(sheet).metadata()).format, "jpeg");
     assert.equal(await refreshReference(root, {
         readSha: async () => firstRelease, capture: skipCapture, expectedSha: secondRelease,
     }), null);

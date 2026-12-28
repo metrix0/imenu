@@ -25,6 +25,7 @@ async function openScene(page, scene, base) {
     assert(response?.ok() && new URL(page.url()).pathname === scene.route, `Could not open ${scene.route}`);
 
     const dialog = page.getByRole("dialog").filter({ visible: true });
+    let dialogTitle;
     switch (scene.id) {
         case "historico":
             await page.getByRole("heading", { name: /Histórico/ }).first().waitFor();
@@ -32,7 +33,8 @@ async function openScene(page, scene, base) {
         case "configuracoes":
             await page.getByRole("heading", { name: "Configurações" }).waitFor();
             break;
-        case "nfce-expandida": {
+        case "nfce-expandida":
+        case "dropdown-aberto": {
             const card = page.locator(scene.fitViewportTo);
             await card.getByRole("button", { name: /^Expandir .*NFC-e/ }).click();
             await card.getByRole("button", { name: /^Recolher .*NFC-e/ }).waitFor();
@@ -44,20 +46,26 @@ async function openScene(page, scene, base) {
         }
         case "adicionar-categoria":
             await page.getByRole("button", { name: /^(Adicionar|Nova) categoria$/ }).filter({ visible: true }).first().click();
-            await dialog.getByRole("heading", { name: "Adicionar categoria" }).waitFor();
+            dialogTitle = "Adicionar categoria";
             break;
         case "configuracoes-item":
             await page.getByRole("button", { name: /^Configurações de / }).filter({ visible: true }).first().click();
-            await dialog.getByRole("heading", { name: "Configurações do item" }).waitFor();
+            dialogTitle = "Configurações do item";
             break;
         case "plus":
             await page.getByRole("button", { name: "Quero iMenu Plus", exact: true }).click();
-            await dialog.getByRole("heading", { name: /Restaurantes iMenu Plus/ }).waitFor();
+            dialogTitle = /Restaurantes iMenu Plus/;
             break;
         case "perfil-cliente":
             await page.getByRole("row").filter({ has: page.getByText("Cliente QA Visual", { exact: true }) }).click();
-            await dialog.getByRole("heading", { name: "Cliente QA Visual" }).waitFor();
+            dialogTitle = "Cliente QA Visual";
             break;
+    }
+    if (dialogTitle) {
+        const visibleDialog = dialog.filter({ has: page.getByRole("heading", { name: dialogTitle }) });
+        // The dialog is in the DOM before its enter transition finishes.
+        await page.waitForFunction(element => element.isConnected && getComputedStyle(element).opacity === "1",
+            await visibleDialog.elementHandle(), { timeout: 20000 });
     }
     await page.locator('[data-ui="loader"]:visible, .panel-history-table[aria-busy="true"]:visible').first()
         .waitFor({ state: "hidden" });
@@ -141,6 +149,19 @@ async function captureScenes(output) {
                     await openScene(page, scene, base);
                     const desktop = viewport === "desktop";
                     if (scene.fitViewportTo) await frameCaptureViewport(page, scene.fitViewportTo, size, desktop);
+                    if (scene.id === "dropdown-aberto") {
+                        const dropdown = page.locator(scene.fitViewportTo).getByRole("button", { name: "Tributação", exact: true });
+                        await dropdown.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+                        await dropdown.click();
+                        const menu = page.getByRole("listbox", { name: "Tributação", exact: true });
+                        await menu.getByRole("option", { name: "Padrão dos itens", exact: true }).waitFor();
+                        assert(await menu.evaluate(async element => {
+                            await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
+                            const { top, bottom, left, width } = element.getBoundingClientRect();
+                            const x = left + width / 2;
+                            return top >= 0 && bottom <= innerHeight && element.contains(document.elementFromPoint(x, bottom - 4));
+                        }), "Could not frame the open dropdown");
+                    }
                     await page.evaluate(async () => {
                         await document.fonts.ready;
                         const visibleImages = [...document.images].filter(image => {
@@ -191,6 +212,54 @@ async function checkImages(directory) {
     }
 }
 
+
+async function ensureContactSheet(directory) {
+    const target = path.join(directory, "contact-sheet.jpg");
+    try {
+        await fs.access(target);
+        return;
+    } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+    }
+
+    const sharp = require("sharp");
+    const columns = 3;
+    const tileWidth = 442;
+    const tileHeight = 332;
+    const gap = 16;
+    const width = columns * tileWidth + (columns + 1) * gap;
+    const height = Math.ceil(catalog.scenes.length / columns) * (tileHeight + gap) + gap;
+    const layers = [];
+    const labels = [];
+    const escapeXml = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+    for (const [i, scene] of catalog.scenes.entries()) {
+        const x = gap + (i % columns) * (tileWidth + gap);
+        const y = gap + Math.floor(i / columns) * (tileHeight + gap);
+        labels.push(`<rect x="${x}" y="${y}" width="${tileWidth}" height="${tileHeight}" rx="8" fill="white"/>`);
+        labels.push(`<text x="${x + 12}" y="${y + 27}" font-size="18" font-weight="bold">${escapeXml(scene.label)}</text>`);
+        for (const [index, viewport] of Object.keys(catalog.viewports).entries()) {
+            const left = x + (index === 0 ? 12 : 277);
+            const thumbnailWidth = index === 0 ? 253 : 153;
+            const thumbnail = await sharp(path.join(directory, `${scene.id}-${viewport}.png`))
+                .resize(thumbnailWidth, 250, { fit: "contain", background: "#eef0f2", withoutEnlargement: true })
+                .toBuffer();
+            layers.push({ input: thumbnail, left, top: y + 63 });
+            labels.push(`<text x="${left}" y="${y + 53}" font-size="14">${escapeXml(viewport)}</text>`);
+        }
+    }
+
+    const legend = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><g fill="#1d1d1d" font-family="sans-serif">${labels.join("")}</g></svg>`);
+    const temporary = path.join(directory, `.contact-sheet-${randomUUID()}.jpg`);
+    try {
+        await sharp({ create: { width, height, channels: 3, background: "#e1e5e9" } })
+            .composite([{ input: legend }, ...layers]).jpeg({ quality: 85 }).toFile(temporary);
+        await fs.rename(temporary, target);
+    } finally {
+        await fs.rm(temporary, { force: true });
+    }
+}
+
 async function refreshReference(root, { readSha = publishedSha, capture = captureScenes, expectedSha } = {}) {
     const sha = await readSha();
     assert(shaPattern.test(sha), "Invalid release SHA");
@@ -213,6 +282,7 @@ async function refreshReference(root, { readSha = publishedSha, capture = captur
         try {
             await capture(temporary);
             await checkImages(temporary);
+            await ensureContactSheet(temporary);
             assert.equal(await readSha(), sha, "Production changed during screenshot capture");
             manifest = { sha, capturedAt: new Date().toISOString() };
             await fs.writeFile(path.join(temporary, "manifest.json"), JSON.stringify(manifest));
@@ -229,6 +299,7 @@ async function refreshReference(root, { readSha = publishedSha, capture = captur
     }
 
     assert.equal(manifest.sha, sha, "Reference manifest does not match the release");
+    await ensureContactSheet(version);
     assert.equal(await readSha(), sha, "Production changed before the gallery update");
     const pointer = path.join(root, `.current-${randomUUID()}`);
     try {
@@ -275,11 +346,23 @@ async function watchReleases(root) {
     }
 }
 
+async function indexCurrentReference(root) {
+    const sha = (await fs.readFile(path.join(root, "current"), "utf8")).trim();
+    assert(shaPattern.test(sha), "Invalid gallery SHA");
+    const version = path.join(root, "versions", sha);
+    const manifest = JSON.parse(await fs.readFile(path.join(version, "manifest.json"), "utf8"));
+    assert.equal(manifest.sha, sha, "Reference manifest does not match the release");
+    await checkImages(version);
+    await ensureContactSheet(version);
+    return manifest;
+}
+
 if (require.main === module) {
     assert(process.env.LOCALAPPDATA, "Run this script from the Windows iMenu QA account");
     const root = path.join(process.env.LOCALAPPDATA, "iMenu-QA", "visual-reference", catalog.format);
     const watching = process.argv.includes("--watch");
-    (watching ? watchReleases(root) : refreshReference(root))
+    const backfill = process.argv.includes("--contact-sheet");
+    (backfill ? indexCurrentReference(root) : watching ? watchReleases(root) : refreshReference(root))
         .then(manifest => { if (manifest) console.log(`Visual reference ready for ${manifest.sha}`); })
         .catch(error => {
             console.error(error.message);
