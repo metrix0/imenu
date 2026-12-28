@@ -88,6 +88,37 @@ test.each([
     }
 });
 
+test.each([
+    ["Quero solicitar uma integração", "missing", "Vou precisar de ajuda com outro assunto.", " Qual integração você gostaria de solicitar?"],
+    ["Quero integrar o iFood", "provided", null, ""],
+    ["Quero falar com um humano", undefined, null, " Para agilizarmos o atendimento, qual sua dúvida?"],
+] as const)("uses the appropriate handoff question for %s", async (request, integrationDetails, previous, question) => {
+    const promptedAt = "2026-12-27T17:57:31Z";
+    (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [
+            ...(previous ? [{ direction: "inbound", body: previous }] : []),
+            { direction: "inbound", body: request },
+            { direction: "outbound", body: "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?", sender: "automated" },
+            { direction: "inbound", body: "Sim" },
+        ] })
+        .mockResolvedValueOnce({ rows: [{ mode: "ai", handoff_prompted_at: promptedAt }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ mode: "human", handoff_prompted_at: promptedAt }] });
+    (searchSupportKnowledge as jest.Mock).mockResolvedValue([]);
+    create.mockResolvedValue({ status: "completed", output_text: "", output: [{
+        type: "mcp_call",
+        name: "request_human_handoff",
+        server_label: "imenu_support",
+        output: JSON.stringify({ state: "handed_off", integration_details: integrationDetails }),
+    }] });
+
+    await expect(generateSupportReply("conversation-1")).resolves.toMatchObject({
+        handoffState: "handed_off",
+        text: "A equipe de suporte já tem acesso ao histórico da conversa e entrará em contato em breve por aqui." + question,
+    });
+});
+
 test("support chat caches its fixed rules and still receives current knowledge and history", async () => {
     (query as jest.Mock)
         .mockResolvedValueOnce({ rows: [{ direction: "inbound", body: "Como configuro a impressora?" }] })

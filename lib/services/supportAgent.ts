@@ -94,6 +94,7 @@ const SUPPORT_INSTRUCTIONS = [
     "- Não ofereça encaminhamento só porque uma consulta válida confirmou zero pedidos, vendas ou outros registros; nesse caso, informe o resultado normalmente. Se faltar um dado essencial que o cliente possa informar, faça uma pergunta objetiva primeiro. Não sugira suporte humano para pedidos de clientes finais que devem ser direcionados ao restaurante. Se a existência de uma funcionalidade continuar sem confirmação após uma consulta relevante, ofereça atendimento humano.",
     "- Quando houver intenção explícita de atendimento humano, reiteração do pedido após a pergunta de ajuda ou aceite claro de uma oferta de encaminhamento, use request_human_handoff exatamente uma vez naquele turno, respeitando as duas etapas de confirmação. Não escreva por conta própria as mensagens de confirmação ou de encaminhamento.",
     "- A ferramenta controla duas etapas: no primeiro pedido ela registra o aviso de prazo; depois de uma nova mensagem do cliente, se ele confirmar positivamente ou reiterar que quer atendimento humano, use request_human_handoff novamente para efetivar o encaminhamento.",
+    "- Ao efetivar o encaminhamento de um pedido de nova integração, preencha integration_details na ferramenta request_human_handoff: use missing se o cliente ainda não identificou a integração e provided se já a identificou. Considere o pedido que motivou o aviso de prazo e as mensagens seguintes, mesmo que a última mensagem seja apenas “Sim”. O sistema acrescenta a pergunta quando necessário.",
     WHATSAPP_HANDOFF_INTERPRET_RULE + " Exemplos depois do aviso: sim, pode, quero, isso, somente humano, somente atendimento humano.",
     WHATSAPP_AI_RULES.questions,
     "Em dúvidas sobre a interface, use primeiro o relato do cliente, o histórico e as orientações oficiais. Não peça prints por padrão. Solicite uma imagem somente se um detalhe visual específico for indispensável para avançar e não estiver no histórico; não repita pedidos já atendidos. Nunca invente controles ou passos não confirmados.",
@@ -237,6 +238,27 @@ function hasClearRecentSupportQuestion(history: SupportMessage[]): boolean {
 
             return remaining.split(" ").filter(Boolean).length >= 3;
         });
+}
+
+function formatSupportHandoffConfirmation(history: SupportMessage[], output: ResponseOutputItem[]): string {
+    const handoff = output.findLast(item =>
+        item.type === "mcp_call" && item.server_label === "imenu_support" &&
+        item.name === "request_human_handoff" && !item.error && item.output
+    );
+    if (handoff?.type === "mcp_call" && handoff.output) {
+        try {
+            const result = JSON.parse(handoff.output);
+            if (result?.state === "handed_off") {
+                if (result.integration_details === "missing") {
+                    return HANDOFF_CONFIRMED_MESSAGE + " Qual integração você gostaria de solicitar?";
+                }
+                if (result.integration_details === "provided") return HANDOFF_CONFIRMED_MESSAGE;
+            }
+        } catch {
+            // Keep the standard confirmation if the tool result cannot be read.
+        }
+    }
+    return hasClearRecentSupportQuestion(history) ? HANDOFF_CONFIRMED_MESSAGE : HANDOFF_QUESTION_MESSAGE;
 }
 
 function getSupportMcpBaseUrl(): string {
@@ -589,7 +611,7 @@ async function generateSupportReplyCore(
 
     let text: string;
     if (handoffState === "handed_off") {
-        text = hasClearRecentSupportQuestion(history.rows) ? HANDOFF_CONFIRMED_MESSAGE : HANDOFF_QUESTION_MESSAGE;
+        text = formatSupportHandoffConfirmation(history.rows, allOutput);
     } else if (handoffState === "prompted") {
         text = supportHandoffPrompt();
     } else {

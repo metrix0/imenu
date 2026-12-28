@@ -183,6 +183,23 @@ it("simulates the initial handoff in draft context without updating the live con
 });
 
 
+it("returns integration details only when the handoff is confirmed", async () => {
+    const promptedAt = "2026-12-27T17:57:31Z";
+    const conversation = { id: "conversation-1", handoff_prompted_at: promptedAt };
+    const args = { integration_details: "missing" };
+    mockedQuery
+        .mockResolvedValueOnce({ rows: [conversation] })
+        .mockResolvedValueOnce({ rows: [{ created_at: promptedAt }] })
+        .mockResolvedValueOnce({ rows: [conversation] })
+        .mockResolvedValueOnce({ rows: [{ created_at: "2026-12-27T17:57:46Z" }] });
+
+    const pending = await executeSupportMcpTool("conversation-1", "request_human_handoff", args);
+    expect(pending).toMatchObject({ state: "awaiting_confirmation" });
+    expect(pending).not.toHaveProperty("integration_details");
+    await expect(executeSupportMcpTool("conversation-1", "request_human_handoff", args))
+        .resolves.toMatchObject({ state: "handed_off", integration_details: "missing" });
+});
+
 describe("related restaurant data for support", () => {
     const tables = [
         ["item_subcategories", "item_id", "public.items", 'scope_item.id = "item_subcategories"."item_id"', "scope_item.restaurant_id = $1"],
