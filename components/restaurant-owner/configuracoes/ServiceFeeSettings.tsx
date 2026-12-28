@@ -156,7 +156,7 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
             <div className="pt-4">
                 <p role="heading" aria-level={3} className="font-medium panel-text-primary">Opções para o cliente</p>
                 <ul ref={optionList} aria-label="Opções para o cliente" className="mt-3 flex flex-wrap items-start gap-2 text-sm panel-type-sm panel-text-primary">
-                    {!settings.required && <li ref={noneOption} className="inline-flex min-h-11 items-center rounded-lg bg-gray-50 panel-bg-canvas px-3 md:min-h-10">Nenhum</li>}
+                    {!settings.required && <li ref={noneOption} className="inline-flex min-h-11 items-center rounded-lg bg-gray-50 panel-bg-canvas px-3 md:min-h-10">Nenhuma</li>}
                     {settings.percentages.map(value => (
                         <li key={value} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-gray-50 panel-bg-canvas pl-3 pr-0.5 md:min-h-10">
                             {value.toLocaleString("pt-BR")}%
@@ -206,7 +206,7 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                     <Dropdown label="Opção padrão para o cliente" value={settings.defaultPercentage}
                         disabled={!settings.percentages.length}
                         options={[
-                            { value: 0, label: settings.required ? "Sem pré-seleção" : "Nenhum" },
+                            { value: 0, label: settings.required ? "Sem pré-seleção" : "Nenhuma" },
                             ...settings.percentages.map(value => ({ value, label: `${value.toLocaleString("pt-BR")}%` })),
                         ]}
                         onChange={event => update({ ...latestSettings.current, defaultPercentage: Number(event.target.value) })} />
@@ -215,7 +215,7 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                     <SettingsToggle label="Tornar taxa obrigatória" checked={settings.required}
                         disabled={!settings.percentages.length} onChange={toggleRequired}
                         after={
-                            <Tooltip text="O Procon orienta que a taxa de serviço é facultativa. Ao ativar, o cliente fica sem a opção Nenhum nos cardápios selecionados."
+                            <Tooltip text="O Procon orienta que a taxa de serviço é facultativa. Ao ativar, o cliente fica sem a opção Nenhuma nos cardápios selecionados."
                                 size="medium" showOnClick parentClassName="!flex items-center leading-none">
                                 <button type="button" aria-label="Por que tornar a taxa obrigatória não é recomendado?"
                                     className="inline-flex shrink-0 cursor-help rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">

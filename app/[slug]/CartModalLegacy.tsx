@@ -126,12 +126,12 @@ function CheckoutPriceSummary({
     return (
         <>
             <h2 className="font-semibold text-md mb-4 mt-5 2xl:text-lg">Resumo de valores</h2>
-            <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
+            <div className="flex justify-between text-[15px] mb-2 has-[+[data-ui=service-fee-row]]:mb-0 2xl:text-lg">
                 <span>Subtotal</span>
                 <span>{formatPrice(subtotalCents)}</span>
             </div>
             {fulfillmentRow}
-            <PromotionSummary promotion={promotion} />
+            {promotion?.benefits.length ? <PromotionSummary promotion={promotion} /> : null}
             {couponRow}
             {serviceFeeRow}
             <div className="flex justify-between font-semibold text-[18px] 2xl:text-xl mt-4">
@@ -1263,7 +1263,7 @@ export default function CartModal({
                             promotion={remainingPromotion}
                             serviceFeeRow={!isTableOrder && serviceFeeRow}
                             fulfillmentRow={(
-                                <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
+                                <div className="flex justify-between text-[15px] mb-2 has-[+[data-ui=service-fee-row]]:mb-0 2xl:text-lg">
                                     <span>{isPickup ? "Retirada" : "Taxa de entrega"}</span>
                                     <span className="flex items-baseline gap-2">
                                         {effectiveDeliveryFeeCents !== null && deliveryFeeAfterPromotion !== null && deliveryFeeAfterPromotion < effectiveDeliveryFeeCents && (
@@ -1281,7 +1281,7 @@ export default function CartModal({
                                 </div>
                             )}
                             couponRow={coupon_code && coupon_discount_cents ? (
-                                <div className="flex justify-between text-[15px] mb-2 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
+                                <div className="flex justify-between text-[15px] mb-2 has-[+[data-ui=service-fee-row]]:mb-0 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
                                     <span>Cupom: {coupon_code}</span>
                                     <span>- R$ {formatPriceNoRS(coupon_discount_cents)}</span>
                                 </div>
