@@ -11,6 +11,7 @@ import PromotionSummary from "@/components/costumer/PromotionSummary";
 import { RewardItemName } from "@/components/common/RewardBadge";
 import { faGift } from "@fortawesome/free-solid-svg-icons";
 import type { LoyaltyOffer } from "@/lib/types/types";
+import QuantityStepper from "@/components/costumer/QuantityStepper";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
@@ -817,27 +818,15 @@ export default function CartModal({
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-5 bg-[var(--im-menu-soft,#f3f4f6)] px-3 py-3 rounded-lg text-sm 2xl:text-lg mt-[0.33rem]">
-                                <button
-                                    onClick={() =>
-                                        it.qty > 1
-                                            ? changeQty(it.id, it.qty - 1)
-                                            : removeItem(it.id)
-                                    }
-                                    className="text-[var(--im-menu-link,#f14400)] cursor-pointer"
-                                >
-                                    <FontAwesomeIcon icon={it.qty > 1 ? icons.faMinus : icons.faTrash} />
-                                </button>
-
-                                <span className="font-medium">{it.qty}</span>
-
-                                <button
-                                    onClick={() => changeQty(it.id, it.qty + 1)}
-                                    className="text-[var(--im-menu-link,#f14400)] cursor-pointer"
-                                >
-                                    <FontAwesomeIcon icon={icons.faPlus} />
-                                </button>
-                            </div>
+                            <QuantityStepper
+                                className="ml-2 mt-[0.33rem]"
+                                quantity={it.qty}
+                                removeOnDecrease={it.qty === 1}
+                                decreaseLabel={it.qty === 1 ? `Remover ${it.name}` : `Diminuir quantidade de ${it.name}`}
+                                increaseLabel={`Aumentar quantidade de ${it.name}`}
+                                onDecrease={() => it.qty > 1 ? changeQty(it.id, it.qty - 1) : removeItem(it.id)}
+                                onIncrease={() => changeQty(it.id, it.qty + 1)}
+                            />
                         </div>
                     );})}
 
