@@ -52,6 +52,8 @@ export type AppliedPromotion = {
   benefits: { label: string; discount_cents: number }[];
 };
 
+export const FREE_DELIVERY_BENEFIT_LABEL = "Entrega grátis";
+
 export type PromotionResult = {
   promotion: AppliedPromotion | null;
   coupon_discount_cents: number;
@@ -457,7 +459,7 @@ export function evaluateAutomaticPromotions(
       if (benefit.type === "delivery") {
         value = remainingDelivery;
         remainingDelivery = 0;
-        label = "Entrega grátis";
+        label = FREE_DELIVERY_BENEFIT_LABEL;
       }
       if (benefit.type === "fixed") {
         value = Math.min(remainingSubtotal, benefit.cents);

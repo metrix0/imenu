@@ -11,7 +11,7 @@ import { RewardItemName } from "@/components/common/RewardBadge";
 import { faGift } from "@fortawesome/free-solid-svg-icons";
 import type { LoyaltyOffer } from "@/lib/types/types";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
-import type { PromotionResult } from "@/lib/promotions/automatic";
+import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import Image from "next/image";
@@ -505,6 +505,16 @@ export default function CartModal({
 
     const effectiveDeliveryFeeCents =
         isPickup || isTableOrder ? 0 : deliveryFeeCents;
+    const appliedPromotion = promotionResult?.promotion;
+    const deliveryBenefit = !isPickup && !isTableOrder
+        ? appliedPromotion?.benefits.find(benefit => benefit.label === FREE_DELIVERY_BENEFIT_LABEL)
+        : undefined;
+    const deliveryFeeAfterPromotion = effectiveDeliveryFeeCents === null
+        ? null
+        : Math.max(0, effectiveDeliveryFeeCents - (deliveryBenefit?.discount_cents ?? 0));
+    const remainingPromotion = appliedPromotion && deliveryBenefit
+        ? { ...appliedPromotion, benefits: appliedPromotion.benefits.filter(benefit => benefit.label !== FREE_DELIVERY_BENEFIT_LABEL) }
+        : appliedPromotion;
 
     const currentStamps = useHistoryStore(state => state.restaurantId === String(restaurant.id)
         ? (state.loyaltyBalance?.expires_at && Date.parse(state.loyaltyBalance.expires_at) <= Date.now()
@@ -1233,14 +1243,22 @@ export default function CartModal({
                         <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
                             <span>{isPickup ? "Retirada" : "Taxa de entrega"}</span>
 
-                            <span className="text-[var(--im-menu-success-text,#15803d)]">
-                                {effectiveDeliveryFeeCents === null
+                            <span className="flex items-baseline gap-2">
+                                {effectiveDeliveryFeeCents !== null && deliveryFeeAfterPromotion !== null && deliveryFeeAfterPromotion < effectiveDeliveryFeeCents && (
+                                    <del className="text-xs text-[var(--im-menu-muted,#4b5563)] 2xl:text-sm">
+                                        <span className="sr-only">Taxa original </span>
+                                        {formatPrice(effectiveDeliveryFeeCents)}
+                                    </del>
+                                )}
+                                {deliveryFeeAfterPromotion === null
                                     ? "—"
-                                    : `R$ ${(effectiveDeliveryFeeCents / 100).toFixed(2).replace(".", ",")}`}
+                                    : deliveryBenefit && deliveryFeeAfterPromotion === 0
+                                        ? <span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">Grátis</span>
+                                        : formatPrice(deliveryFeeAfterPromotion)}
                             </span>
                         </div>
 
-                        <PromotionSummary promotion={promotionResult?.promotion} />
+                        <PromotionSummary promotion={remainingPromotion} />
 
                         { (coupon_code && coupon_discount_cents) && (
                         <div className="flex justify-between text-[15px] mb-2 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
