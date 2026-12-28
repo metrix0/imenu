@@ -35,6 +35,40 @@ describe("mobile receipt PDF", () => {
         expect(text).not.toContain("R$");
         expect(text).toContain("X-Burger");
     });
+    it("normalizes layout settings and retains existing choices", () => {
+        const settings = parseMobilePrintSettings({
+            title: "ENTREGA", paper: "80", showItemPrices: false,
+            layout: { sections: ["footer", "unknown", "items", "footer"], spacing: "compact", itemSize: "extra", orderSize: "huge" },
+        });
+        expect(settings).toMatchObject({
+            title: "ENTREGA", paper: "80", showItemPrices: false,
+            layout: { spacing: "compact", itemSize: "extra", orderSize: "extra" },
+        });
+        expect(settings.layout.sections).toEqual(["footer", "items", "orderNumber", "customerName", "customerPhone", "address", "totals", "payment", "orderTime"]);
+        expect(parseMobilePrintSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+    });
+    it("prints with a legacy settings snapshot already cached in the browser", () => {
+        const { layout: _layout, ...legacy } = DEFAULT_MOBILE_PRINT;
+        const text = contentText(pdfText(buildMobileReceiptPdf(SAMPLE_RECEIPT, { ...legacy, title: "BALCÃO" })));
+        expect(text).toContain("BALCÃO");
+        expect(text).toContain("PEDIDO #42");
+    });
+    it("applies the custom order, spacing and sizes to both preview and PDF", () => {
+        const settings = parseMobilePrintSettings({
+            footer: "Volte sempre", paper: "80",
+            layout: { sections: ["footer", "items", "customerName"], spacing: "compact", itemSize: "extra", showSubitems: false, showObservations: false, showOrderTime: false },
+        });
+        const preview = layoutMobileReceipt(SAMPLE_RECEIPT, settings)[0];
+        const normal = layoutMobileReceipt(SAMPLE_RECEIPT, { ...DEFAULT_MOBILE_PRINT, paper: "80" })[0];
+        expect(preview.lines.find(line => line.text.includes("X-Burger"))?.size).toBeGreaterThan(normal.lines.find(line => line.text.includes("X-Burger"))!.size);
+        expect(preview.height).toBeLessThan(layoutMobileReceipt(SAMPLE_RECEIPT, {
+            ...settings, layout: { ...settings.layout, spacing: "spacious" },
+        })[0].height);
+        const text = contentText(pdfText(buildMobileReceiptPdf(SAMPLE_RECEIPT, settings)));
+        expect(text).toEqual(preview.lines.filter(line => line.text).map(line => line.text).join("\n"));
+        expect(text).toMatch(/Volte sempre[\s\S]*X-Burger[\s\S]*Maria/);
+        expect(text).not.toMatch(/Bacon|Sem cebola|26\/09\/2026/);
+    });
     it("shares the preview layout with the PDF and scales all text together", () => {
         const normal = layoutMobileReceipt(SAMPLE_RECEIPT, DEFAULT_MOBILE_PRINT)[0];
         const settings = { ...DEFAULT_MOBILE_PRINT, textSize: "large" as const, title: "TESTE" };
@@ -51,8 +85,10 @@ describe("mobile receipt PDF", () => {
         expect(text).not.toContain("Rua Exemplo");
         expect(text).not.toContain("Pix");
         const scheduled = { ...SAMPLE_RECEIPT, order: { ...SAMPLE_RECEIPT.order, is_delivery: "retirada", scheduled_for: "2026-09-26T15:30:00Z", customer_name: "João" } };
-        const pickup = contentText(pdfText(buildMobileReceiptPdf(scheduled, DEFAULT_MOBILE_PRINT)));
+        const hideNumber = parseMobilePrintSettings({ layout: { showOrderNumber: false } });
+        const pickup = contentText(pdfText(buildMobileReceiptPdf(scheduled, hideNumber)));
         expect(pickup).toContain("AGENDADO");
+        expect(pickup).not.toContain("PEDIDO #42");
         expect(pickup).toContain("RETIRADA:");
         expect(pickup).toContain("João");
         expect(pickup).not.toContain("Rua Exemplo");
