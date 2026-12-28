@@ -21,7 +21,7 @@ const presets = {
     ready: { variant: "success", label: "Pronto" },
     completed: { variant: "success", label: "Concluído" },
     canceled: { variant: "danger", label: "Cancelado" },
-    refunded: { variant: "neutral", label: "Reembolsado" },
+    refunded: { variant: "danger", label: "Reembolsado" },
     payment: { variant: "neutral" },
     ifood: { variant: "danger", label: "iFood" },
     paymentConfirmed: { variant: "success" },
