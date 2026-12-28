@@ -705,32 +705,24 @@ export default function CartBar({
     return (
         <>
             <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
-                {promotionResult?.promotion && (
-                    <div className="mb-2 flex flex-wrap gap-1.5 md:hidden" aria-live="polite">
-                        {promotionResult.promotion.benefits.map((benefit, index) => (
-                            <PromotionBadge key={index}>
-                                Promoção: {benefit.label}
-                            </PromotionBadge>
-                        ))}
-                    </div>
-                )}
-                <div className="relative z-10 flex items-center justify-between gap-3 w-full md:px-7 2xl:px-12">
-                    <div className="flex flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
-                        <span>
-                            {isTableOrder
-                                ? selectedTableName ? `Total • ${selectedTableName} ` : "Total "
-                                : isPickup ? "Total para retirada "
-                                : checkoutState.delivery_fee_cents === null || checkoutState.delivery_fee_cents === undefined || !checkoutState.delivery_fee_cents
-                                    ? "Total sem a entrega " : "Total com a entrega "}
-                            {promotionResult?.promotion && (
-                                <span className="ml-2 hidden md:inline-flex items-center gap-1.5 whitespace-nowrap align-middle" aria-live="polite">
-                                    {promotionResult.promotion.benefits.map((benefit, index) => (
-                                        <PromotionBadge key={index}>
-                                            Promoção: {benefit.label}
-                                        </PromotionBadge>
-                                    ))}
-                                </span>
-                            )}
+                <div className="relative z-10 flex items-end justify-between gap-3 w-full md:items-center md:px-7 2xl:px-12">
+                    <div className="flex min-w-0 flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
+                        <span
+                            className="flex flex-wrap items-center gap-x-1.5 gap-y-1 [overflow-wrap:anywhere] [&>[data-ui=badge]]:max-w-full [&>[data-ui=badge]]:rounded-[9px] [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]"
+                            aria-live="polite"
+                        >
+                            <span>
+                                {isTableOrder
+                                    ? selectedTableName ? `Total • ${selectedTableName}` : "Total"
+                                    : isPickup ? "Total para retirada"
+                                    : checkoutState.delivery_fee_cents === null || checkoutState.delivery_fee_cents === undefined || !checkoutState.delivery_fee_cents
+                                        ? "Total sem a entrega" : "Total com a entrega"}
+                            </span>
+                            {promotionResult?.promotion?.benefits.map((benefit, index) => (
+                                <PromotionBadge key={index}>
+                                    Promoção: {benefit.label}
+                                </PromotionBadge>
+                            ))}
                         </span>
                         <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
                             <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
