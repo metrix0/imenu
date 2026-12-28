@@ -1032,7 +1032,7 @@ export default function CartModal({
                     ))}
                 </form>
 
-                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:px-8" inert={step !== "checkout"}>
+                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-6 md:pb-32 2xl:px-8" inert={step !== "checkout"}>
                     {(visitedCheckout || step === "checkout") && <>
                         {hasSchedulingChoice && (
                             <div
