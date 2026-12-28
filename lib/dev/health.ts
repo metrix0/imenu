@@ -53,6 +53,16 @@ export function isProductionAlertRuntime(): boolean {
 // The host updater and production app share this existing persistent cache mount.
 const WAHA_MAINTENANCE_FILE = ".next/cache/waha-maintenance-started";
 const WAHA_MONITOR_LINE = /^(?:host:container:imenu-kinghost-waha|operation:wa_(?:webhooks_stuck|webhooks_failed|delivery_failures|outbound_failed))(?: \(\d+\))?$/;
+const SAO_PAULO_HOUR = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    hourCycle: "h23",
+});
+
+function overnightMaintenanceDay(): string | null {
+    const now = new Date(Date.now());
+    return SAO_PAULO_HOUR.format(now) === "03" ? now.toISOString().slice(0, 10) : null;
+}
 
 function wahaMaintenanceStart(input: DevAlertInput, source: string): number | null {
     const monitorLines = input.message.split("\n").map(line => line.trim())
@@ -68,7 +78,12 @@ function wahaMaintenanceStart(input: DevAlertInput, source: string): number | nu
     }
 }
 
-export type DevAlertResult = { phoneNotified: boolean; deliveryError: string | null; maintenanceSuppressed?: boolean };
+export type DevAlertResult = {
+    phoneNotified: boolean;
+    deliveryError: string | null;
+    maintenanceSuppressed?: boolean;
+    overnightSuppressed?: boolean;
+};
 
 export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResult> {
     const source = input.source.trim() || "unknown";
@@ -83,25 +98,33 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
         input.notification || ["warning", "error"].includes(severity) ? "notification" : "none");
     const title = alarm && !/(?:ALARM TRIGGER|TRIGGER ALARM)/.test(input.title)
         ? `TRIGGER ALARM · ${input.title}` : input.title;
-    const maintenance = trigger === "alarm" || trigger === "notification" ? wahaMaintenanceStart(input, source) : null;
-    if (maintenance !== null) {
-        // Diagnostic-only fingerprint: never claim the real incident or prevent escalation after maintenance.
-        const scope = input.incidentKey || input.operation || input.title + ":" + input.message.replace(/ \(\d+\)$/gm, "");
-        const fingerprint = "waha-maintenance:" + createHash("sha256").update(source + ":" + maintenance + ":" + scope).digest("hex");
+    const phoneTrigger = trigger === "alarm" || trigger === "notification";
+    const overnightDay = phoneTrigger ? overnightMaintenanceDay() : null;
+    const wahaStart = phoneTrigger && overnightDay === null ? wahaMaintenanceStart(input, source) : null;
+    if (overnightDay !== null || wahaStart !== null) {
+        const overnight = overnightDay !== null;
+        const prefix = overnight ? "overnight-maintenance" : "waha-maintenance";
+        const label = overnight ? "Manutenção programada" : "Manutenção WAHA";
+        const scope = input.incidentKey || input.deliveryKey || input.operation || input.title + ":" + input.message.replace(/ \(\d+\)$/gm, "");
+        const fingerprint = prefix + ":" + createHash("sha256").update(source + ":" + (overnightDay ?? wahaStart) + ":" + scope).digest("hex");
         try {
             await query(
                 `INSERT INTO public.dev_alerts
-                    (source,title,message,severity,fingerprint,phone_notified,alarm_triggered,trigger_type,operation,http_status,last_seen_at)
-                 VALUES ($1,$2,$3,'info',$4,false,false,'none',$5,$6,NOW())
+                    (source,title,message,severity,fingerprint,phone_notified,alarm_triggered,trigger_type,operation,http_status,last_seen_at,read_at)
+                 VALUES ($1,$2,$3,'info',$4,false,false,'none',$5,$6,NOW(),CASE WHEN $7::boolean THEN NOW() END)
                  ON CONFLICT (fingerprint) DO UPDATE SET occurrences=dev_alerts.occurrences+1,
-                    last_seen_at=NOW(),message=excluded.message,http_status=excluded.http_status`,
-                [source, ("Manutenção WAHA · " + input.title.replace(/^(?:ALARM TRIGGER|TRIGGER ALARM)\s*[·-]?\s*/, "")).slice(0,200),
-                    input.message.slice(0,4000), fingerprint, input.operation?.slice(0,150) || null, input.httpStatus ?? null]
+                    last_seen_at=NOW(),message=excluded.message,http_status=excluded.http_status,
+                    read_at=COALESCE(excluded.read_at,dev_alerts.read_at)`,
+                [source, (label + " · " + input.title.replace(/^(?:ALARM TRIGGER|TRIGGER ALARM)\s*[·-]?\s*/, "")).slice(0,200),
+                    input.message.slice(0,4000), fingerprint, input.operation?.slice(0,150) || null, input.httpStatus ?? null, overnight]
             );
         } catch (error) {
-            console.error("[WAHA_MAINTENANCE] Falha ao registrar diagnóstico", error instanceof Error ? error.name : "unknown");
+            console.error("[ALERT_MAINTENANCE] Falha ao registrar diagnóstico", error instanceof Error ? error.name : "unknown");
         }
-        return { phoneNotified: false, deliveryError: null, maintenanceSuppressed: true };
+        return {
+            phoneNotified: false, deliveryError: null, maintenanceSuppressed: true,
+            ...(overnight ? { overnightSuppressed: true } : {}),
+        };
     }
     // Only incident-producing failures are grouped. Explicit outbound events remain distinct.
     const incidentKey = input.incidentKey ||
@@ -189,7 +212,17 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
 
     let phoneNotified = false;
     let deliveryError: string | null = null;
-    if (source !== "ntfy" && (trigger === "notification" || trigger === "alarm")) {
+    if (source !== "ntfy" && phoneTrigger) {
+        // Database work can span the start of the maintenance window.
+        if (overnightMaintenanceDay() !== null) {
+            try {
+                if (alertId) await query(
+                    "UPDATE public.dev_alerts SET delivery_error=$2 WHERE id=$1 AND NOT phone_notified",
+                    [alertId, "Manutenção programada"]
+                );
+            } catch { /* The maintenance window still takes priority. */ }
+            return { phoneNotified: false, deliveryError: null, maintenanceSuppressed: true, overnightSuppressed: true };
+        }
         try {
             const topic = process.env.NTFY_TOPIC?.trim();
             if (!topic) throw new Error("NTFY_TOPIC não configurado.");
