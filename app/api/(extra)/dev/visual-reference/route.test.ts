@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { GET } from "./route";
@@ -35,6 +36,7 @@ test("reads exactly the published manifest and a catalog image for its revision"
         .mockResolvedValueOnce(Buffer.from("test image"));
 
     expect(await (await GET(request())).json()).toEqual({ manifest });
+    expect(readFile).toHaveBeenNthCalledWith(1, path.join("/qa", "iMenu-QA", "visual-reference", "full-page", "current"), "utf8");
     const response = await GET(request(`?sha=${sha}&image=cardapio-desktop.png`));
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.json()).toEqual({ image: Buffer.from("test image").toString("base64") });

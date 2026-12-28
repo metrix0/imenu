@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const localAppData = process.env.LOCALAPPDATA;
     if (!localAppData) return reply({ manifest: null });
 
-    const root = path.join(localAppData, "iMenu-QA", "visual-reference");
+    const root = path.join(localAppData, "iMenu-QA", "visual-reference", catalog.format);
     const params = new URL(request.url).searchParams;
     const image = params.get("image");
     const sha = params.get("sha") ?? "";

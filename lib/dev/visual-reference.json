@@ -1,14 +1,15 @@
 {
+  "format": "full-page",
   "viewports": {
     "desktop": { "width": 1366, "height": 900 },
     "mobile": { "width": 390, "height": 844 }
   },
   "scenes": [
-    { "id": "painel", "label": "Painel", "route": "/painel" },
-    { "id": "historico", "label": "Histórico", "route": "/painel/historico" },
-    { "id": "cardapio", "label": "Cardápio", "route": "/painel/cardapio" },
-    { "id": "configuracoes", "label": "Configurações", "route": "/painel/configuracoes" },
-    { "id": "loja", "label": "Loja", "route": "/painel/loja" },
+    { "id": "painel", "fullPage": true, "label": "Painel", "route": "/painel" },
+    { "id": "historico", "fullPage": true, "label": "Histórico", "route": "/painel/historico" },
+    { "id": "cardapio", "fullPage": true, "label": "Cardápio", "route": "/painel/cardapio" },
+    { "id": "configuracoes", "fullPage": true, "label": "Configurações", "route": "/painel/configuracoes" },
+    { "id": "loja", "fullPage": true, "label": "Loja", "route": "/painel/loja" },
     { "id": "plus", "label": "Venda do iMenu Plus", "route": "/painel/conversas" },
     { "id": "adicionar-categoria", "label": "Adicionar categoria", "route": "/painel/cardapio" },
     { "id": "configuracoes-item", "label": "Configurações do item", "route": "/painel/cardapio" },

@@ -18,7 +18,7 @@ The shared /dev layout uses DevShell to verify the admin before mounting navigat
 
 ## Production visual references
 
-`/dev/ai` in iMenu Dev reads the active gallery from `%LOCALAPPDATA%/iMenu-QA/visual-reference` behind the existing developer authorization. Its `current` file contains the production SHA. The images and timestamp are in `versions/<sha>`. Reviewers can open the PNGs directly. The sample customer and free-plan offer use browser-only fixtures.
+`/dev/ai` in iMenu Dev reads the active gallery from `%LOCALAPPDATA%/iMenu-QA/visual-reference/full-page` behind the existing developer authorization. Its `current` file contains the production SHA. The images and timestamp are in `versions/<sha>`. The five pages are captured to their full document height, and the four modals use the viewport that shows them in context. Reviewers must receive every PNG from the active gallery. The sample customer and free-plan offer use browser-only fixtures.
 
 `node scripts/capture-visual-reference.cjs` runs with the existing local QA browser and account. It verifies the active production SHA before capture and publication, then promotes a complete gallery in one step. Run the same command at QA startup to catch up after the machine was offline.
 

@@ -126,12 +126,17 @@ async function captureScenes(output) {
                             new Promise(resolve => setTimeout(resolve, 4000)),
                         ]);
                     });
-                    await page.screenshot({
+                    const fullPage = scene.fullPage === true;
+                    const expectedHeight = fullPage
+                        ? await page.evaluate(() => document.scrollingElement.scrollHeight)
+                        : size.height;
+                    const image = await page.screenshot({
                         path: path.join(output, `${scene.id}-${viewport}.png`),
+                        fullPage,
                         animations: "disabled",
-                        mask: [page.locator("input[type=email], input[type=tel], input[autocomplete=street-address]")],
-                        maskColor: "#e5e7eb",
+                        style: "input[type=email], input[type=tel], input[autocomplete=street-address] { -webkit-text-fill-color: transparent !important; }",
                     });
+                    assert(image.readUInt32BE(20) >= expectedHeight, "Screenshot clipped the document");
                 } catch (error) {
                     throw new Error(`Capture failed for ${scene.id} at ${viewport}: ${error.name}`, { cause: error });
                 }
@@ -147,8 +152,10 @@ async function checkImages(directory) {
         for (const scene of catalog.scenes) {
             const name = `${scene.id}-${viewport}.png`;
             const image = await fs.readFile(path.join(directory, name));
+            const height = image.length >= 24 ? image.readUInt32BE(20) : 0;
+            const expectedHeight = scene.fullPage ? height >= size.height : height === size.height;
             assert(image.length >= 24 && image.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
-                && image.readUInt32BE(16) === size.width && image.readUInt32BE(20) === size.height,
+                && image.readUInt32BE(16) === size.width && expectedHeight,
             `Invalid reference image: ${name}`);
         }
     }
@@ -240,7 +247,7 @@ async function watchReleases(root) {
 
 if (require.main === module) {
     assert(process.env.LOCALAPPDATA, "Run this script from the Windows iMenu QA account");
-    const root = path.join(process.env.LOCALAPPDATA, "iMenu-QA", "visual-reference");
+    const root = path.join(process.env.LOCALAPPDATA, "iMenu-QA", "visual-reference", catalog.format);
     const watching = process.argv.includes("--watch");
     (watching ? watchReleases(root) : refreshReference(root))
         .then(manifest => { if (manifest) console.log(`Visual reference ready for ${manifest.sha}`); })

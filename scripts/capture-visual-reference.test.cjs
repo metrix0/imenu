@@ -14,8 +14,8 @@ async function captureFixture(directory) {
         const image = Buffer.alloc(24);
         Buffer.from("89504e470d0a1a0a", "hex").copy(image);
         image.writeUInt32BE(width, 16);
-        image.writeUInt32BE(height, 20);
         for (const scene of scenes) {
+            image.writeUInt32BE(scene.fullPage ? height * 3 : height, 20);
             await fs.writeFile(path.join(directory, `${scene.id}-${viewport}.png`), image);
         }
     }
@@ -52,4 +52,24 @@ test("publishes only complete references for the release still in production", a
     assert.equal(second.sha, secondRelease);
     assert.equal(await current(), secondRelease);
     assert.deepEqual((await fs.readdir(root)).sort(), ["current", "versions"]);
+});
+
+test("rejects a clipped page or an oversized modal and keeps the active gallery", async context => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "imenu-visual-reference-test-"));
+    context.after(() => fs.rm(root, { recursive: true, force: true }));
+    await refreshReference(root, { readSha: async () => firstRelease, capture: captureFixture });
+    for (const [file, height] of [["configuracoes-mobile.png", viewports.mobile.height - 1],
+        ["adicionar-categoria-mobile.png", viewports.mobile.height + 1]]) {
+        await assert.rejects(refreshReference(root, {
+            readSha: async () => secondRelease,
+            capture: async directory => {
+                await captureFixture(directory);
+                const target = path.join(directory, file);
+                const image = await fs.readFile(target);
+                image.writeUInt32BE(height, 20);
+                await fs.writeFile(target, image);
+            },
+        }), /Invalid reference image/);
+        assert.equal(await fs.readFile(path.join(root, "current"), "utf8"), firstRelease);
+    }
 });

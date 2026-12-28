@@ -82,8 +82,8 @@ export default function VisualReferencePage() {
                                     setError("");
                                     setViewport(event.target.value as Viewport);
                                 }}>
-                                    <option value="desktop">Desktop · 1366 × 900</option>
-                                    <option value="mobile">Celular · 390 × 844</option>
+                                    <option value="desktop">Desktop · 1366 px</option>
+                                    <option value="mobile">Celular · 390 px</option>
                                 </select>
                             </div>
                         </div>
@@ -99,7 +99,7 @@ export default function VisualReferencePage() {
                             </div>
                             {/* The authenticated API response is already a PNG at the captured size. */}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img className="h-auto max-w-full rounded-lg border border-gray-200" src={capture.url} alt={activeScene?.label} width={size.width} height={size.height} />
+                            <img className="h-auto max-w-full rounded-lg border border-gray-200" src={capture.url} alt={activeScene?.label} width={size.width} />
                         </div>
                     ) : !error && <DevLoading />}
                 </Card>
