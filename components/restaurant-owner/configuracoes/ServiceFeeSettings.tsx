@@ -147,9 +147,9 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
             <div className="pt-4">
                 <h3 className="text-sm panel-type-sm font-medium panel-text-primary">Opções para o cliente</h3>
                 <ul ref={optionList} aria-label="Opções para o cliente" className="mt-3 flex flex-wrap content-start items-center gap-2 text-sm panel-type-sm panel-text-primary">
-                    {!settings.required && <li ref={noneOption} className="inline-flex min-h-8 items-center rounded-lg bg-gray-50 panel-bg-canvas px-3">Nenhum</li>}
+                    {!settings.required && <li ref={noneOption} className="inline-flex min-h-11 items-center rounded-lg bg-gray-50 panel-bg-canvas px-3 md:min-h-10">Nenhum</li>}
                     {settings.percentages.map(value => (
-                        <li key={value} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-gray-50 panel-bg-canvas pl-3 pr-0.5">
+                        <li key={value} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-gray-50 panel-bg-canvas pl-3 pr-0.5 md:min-h-10">
                             {value.toLocaleString("pt-BR")}%
                             <TextButton aria-label={`Remover ${value.toLocaleString("pt-BR")}%`}
                                 className="size-7 justify-center"
@@ -184,7 +184,7 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                         </li>
                     )}
                 </ul>
-                <div className="mt-4 border-t border-gray-200 panel-border-standard pt-4">
+                <div className="mt-4">
                     <SettingsToggle label="Tornar taxa obrigatória" checked={settings.required}
                         disabled={!settings.percentages.length} onChange={toggleRequired}
                         after={
