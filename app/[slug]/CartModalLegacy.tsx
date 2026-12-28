@@ -14,7 +14,7 @@ import type { LoyaltyOffer } from "@/lib/types/types";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useState, useRef, useMemo, type ReactNode } from "react";
 import Image from "next/image";
 import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -106,6 +106,40 @@ const loadAutomaticUpsells = createMenuRequestCache(async (restaurantId: string)
     if (error) throw error;
     return (data?.recommendations as AutomaticUpsellRecommendations | null) ?? null;
 });
+
+function CheckoutPriceSummary({
+    subtotalCents,
+    totalCents,
+    promotion,
+    fulfillmentRow,
+    couponRow,
+    serviceFeeRow,
+}: {
+    subtotalCents: number;
+    totalCents: number;
+    promotion?: PromotionResult["promotion"];
+    fulfillmentRow?: ReactNode;
+    couponRow?: ReactNode;
+    serviceFeeRow?: ReactNode;
+}) {
+    return (
+        <>
+            <h2 className="font-semibold text-md mb-4 mt-5 2xl:text-lg">Resumo de valores</h2>
+            <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
+                <span>Subtotal</span>
+                <span>{formatPrice(subtotalCents)}</span>
+            </div>
+            {fulfillmentRow}
+            <PromotionSummary promotion={promotion} />
+            {couponRow}
+            {serviceFeeRow}
+            <div className="flex justify-between font-semibold text-[18px] 2xl:text-xl mt-4">
+                <span>Total</span>
+                <span>{formatPrice(totalCents)}</span>
+            </div>
+        </>
+    );
+}
 
 export default function CartModal({
                                        onClose,
@@ -534,10 +568,18 @@ export default function CartModal({
     const currentStamps = useHistoryStore(state => state.restaurantId === String(restaurant.id)
         ? (state.loyaltyBalance?.expires_at && Date.parse(state.loyaltyBalance.expires_at) <= Date.now()
             ? 0 : state.loyaltyBalance?.current_count ?? (state.step === "view_history" ? 0 : null)) : null);
-    const eligibleTotal = Math.max(0,
-        items.reduce((total, item) => total + (promotionPrice(item) || item.total_cents), 0)
-            + (effectiveDeliveryFeeCents ?? 0) - Number(coupon_discount_cents || 0)
-            - (promotionResult?.promotion?.discount_cents || 0));
+    const subtotalCents = items.reduce((total, item) => total + (promotionPrice(item) || item.total_cents), 0);
+    const deliveryTotalCents = subtotalCents + (effectiveDeliveryFeeCents ?? 0)
+        - Number(coupon_discount_cents || 0) - (appliedPromotion?.discount_cents || 0);
+    const serviceFeeRow = onServiceFeeChange && (
+        <ServiceFeeSelect
+            options={serviceFeeOptions}
+            value={serviceFeePercentage}
+            baseCents={serviceFeeBase}
+            onChange={onServiceFeeChange}
+        />
+    );
+    const eligibleTotal = Math.max(0, deliveryTotalCents);
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
@@ -862,88 +904,59 @@ export default function CartModal({
 
                 <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
                     {(visitedInfo || step !== "cart") && (isTableOrder ? (
-                        <div className="space-y-6">
-                            {tableOrder?.requiresTableSelection ? (
-                                <Dropdown
-                                    label="Mesa"
-                                    value={selectedTableId || ""}
-                                    onChange={(event) =>
-                                        onTableChange?.(event.target.value)
-                                    }
-                                    options={[
-                                        {
-                                            value: "",
-                                            label: "Selecione sua mesa",
-                                        },
-                                        ...(tableOrder.tables || []).map(
-                                            (table) => ({
-                                                value: table.id,
-                                                label: table.name,
-                                            })
-                                        ),
-                                    ]}
-                                />
-                            ) : (
+                        <>
+                            <div className="space-y-6">
+                                {tableOrder?.requiresTableSelection ? (
+                                    <Dropdown
+                                        label="Mesa"
+                                        value={selectedTableId || ""}
+                                        onChange={(event) =>
+                                            onTableChange?.(event.target.value)
+                                        }
+                                        options={[
+                                            {
+                                                value: "",
+                                                label: "Selecione sua mesa",
+                                            },
+                                            ...(tableOrder.tables || []).map(
+                                                (table) => ({
+                                                    value: table.id,
+                                                    label: table.name,
+                                                })
+                                            ),
+                                        ]}
+                                    />
+                                ) : (
+                                    <Input
+                                        label="Mesa"
+                                        value={
+                                            selectedTableName ||
+                                            tableOrder?.tableName ||
+                                            ""
+                                        }
+                                        readOnly
+                                        locked
+                                    />
+                                )}
+
                                 <Input
-                                    label="Mesa"
-                                    value={
-                                        selectedTableName ||
-                                        tableOrder?.tableName ||
-                                        ""
+                                    autoComplete="name"
+                                    label="Nome"
+                                    placeholder="Rafael"
+                                    value={nome}
+                                    onChange={(event) =>
+                                        setField("nome", event.target.value)
                                     }
-                                    readOnly
-                                    locked
+                                    className="2xl:text-lg md:text-sm"
                                 />
-                            )}
-
-                            <Input
-                                autoComplete="name"
-                                label="Nome"
-                                placeholder="Rafael"
-                                value={nome}
-                                onChange={(event) =>
-                                    setField("nome", event.target.value)
-                                }
-                                className="2xl:text-lg md:text-sm"
-                            />
-
-                            <div className="rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
-                                <h2 className="mb-4 font-semibold text-[var(--im-menu-text,#111827)] 2xl:text-lg">
-                                    Resumo de valores
-                                </h2>
-                                <div className="flex justify-between text-[15px] text-[var(--im-menu-muted,#4b5563)] 2xl:text-lg">
-                                    <span>Subtotal</span>
-                                    <span>
-                                        {formatPrice(
-                                            items.reduce(
-                                                (total, item) =>
-                                                    total +
-                                                    (promotionPrice(item) ||
-                                                        item.total_cents),
-                                                0
-                                            )
-                                        )}
-                                    </span>
-                                </div>
-                                <PromotionSummary promotion={promotionResult?.promotion} />
-                                {onServiceFeeChange && <ServiceFeeSelect options={serviceFeeOptions}
-                                    value={serviceFeePercentage} baseCents={serviceFeeBase} onChange={onServiceFeeChange} />}
-                                <div className="mt-3 flex justify-between border-t border-[var(--im-menu-border,#e5e7eb)] pt-3 text-lg font-bold text-[var(--im-menu-text,#111827)] 2xl:text-xl">
-                                    <span>Total</span>
-                                    <span>
-                                        {formatPrice(
-                                            (promotionResult?.total_cents ?? items.reduce(
-                                                (total, item) =>
-                                                    total +
-                                                    (promotionPrice(item) ||
-                                                        item.total_cents),
-                                                0
-                                            )) + serviceFeeAmount
-                                        )}
-                                    </span>
-                                </div>
                             </div>
-                        </div>
+                            <CheckoutPriceSummary
+                                subtotalCents={subtotalCents}
+                                totalCents={(promotionResult?.total_cents ?? subtotalCents) + serviceFeeAmount}
+                                promotion={appliedPromotion}
+                                serviceFeeRow={serviceFeeRow}
+                            />
+                        </>
                     ) : (
                         <>
                     <CheckoutCustomerFields restaurantId={String(restaurant.id)} requiresFiscalCpf={deliveryCpfRequired && !isPickup && !missingDeliveryOrigin} />
@@ -1237,70 +1250,36 @@ export default function CartModal({
                             />
                         </div>)}
 
-                            <h2 className="font-semibold text-md mb-4 mt-5 2xl:text-lg">
-                            Resumo de valores
-                        </h2>
-
-                        <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
-                            <span>Subtotal</span>
-                            <span>
-                                R$
-                                {(items.reduce(
-                                        (acc, i) => acc + (promotionPrice(i) || i.total_cents),
-                                        0
-                                    ) /
-                                    100)
-                                    .toFixed(2)
-                                    .replace(".", ",")}
-                            </span>
-                        </div>
-
-                        <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
-                            <span>{isPickup ? "Retirada" : "Taxa de entrega"}</span>
-
-                            <span className="flex items-baseline gap-2">
-                                {effectiveDeliveryFeeCents !== null && deliveryFeeAfterPromotion !== null && deliveryFeeAfterPromotion < effectiveDeliveryFeeCents && (
-                                    <del className="text-xs text-[var(--im-menu-muted,#4b5563)] 2xl:text-sm">
-                                        <span className="sr-only">Taxa original </span>
-                                        {formatPrice(effectiveDeliveryFeeCents)}
-                                    </del>
-                                )}
-                                {deliveryFeeAfterPromotion === null
-                                    ? "—"
-                                    : deliveryBenefit && deliveryFeeAfterPromotion === 0
-                                        ? <span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">Grátis</span>
-                                        : formatPrice(deliveryFeeAfterPromotion)}
-                            </span>
-                        </div>
-
-                        <PromotionSummary promotion={remainingPromotion} />
-
-                        { (coupon_code && coupon_discount_cents) && (
-                        <div className="flex justify-between text-[15px] mb-2 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
-                            <span>Cupom: {coupon_code}</span>
-                            <span>
-
-                                - R$ {formatPriceNoRS(coupon_discount_cents ? coupon_discount_cents : 0)}
-                            </span>
-                        </div>)}
-
-                        {!isTableOrder && onServiceFeeChange && <ServiceFeeSelect options={serviceFeeOptions}
-                            value={serviceFeePercentage} baseCents={serviceFeeBase} onChange={onServiceFeeChange} />}
-                        <div className="flex justify-between font-semibold text-[18px] 2xl:text-xl mt-4">
-                            <span>Total</span>
-                            <span>
-                                R$
-                                {(items.reduce(
-                                        (acc, i) => acc + (promotionPrice(i) || i.total_cents),
-                                        0
-                                    ) /
-                                    100 +
-                                    (((effectiveDeliveryFeeCents ?? 0) / 100)-(coupon_discount_cents ? coupon_discount_cents / 100 : 0)) - (promotionResult?.promotion?.discount_cents || 0) / 100 + serviceFeeAmount / 100
-                                )
-                                    .toFixed(2)
-                                    .replace(".", ",")}
-                            </span>
-                        </div>
+                        <CheckoutPriceSummary
+                            subtotalCents={subtotalCents}
+                            totalCents={deliveryTotalCents + serviceFeeAmount}
+                            promotion={remainingPromotion}
+                            serviceFeeRow={!isTableOrder && serviceFeeRow}
+                            fulfillmentRow={(
+                                <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
+                                    <span>{isPickup ? "Retirada" : "Taxa de entrega"}</span>
+                                    <span className="flex items-baseline gap-2">
+                                        {effectiveDeliveryFeeCents !== null && deliveryFeeAfterPromotion !== null && deliveryFeeAfterPromotion < effectiveDeliveryFeeCents && (
+                                            <del className="text-xs text-[var(--im-menu-muted,#4b5563)] 2xl:text-sm">
+                                                <span className="sr-only">Taxa original </span>
+                                                {formatPrice(effectiveDeliveryFeeCents)}
+                                            </del>
+                                        )}
+                                        {deliveryFeeAfterPromotion === null
+                                            ? "—"
+                                            : deliveryBenefit && deliveryFeeAfterPromotion === 0
+                                                ? <span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">Grátis</span>
+                                                : formatPrice(deliveryFeeAfterPromotion)}
+                                    </span>
+                                </div>
+                            )}
+                            couponRow={coupon_code && coupon_discount_cents ? (
+                                <div className="flex justify-between text-[15px] mb-2 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
+                                    <span>Cupom: {coupon_code}</span>
+                                    <span>- R$ {formatPriceNoRS(coupon_discount_cents)}</span>
+                                </div>
+                            ) : null}
+                        />
                     </>}
                 </div>
                     </div>
