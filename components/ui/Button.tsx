@@ -4,6 +4,7 @@ import { useParams, usePathname } from "next/navigation";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: "primary" | "secondary" | "warning";
+    appearance?: "storefront" | "panel";
     size?: "default" | "field";
     loading?: boolean;
     leftIcon?: React.ReactNode;
@@ -17,6 +18,7 @@ const warningVariant = "!min-h-8 !py-[5px] border !border-[color:color-mix(in_sr
 export default function Button({
                                    children,
                                    variant = "primary",
+                                   appearance,
                                    size = "default",
                                    loading = false,
                                    leftIcon,
@@ -41,11 +43,11 @@ export default function Button({
     const hasContextualPrimaryBackground =
         variant === "primary" &&
         classTokens.some((token) => /^!?bg-(?!transparent$)/.test(token));
-    const usesStorefrontMainStyles = Boolean(
-        slug && firstPathSegment === slug
-    );
+    const usesStorefrontStyles = appearance
+        ? appearance === "storefront"
+        : Boolean(slug && firstPathSegment === slug);
 
-    if (usesStorefrontMainStyles) {
+    if (usesStorefrontStyles) {
         const base =
             "cursor-pointer duration-200 inline-flex items-center justify-center rounded-md panel-control-radius font-medium transition-all focus:outline-none focus:ring-0 focus:ring-offset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--im-menu-link,#f14400)] px-4 py-2 2xl:px-6 2xl:py-3 2xl:rounded-lg";
         const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {

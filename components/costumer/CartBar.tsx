@@ -841,6 +841,7 @@ export default function CartBar({
                     {maybeWrap(
                         <Button
                             variant="primary"
+                            appearance="storefront"
                             onClick={handleClick}
                             loading={isContinueBlocked}
                             disabled={disabledContinue}
