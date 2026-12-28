@@ -8,10 +8,10 @@ import { checkCnefe } from "@/lib/delivery/cnefe";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Individual provider attempts are diagnostic events, not alerts.
-// Historical diagnostic rows stay hidden; terminal failures delivered as alarms remain visible.
+// Delivery confirmations and individual provider attempts are diagnostic records.
 const VISIBLE_ALERT_FILTER = `(source IS DISTINCT FROM 'gemini' OR operation IS DISTINCT FROM 'Importação de cardápio: fallback OpenAI' OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'none')
-    AND (source IS DISTINCT FROM 'openai' OR NOT COALESCE(operation LIKE '${AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX}%' OR operation LIKE '${AI_FINAL_FAILURE_OPERATION_PREFIX}%', false) OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'none')`;
+    AND (source IS DISTINCT FROM 'openai' OR NOT COALESCE(operation LIKE '${AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX}%' OR operation LIKE '${AI_FINAL_FAILURE_OPERATION_PREFIX}%', false) OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'none')
+    AND (source IS DISTINCT FROM 'payouts' OR operation IS DISTINCT FROM 'Aviso via WhatsApp' OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'blast')`;
 const RECOVERY_FILTER = "(source = 'vps-monitor' AND title = 'iMenu: recovered')";
 const UNREAD_ALERT_FILTER = `(read_at IS NULL OR (resolved_at IS NULL AND last_seen_at > read_at)) AND NOT COALESCE(${RECOVERY_FILTER}, false)`;
 
