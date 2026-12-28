@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
     ArrowDown as LucideArrowDown, ArrowUp as LucideArrowUp, Download as LucideDownload,
-    GripVertical as LucideGripVertical, Info as LucideInfo, RotateCcw as LucideRotateCcw,
+    GripVertical as LucideGripVertical, RotateCcw as LucideRotateCcw,
 } from "lucide-react";
-import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -14,7 +13,6 @@ import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import SaveStatus from "@/components/ui/SaveStatus";
-import Tooltip from "@/components/ui/Tooltip";
 import { downloadReceipt } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
@@ -281,20 +279,6 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
     return (
         <ConfigurationCard
             title="Modo Impressão pelo Celular"
-            titleBadge={
-                <span onClick={event => event.stopPropagation()}>
-                    <Tooltip
-                        text="A impressão pelo celular é manual e depende de um aplicativo compatível com sua impressora. Use este modo apenas se não tiver um computador Windows; o iMenu Impressora imprime automaticamente."
-                        position="top" size="medium" showOnClick
-                        parentClassName="inline-flex items-center self-center leading-none"
-                    >
-                        <Badge variant="notRecommended" className="gap-1 cursor-help">
-                            Não recomendado
-                            <PanelIcon icon={LucideInfo} className="text-[11px] leading-none text-yellow-700" />
-                        </Badge>
-                    </Tooltip>
-                </span>
-            }
             description="Baixe a comanda em PDF no pedido e abra o arquivo no aplicativo da sua impressora."
             checked={settings.enabled}
             onChange={enabled => {
