@@ -42,12 +42,12 @@ import { CARD_AT_DELIVERY_LABELS, CARD_AT_DELIVERY_METHODS, cardAtDeliveryLabel,
 const PAYMENT_OPTIONS = [
     {
         value: "pix",
-        label: "Pix (Online)",
+        label: "Pix",
         icon: faPix,
     },
     {
         value: "pix-entrega",
-        label: "Pix (Na entrega)",
+        label: "Pix (na entrega)",
         icon: faPix,
     },
     {
@@ -57,7 +57,7 @@ const PAYMENT_OPTIONS = [
     },
     ...CARD_AT_DELIVERY_METHODS.map(value => ({
         value,
-        label: CARD_AT_DELIVERY_LABELS[value],
+        label: CARD_AT_DELIVERY_LABELS[value].replace("(Na entrega)", "(na entrega)"),
         icon: icons.faCreditCard,
     })),
 ];
@@ -486,9 +486,17 @@ export default function CartModal({
         [restaurant?.allowed_payment_methods],
     );
 
-    const availablePaymentOptions = PAYMENT_OPTIONS.filter((option) =>
-        allowedPaymentMethods.includes(option.value)
-    );
+    const showOnlinePixLabel = allowedPaymentMethods.includes("pix-entrega");
+    const availablePaymentOptions = PAYMENT_OPTIONS
+        .filter((option) => allowedPaymentMethods.includes(option.value))
+        .map((option) => {
+            if (option.value === "pix" && showOnlinePixLabel) return { ...option, label: "Pix (online)" };
+            if (isPickup && option.value === "pix-entrega") return { ...option, label: "Pix (Na retirada)" };
+            if (isPickup && isCardAtDeliveryMethod(option.value)) {
+                return { ...option, label: cardAtDeliveryLabel(option.value, "retirada") };
+            }
+            return option;
+        });
 
     useEffect(() => {
         if (isTableOrder) return;
@@ -1153,9 +1161,7 @@ export default function CartModal({
                                         onClick={() => setField("pagamento", option.value)}
                                     >
                                         <FontAwesomeIcon icon={option.icon} />
-                                        {isCardAtDeliveryMethod(option.value)
-                                            ? cardAtDeliveryLabel(option.value, isPickup ? "retirada" : null)
-                                            : option.value === "pix-entrega" && isPickup ? "Pix (Na retirada)" : option.label}
+                                        {option.label}
                                     </button>
 
                                     {option.value === "dinheiro" && (
