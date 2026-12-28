@@ -35,6 +35,16 @@ async function openScene(page, scene, base) {
         case "configuracoes":
             await page.getByRole("heading", { name: "Configurações" }).waitFor();
             break;
+        case "nfce-expandida": {
+            const card = page.locator(scene.fitViewportTo);
+            await card.getByRole("button", { name: /^Expandir .*NFC-e/ }).click();
+            await card.getByRole("button", { name: /^Recolher .*NFC-e/ }).waitFor();
+            await card.getByText("Certificado A1", { exact: true }).waitFor();
+            await card.getByLabel(/^(CNPJ|Inscrição estadual|Razão social)$/).evaluateAll(fields => {
+                for (const field of fields) field.setAttribute("data-reference-redact", "");
+            });
+            break;
+        }
         case "loja":
             await page.getByRole("heading", { name: "Perfil da Loja" }).waitFor();
             break;
@@ -92,6 +102,25 @@ async function registerCaptureRoutes(context, base) {
     });
 }
 
+async function fitCaptureViewport(page, selector, size) {
+    const section = page.locator(selector);
+    const height = await section.evaluate(async element => {
+        await document.fonts.ready;
+        await Promise.allSettled(element.getAnimations({ subtree: true })
+            .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+            .map(animation => animation.finished));
+        const topMargin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+        return Math.ceil(element.getBoundingClientRect().height + topMargin + 24);
+    });
+    if (height > size.height) await page.setViewportSize({ width: size.width, height });
+    const fits = await section.evaluate(element => {
+        element.scrollIntoView({ block: "start", behavior: "instant" });
+        const bounds = element.getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= innerHeight + 1;
+    });
+    assert(fits, "The expanded editor does not fit in the viewport");
+}
+
 async function captureScenes(output) {
     const { chromium } = require(path.join(qaDirectory, "node_modules", "playwright"));
     const { ensureLogin } = require(path.join(qaDirectory, "auth.cjs"));
@@ -108,10 +137,11 @@ async function captureScenes(output) {
         await registerCaptureRoutes(context, base);
 
         for (const [viewport, size] of Object.entries(catalog.viewports)) {
-            await page.setViewportSize(size);
             for (const scene of catalog.scenes) {
                 try {
+                    await page.setViewportSize(size);
                     await openScene(page, scene, base);
+                    if (scene.fitViewportTo) await fitCaptureViewport(page, scene.fitViewportTo, size);
                     await page.evaluate(async () => {
                         await document.fonts.ready;
                         const visibleImages = [...document.images].filter(image => {
@@ -126,14 +156,14 @@ async function captureScenes(output) {
                     const fullPage = scene.fullPage === true;
                     const expectedHeight = fullPage
                         ? await page.evaluate(() => document.scrollingElement.scrollHeight)
-                        : size.height;
+                        : page.viewportSize().height;
                     const image = await page.screenshot({
                         path: path.join(output, `${scene.id}-${viewport}.png`),
                         fullPage,
                         animations: "disabled",
                         style: [
                             'button[aria-label="Suporte via WhatsApp"] { display: none !important; }',
-                            "input[type=email], input[type=tel], input[autocomplete=street-address] { -webkit-text-fill-color: transparent !important; }",
+                            "input[type=email], input[type=tel], input[autocomplete=street-address], [data-reference-redact] { -webkit-text-fill-color: transparent !important; }",
                         ].join("\n"),
                     });
                     assert(image.readUInt32BE(20) >= expectedHeight, "Screenshot clipped the document");
@@ -153,7 +183,7 @@ async function checkImages(directory) {
             const name = `${scene.id}-${viewport}.png`;
             const image = await fs.readFile(path.join(directory, name));
             const height = image.length >= 24 ? image.readUInt32BE(20) : 0;
-            const expectedHeight = scene.fullPage ? height >= size.height : height === size.height;
+            const expectedHeight = scene.fullPage || scene.fitViewportTo ? height >= size.height : height === size.height;
             assert(image.length >= 24 && image.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
                 && image.readUInt32BE(16) === size.width && expectedHeight,
             `Invalid reference image: ${name}`);

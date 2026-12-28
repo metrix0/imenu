@@ -15,7 +15,7 @@ async function captureFixture(directory) {
         Buffer.from("89504e470d0a1a0a", "hex").copy(image);
         image.writeUInt32BE(width, 16);
         for (const scene of scenes) {
-            image.writeUInt32BE(scene.fullPage ? height * 3 : height, 20);
+            image.writeUInt32BE(scene.fullPage || scene.fitViewportTo ? height * 3 : height, 20);
             await fs.writeFile(path.join(directory, `${scene.id}-${viewport}.png`), image);
         }
     }
