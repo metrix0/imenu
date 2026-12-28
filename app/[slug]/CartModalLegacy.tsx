@@ -651,6 +651,7 @@ export default function CartModal({
             <ModalMobile
                 open={openModal}
                 onClose={closeWithAnimation}
+                compensateScrollbar
                 height={0.93}
                 handle={false}
                 xPadding={false}

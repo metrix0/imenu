@@ -197,6 +197,8 @@ export function useCheckoutDeliveryAddress({
 }) {
     const { cep, rua, bairro, numero, cidade, estado, complemento, referencia, setField } = store();
     const neighborhoodMode = Array.isArray(neighborhoodDeliveryRules);
+    const previousDeliveryAddress = useRef<string | null>(null);
+    const deliveryAddressKey = JSON.stringify([restaurant?.id, cep, rua, bairro, numero, isPickup, isTableOrder]);
     const normalizedNeighborhood = normalizeNeighborhoodName(bairro);
     const unknownNeighborhood = neighborhoodMode && Boolean(normalizedNeighborhood) &&
         !neighborhoodDeliveryRules.some((rule) =>
@@ -493,6 +495,10 @@ export function useCheckoutDeliveryAddress({
     }
 
     useEffect(() => {
+        const addressChanged = previousDeliveryAddress.current !== null &&
+            previousDeliveryAddress.current !== deliveryAddressKey;
+        previousDeliveryAddress.current = deliveryAddressKey;
+
         if (isTableOrder || isPickup) return;
         if (missingDeliveryOrigin) {
             void recalcDeliveryFeeFromAddress();
@@ -513,6 +519,14 @@ export function useCheckoutDeliveryAddress({
             return;
         }
 
+        const savedFee = store.getState().delivery_fee_cents;
+        if (!panelOrder && !addressChanged && savedFee !== null && typeof savedFee !== "boolean") {
+            // Reopening the cart revalidates the existing quote without clearing it first.
+            setDeliveryFeeCents(Number(savedFee));
+            void recalcDeliveryFeeFromAddress();
+            return;
+        }
+
         setDeliveryFeeCents(null);
         setField("delivery_fee_cents", false);
         setField("delivery_time_minutes", null);
@@ -522,7 +536,7 @@ export function useCheckoutDeliveryAddress({
         }, 400);
 
         return () => window.clearTimeout(timer);
-    }, [cep, rua, bairro, numero, isPickup, isTableOrder, missingDeliveryOrigin, smallCityMode, neighborhoodDeliveryRules, panelOrder ? cidade : undefined, panelOrder ? estado : undefined]);
+    }, [deliveryAddressKey, missingDeliveryOrigin, smallCityMode, neighborhoodDeliveryRules, panelOrder ? cidade : undefined, panelOrder ? estado : undefined]);
 
     async function handleUseMyLocation() {
         if (isPickup || isTableOrder || missingDeliveryOrigin) return;

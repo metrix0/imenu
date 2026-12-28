@@ -110,7 +110,38 @@ export default function CartBar({
     const firstGiftWord = promotionLabels[0]?.match(/^Grátis: \d+× .*?\p{L}\S*/su)?.[0];
     const measureFirstWord = Boolean(firstGiftWord);
     const measurePromotions = items.length > 0 && hasPromotions;
+    const actionLabel = isTableOrder && step === "info"
+        ? "Confirmar pedido"
+        : cartOpen ? step === "checkout" ? "Confirmar" : "Continuar" : "Ver Sacola";
     const footerRow = useRef<HTMLDivElement>(null);
+    const previousButtonSize = useRef<{ width: number; viewport: number } | null>(null);
+    const buttonWidthAnimation = useRef<Animation | null>(null);
+
+    useLayoutEffect(() => {
+        const button = footerRow.current?.querySelector<HTMLButtonElement>("button");
+        const previous = previousButtonSize.current;
+        const animation = buttonWidthAnimation.current;
+        const startWidth = animation?.playState === "running" &&
+            animation.effect instanceof KeyframeEffect && animation.effect.target === button
+            ? button?.getBoundingClientRect().width
+            : previous?.width;
+
+        animation?.cancel();
+        buttonWidthAnimation.current = null;
+
+        const width = button?.getBoundingClientRect().width;
+        const viewport = window.innerWidth;
+        previousButtonSize.current = width === undefined ? null : { width, viewport };
+
+        if (!button || width === undefined || startWidth === undefined || startWidth === width ||
+            previous?.viewport !== viewport || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        buttonWidthAnimation.current = button.animate(
+            [{ width: startWidth + "px" }, { width: width + "px" }],
+            { duration: 180, easing: "ease-out" },
+        );
+    }, [actionLabel, isContinueBlocked, items.length > 0]);
+
     const totalColumn = useRef<HTMLDivElement>(null);
     const promotionMeasurement = useRef<HTMLSpanElement>(null);
     const firstWordMeasurement = useRef<HTMLSpanElement>(null);
@@ -843,13 +874,12 @@ export default function CartBar({
                             variant="primary"
                             appearance="storefront"
                             onClick={handleClick}
+                            style={{ overflow: "hidden", whiteSpace: "nowrap" }}
                             loading={isContinueBlocked}
                             disabled={disabledContinue}
                             className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-5 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
                         >
-                            {isTableOrder && step === "info"
-                                ? "Confirmar pedido"
-                                : step === "checkout" ? "Confirmar" : cartOpen ? "Continuar" : "Ver Sacola"}
+                            {actionLabel}
                         </Button>
                     )}
                 </div>

@@ -21,6 +21,7 @@ type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
     xPadding?: boolean;
     contentClassName?: string;
     keepMounted?: boolean;
+    compensateScrollbar?: boolean;
     mobileBackdropDuration?: 250 | 300;
     children: React.ReactNode;
 };
@@ -34,6 +35,7 @@ export default function DraggableModal({
                                            xPadding = true,
                                            contentClassName,
                                            keepMounted = false,
+                                           compensateScrollbar = false,
                                            mobileBackdropDuration = 300,
                                            children,
                                             ...props
@@ -42,7 +44,8 @@ export default function DraggableModal({
     const snapshot = useModalExitSnapshot(open, { height, handle, dragRegionHeight, xPadding, contentClassName, children, props });
     if (panel) ({ height, handle, dragRegionHeight, xPadding, contentClassName, children, props } = snapshot);
     const retainedOpen = useModalExitSnapshot(open, open);
-    const scrollOpen = panel ? retainedOpen : open;
+    const useCompensatedScrollLock = panel || compensateScrollbar;
+    const scrollOpen = useCompensatedScrollLock ? retainedOpen : open;
     const startY = useRef(0);
     const currentY = useRef(0);
     const closingRef = useRef(false);
@@ -177,7 +180,7 @@ export default function DraggableModal({
 
     useEffect(() => {
         if (!scrollOpen || isDesktop) return;
-        if (panel) return acquireModalScrollLock(true);
+        if (useCompensatedScrollLock) return acquireModalScrollLock(true);
 
         const body = document.body;
         const html = document.documentElement;
@@ -194,7 +197,7 @@ export default function DraggableModal({
             body.style.overscrollBehavior = previousBodyOverscroll;
             html.style.overscrollBehavior = previousHtmlOverscroll;
         };
-    }, [scrollOpen, isDesktop, panel]);
+    }, [scrollOpen, isDesktop, useCompensatedScrollLock]);
 
     return (
         <>{isDesktop ?
