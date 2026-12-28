@@ -1570,10 +1570,10 @@ export default function MenuClientPage({
                 onClose={() => setRestaurantCartWarningVisible(false)}
                 height={0.30}
                 handle={true}
-                contentClassName="!overflow-y-hidden !pb-0"
-                className={"md:!py-4 md:!pb-6 2xl:!w-4xl 2xl:!max-w-4xl"}
+                contentClassName="!h-auto min-h-0 !pb-0"
+                className="flex !h-auto max-h-[90dvh] flex-col md:!py-4 md:!pb-6 2xl:!w-4xl 2xl:!max-w-4xl"
             >
-                <div className="text-center px-6 pt-2 2xl:px-12">
+                <div className="px-6 pt-2 text-center max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] 2xl:px-12">
                     <div className="text-[var(--im-menu-text,#1d1d1d)] text-md 2xl:text-xl font-medium mb-2 2xl:mb-4 mt-2">{pendingPixPayment ? "Seu pedido está quase pronto!" : "Pedido identificado."}</div>
 
                     <p className="text-[var(--im-menu-muted,#6b7280)] mb-4 2xl:mb-8 text-sm 2xl:text-lg">
@@ -1583,7 +1583,7 @@ export default function MenuClientPage({
                     </p>
 
                     <button
-                        className="bg-[var(--im-menu-action,#f14400)] cursor-pointer text-white w-full py-3 rounded-lg text-sm 2xl:text-lg mb-3"
+                        className="bg-[var(--im-menu-action,#f14400)] cursor-pointer text-white w-full py-3 rounded-lg text-sm 2xl:text-lg mb-2"
                         onClick={() => {
                             setRestaurantCartWarningVisible(false);
 
@@ -1605,12 +1605,13 @@ export default function MenuClientPage({
                         {pendingPixPayment ? "Finalizar pagamento" : "Ir ao pedido"}
                     </button>
 
-                    <p
-                        className="text-[var(--im-menu-link,#f14400)] text-sm mt-4 2xl:text-lg md:mt-0 cursor-pointer"
+                    <button
+                        type="button"
+                        className="mx-auto flex min-h-11 cursor-pointer items-center px-4 text-sm text-[var(--im-menu-link,#f14400)] 2xl:text-lg"
                         onClick={() => setRestaurantCartWarningVisible(false)}
                     >
                         {pendingPixPayment ? "Agora não" : "Não, obrigado"}
-                    </p>
+                    </button>
                 </div>
             </ModalMobile>
 
