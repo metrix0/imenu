@@ -905,7 +905,7 @@ export default function CartModal({
                 <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
                     {(visitedInfo || step !== "cart") && (isTableOrder ? (
                         <>
-                            <div className="space-y-6">
+                            <div className="space-y-3">
                                 {tableOrder?.requiresTableSelection ? (
                                     <Dropdown
                                         label="Mesa"
@@ -936,6 +936,7 @@ export default function CartModal({
                                         }
                                         readOnly
                                         locked
+                                        className="md:text-sm"
                                     />
                                 )}
 
@@ -1013,7 +1014,7 @@ export default function CartModal({
                     ))}
                 </form>
 
-                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 md:pb-32 2xl:px-8" inert={step !== "checkout"}>
+                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:px-8" inert={step !== "checkout"}>
                     {(visitedCheckout || step === "checkout") && <>
                         {hasSchedulingChoice && (
                             <div

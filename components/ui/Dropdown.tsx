@@ -2,7 +2,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { usePanelAppearance } from "./PanelAppearance";
-import Input from "./Input";
+import Input, { publicFieldClasses } from "./Input";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
 import { ChevronDown as LucideChevronDown, Check as LucideCheck } from "lucide-react";
@@ -88,13 +88,13 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
         };
 
         return (
-            <div ref={rootRef} data-ui="field" className={`flex flex-col gap-1.5 ${custom ? "min-w-0" : ""}`}
+            <div ref={rootRef} data-ui="field" className={isTablePicker ? publicFieldClasses.wrapper : "flex min-w-0 flex-col gap-1.5"}
                 onBlur={custom ? (event) => {
                     if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
                 } : undefined}
             >
                 {label && (
-                    <label data-ui="field-label" className="text-xs panel-type-xs font-medium leading-[18px] text-[var(--im-menu-text,#1d1d1d)]">
+                    <label data-ui="field-label" className={isTablePicker ? publicFieldClasses.label : "text-xs panel-type-xs font-medium leading-[18px] text-[var(--im-menu-text,#1d1d1d)]"}>
                         {label}
                     </label>
                 )}
@@ -131,8 +131,10 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
                             } else if (event.key === "Escape") setOpen(false);
                         } : undefined}
                         onClick={() => setOpen((prev) => !prev)}
-                        className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg panel-radius-card border panel-control-border border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-surface,#fff)] px-3 py-2.5 text-left text-sm panel-type-sm font-normal text-[var(--im-menu-text,#1d1d1d)] outline-none transition-colors hover:bg-[var(--im-menu-raised,#f7f8fa)] focus:border-[var(--im-menu-link,#d93d00)] disabled:cursor-not-allowed disabled:bg-[var(--im-menu-soft,#f1f3f5)] disabled:text-[var(--im-menu-muted,#626973)] ${custom ? className : ""}`}
-                        style={{
+                        className={isTablePicker
+                            ? `${publicFieldClasses.control} flex cursor-pointer items-center justify-between bg-[var(--im-menu-soft,#fff)] text-left text-base font-normal md:text-sm`
+                            : `flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg panel-radius-card border panel-control-border border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-surface,#fff)] px-3 py-2.5 text-left text-sm panel-type-sm font-normal text-[var(--im-menu-text,#1d1d1d)] outline-none transition-colors hover:bg-[var(--im-menu-raised,#f7f8fa)] focus:border-[var(--im-menu-link,#d93d00)] disabled:cursor-not-allowed disabled:bg-[var(--im-menu-soft,#f1f3f5)] disabled:text-[var(--im-menu-muted,#626973)] ${className}`}
+                        style={isTablePicker ? undefined : {
                             backgroundColor: "var(--im-menu-soft, #ffffff)",
                             borderColor: "var(--im-menu-border, #e2e5e9)",
                             color: "var(--im-menu-text, #1d1d1d)",
