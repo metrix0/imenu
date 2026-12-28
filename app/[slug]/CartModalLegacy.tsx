@@ -735,31 +735,6 @@ export default function CartModal({
                     >
 
                 <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 " inert={step !== "cart"}>
-                    <div className="flex items-center gap-3 mt-2 mb-4">
-                        {restaurant?.logo_url && (
-                            <Image
-                                src={restaurant.logo_url}
-                                alt=""
-                                width={60}
-                                height={60}
-                                className="w-10 h-10 2xl:w-15 2xl:h-15 rounded-full object-cover"
-                            />
-                        )}
-
-                        <div className="flex flex-col">
-                                <span className="font-semibold text-md 2xl:text-lg">
-                                    {restaurant?.name}
-                                </span>
-
-                            <button
-                                onClick={closeWithAnimation}
-                                className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[13px] 2xl:text-lg text-left"
-                            >
-                                Adicionar mais itens
-                            </button>
-                        </div>
-                    </div>
-
                     {showMinimumOrderWarning &&
                         <WarningBox
                             icon={icons.faTriangleExclamation}
@@ -771,10 +746,6 @@ export default function CartModal({
                                 .replace(".", ",")}</b>
                         </WarningBox>
                     }
-
-                    <h2 className={`font-semibold text-md 2xl:text-lg ${showMinimumOrderWarning ? "mt-4" : "mt-8"}`}>
-                        Itens adicionados
-                    </h2>
 
                     {items.map((it, cartIndex) => {
                         const freeItem = promotionResult?.free_items?.find(item => item.cart_index === cartIndex);
