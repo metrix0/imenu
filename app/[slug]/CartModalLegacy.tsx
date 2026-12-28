@@ -735,6 +735,22 @@ export default function CartModal({
                     >
 
                 <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 " inert={step !== "cart"}>
+                    <div className="flex items-center gap-3 mt-2 mb-4">
+                        {restaurant?.logo_url && (
+                            <Image
+                                src={restaurant.logo_url}
+                                alt=""
+                                width={60}
+                                height={60}
+                                className="w-10 h-10 2xl:w-15 2xl:h-15 rounded-full object-cover"
+                            />
+                        )}
+
+                        <span className="font-semibold text-md 2xl:text-lg">
+                            {restaurant?.name}
+                        </span>
+                    </div>
+
                     {showMinimumOrderWarning &&
                         <WarningBox
                             icon={icons.faTriangleExclamation}
