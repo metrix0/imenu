@@ -21,6 +21,7 @@ const presets = {
     ready: { variant: "success", label: "Pronto" },
     completed: { variant: "success", label: "Concluído" },
     canceled: { variant: "danger", label: "Cancelado" },
+    refunded: { variant: "neutral", label: "Reembolsado" },
     payment: { variant: "neutral" },
     ifood: { variant: "danger", label: "iFood" },
     paymentConfirmed: { variant: "success" },
@@ -40,7 +41,7 @@ const statusPresets = {
     canceled: "canceled",
 } satisfies Record<OrderStatus, keyof typeof presets>;
 
-type BadgeKind = "ifood" | "payment" | "paymentConfirmed" | "table" | "count" | "scheduled" | "elapsed";
+type BadgeKind = "refunded" | "ifood" | "payment" | "paymentConfirmed" | "table" | "count" | "scheduled" | "elapsed";
 
 function elapsedBadgeStyle(minutes: number): CSSProperties {
     const age = Math.min(60, Math.max(0, minutes));

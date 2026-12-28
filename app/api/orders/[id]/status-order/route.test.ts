@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { PATCH } from "./route";
 import { withTransaction } from "@/lib/database/sql";
 import { getAuthenticatedUser, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
-import { refundPayZuPixCharge } from "@/lib/payments/payzu";
+import { isPayZuPaymentRef, refundPayZuPixCharge } from "@/lib/payments/payzu";
 import { notifyOrderStatusUpdate } from "@/lib/services/whatsappNotification";
 
 jest.mock("@/lib/delivery/ifoodStatus", () => ({ requestIfoodStatus: jest.fn(), IfoodStatusError: class extends Error {} }));
@@ -101,7 +101,7 @@ it("allows the restaurant owner to advance an offline order", async () => {
         expect.stringContaining("FROM public.restaurants"), ["restaurant", "owner"]
     );
     expect(client.query).toHaveBeenCalledWith(
-        expect.stringContaining("UPDATE orders"), ["preparing", "order"]
+        expect.stringContaining("UPDATE orders"), ["preparing", "order", null]
     );
     expect(notifyOrderStatusUpdate).toHaveBeenCalledWith("order", "preparing");
 });
@@ -120,6 +120,38 @@ it("does not let an unpaid online PIX order be marked completed even by its owne
     expect(await response.json()).toMatchObject({ error: "Pagamento PIX ainda não confirmado." });
     expect(client.query).toHaveBeenCalledTimes(2);
     expect(notifyOrderStatusUpdate).not.toHaveBeenCalled();
+});
+
+it.each([
+    ["PENDING", "pending"],
+    ["COMPLETED", "confirmed"],
+] as const)("records a %s PayZu refund without changing the canceled order status", async (refundStatus, expectedStatus) => {
+    const paid = { ...order, status: "paid", payment_method: "pix", payment_ref: "PIX00001", created_at: new Date().toISOString() };
+    client.query.mockImplementation(async (sql: string) => ({
+        rows: sql.includes("FROM orders") ? [paid] :
+            sql.includes("FROM public.restaurants") ? [{ id: "restaurant" }] : [],
+    }));
+    jest.mocked(isPayZuPaymentRef).mockReturnValueOnce(true);
+    jest.mocked(refundPayZuPixCharge).mockResolvedValueOnce({ id: "PIX00001", status: "COMPLETED", amount: 20, refundStatus });
+
+    const response = await send("canceled");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "canceled", pixAutoRefundStatus: expectedStatus });
+    expect(client.query).toHaveBeenCalledWith(
+        expect.stringContaining("pix_auto_refund_status = COALESCE"), ["canceled", "order", expectedStatus]
+    );
+});
+
+it("does not record a refund when an unpaid Pix order with a payment reference is canceled", async () => {
+    client.query.mockImplementation(async (sql: string) => ({
+        rows: sql.includes("FROM orders") ? [{ ...order, status: "pending_online_payment", payment_method: "pix", payment_ref: "123" }] :
+            sql.includes("FROM public.restaurants") ? [{ id: "restaurant" }] : [],
+    }));
+    const response = await send("canceled");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "canceled", pixAutoRefundStatus: null });
+    expect(refundPayZuPixCharge).not.toHaveBeenCalled();
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining("UPDATE orders"), ["canceled", "order", null]);
 });
 
  it("imported orders wait for iFood confirmation instead of updating local status",async()=>{

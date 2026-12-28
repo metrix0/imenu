@@ -15,6 +15,7 @@ import {
     markMercadoPagoQrTablePaymentFailure,
     saveMercadoPagoQrTablePayment,
 } from "@/lib/qr-table/mercadoPagoBilling";
+import { confirmPendingOrderPixRefund } from "@/lib/payments/orderPixRefund";
 import { notifyOrderReady } from "@/lib/push/server";
 import { autoAcceptNewOrder, runAutomaticAcceptanceEffects } from "@/lib/services/autoAcceptOrders";
 import { reconcileCreditPayment } from "@/lib/ia-vendas/creditPayments";
@@ -167,9 +168,14 @@ async function processOrderPix(
         return;
     }
 
+    const status = payment.status.toLowerCase();
+    if (status === "refunded") {
+        await confirmPendingOrderPixRefund(order.id, payment.id);
+    }
+
     const supabase = createSupabaseServerClient();
 
-    if (String(payment.status).toLowerCase() !== "approved") {
+    if (status !== "approved") {
         if (order.status === "pending_online_payment") {
             const { error: printJobError } = await supabase
                 .from("print_jobs")

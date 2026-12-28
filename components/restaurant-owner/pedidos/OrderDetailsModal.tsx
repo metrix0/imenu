@@ -268,7 +268,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
             if (result.courierError) onCourierError?.(result.courierError);
             // Atualiza localmente para feedback instantâneo
             cache?.invalidateOrders();
-            setDetails(prev => prev ? { ...prev, status: newStatus as any } : null);
+            setDetails(prev => prev ? {
+                ...prev,
+                status: newStatus as Order["status"],
+                pix_auto_refund_status: result.pixAutoRefundStatus ?? prev.pix_auto_refund_status,
+            } : null);
             
             // Notifica o pai para recarregar a lista
             if (onOrderUpdate) onOrderUpdate();
@@ -301,6 +305,8 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
         ? cardAtDeliveryLabel(method, isCounterOrder ? "balcao" : isPickup ? "retirada" : null)
         : null;
     const payment = isCounterOrder ? "balcao" : isPickup ? "retirada" : method;
+    const isAutomaticallyRefunded = status === "canceled" && method === "pix" &&
+        (details?.pix_auto_refund_status ?? order?.pix_auto_refund_status) === "confirmed";
 
     const canCancelOrReject = showStatusActions && !isUpdating && !isRefreshing && details && (
         details.status === "pending_online_payment" ||
@@ -357,7 +363,9 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                                 <h2 className="text-xl panel-type-xl 2xl:text-2xl font-bold panel-weight-medium text-gray-900 panel-text-primary pr-0!">
                                     Pedido #{order?.display_id}
                                 </h2>
-                                {status && <OrderBadge status={status} readyOnSite={isReadyOnSite}>{pendingLabels[status]}</OrderBadge>}
+                                {isAutomaticallyRefunded ? (
+                                    <OrderBadge kind="refunded">Reembolsado Automaticamente</OrderBadge>
+                                ) : status && <OrderBadge status={status} readyOnSite={isReadyOnSite}>{pendingLabels[status]}</OrderBadge>}
                                 {order && (isTableOrder ? (
                                     <OrderBadge kind="table">
                                         {details?.table_name_snapshot || order.table_name_snapshot || "Mesa"}

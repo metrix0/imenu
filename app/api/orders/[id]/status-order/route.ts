@@ -12,6 +12,7 @@ import {
     isPayZuPaymentRef,
     refundPayZuPixCharge,
 } from "@/lib/payments/payzu";
+import type { AutomaticPixRefundStatus } from "@/lib/payments/orderPixRefund";
 import { notifyOrderStatusUpdate } from "@/lib/services/whatsappNotification";
 
 import { pizzaStockItemIds } from "@/lib/pizza/pricing";
@@ -85,6 +86,7 @@ export async function PATCH(
                             status,
                             payment_method,
                             payment_ref,
+                            pix_auto_refund_status,
                             created_at,
                             is_delivery,
                             table_id,
@@ -152,12 +154,8 @@ export async function PATCH(
                 );
             }
 
-            if (
-                status === "canceled" &&
-                order.payment_method === "pix" &&
-                order.status !== "pending_online_payment" &&
-                order.status !== "canceled"
-            ) {
+            let pixAutoRefundStatus: AutomaticPixRefundStatus | null = null;
+            if (status === "canceled" && order.payment_method === "pix" && order.status === "paid") {
                 if (!order.payment_ref) {
                     throw new OrderStatusError(
                         "Pagamento PIX sem referência para reembolso.",
@@ -189,6 +187,11 @@ export async function PATCH(
                                 `PayZu retornou refundStatus ${refundStatus}.`
                             );
                         }
+                        if (transactionStatus === "REFUNDED" || refundStatus === "COMPLETED") {
+                            pixAutoRefundStatus = "confirmed";
+                        } else if (refundStatus === "PENDING") {
+                            pixAutoRefundStatus = "pending";
+                        }
                     } else {
                         const accessToken =
                             process.env.MERCADO_PAGO_ACCESS_TOKEN;
@@ -204,12 +207,17 @@ export async function PATCH(
                             accessToken,
                         });
 
-                        await new PaymentRefund(mercadoPago).total({
+                        const refund = await new PaymentRefund(mercadoPago).total({
                             payment_id: String(order.payment_ref),
                             requestOptions: {
                                 idempotencyKey: `order-${id}-full-refund`,
                             },
                         });
+                        if (refund.status === "approved") {
+                            pixAutoRefundStatus = "confirmed";
+                        } else if (refund.status === "in_process") {
+                            pixAutoRefundStatus = "pending";
+                        }
                     }
                 } catch (refundError) {
                     if (refundError instanceof OrderStatusError) {
@@ -309,10 +317,11 @@ export async function PATCH(
                     SET
                         status =
                             $1::public.order_status,
+                        pix_auto_refund_status = COALESCE($3, pix_auto_refund_status),
                         updated_at = NOW()
                     WHERE id = $2
                 `,
-                [status, id]
+                [status, id, pixAutoRefundStatus]
             );
 
             return {
@@ -323,6 +332,7 @@ export async function PATCH(
                 statusChanged: order.status !== status,
                 ifoodPending: false,
                 confirmedStatus: status,
+                pixAutoRefundStatus: pixAutoRefundStatus ?? order.pix_auto_refund_status ?? null,
                 isImported: order.is_imported,
                 accepted: status === "preparing" && ["paid", "pending_physical_payment"].includes(order.status),
             };
@@ -369,6 +379,7 @@ export async function PATCH(
             ok: true,
             status: updateResult.confirmedStatus,
             ifoodPending: updateResult.ifoodPending,
+            pixAutoRefundStatus: updateResult.pixAutoRefundStatus ?? null,
             courierError,
         });
     } catch (error) {
