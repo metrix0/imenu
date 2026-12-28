@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Info, Plus, X } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Input from "@/components/ui/Input";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -26,7 +27,9 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
     const noneOption = useRef<HTMLLIElement>(null);
     const optionAnimations = useRef<Animation[]>([]);
     const [expanded, setExpanded] = useState(false);
-    const [adding, setAdding] = useState(false);
+    const editor = useCollapsible();
+    const editorTrigger = useRef<HTMLButtonElement>(null);
+    const rateInput = useRef<HTMLInputElement>(null);
     const [draft, setDraft] = useState("");
     const save = useAutoSave<Settings>(restaurantId, async value => {
         const { error } = await supabase.from("restaurants")
@@ -41,9 +44,10 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
         setSettings(next);
         save.schedule(next);
     };
-    const focusRateInput = useCallback((input: HTMLInputElement | null) => {
-        input?.focus({ preventScroll: true });
-    }, []);
+    useEffect(() => {
+        if (editor.expanded) rateInput.current?.focus({ preventScroll: true });
+        else editorTrigger.current?.focus({ preventScroll: true });
+    }, [editor.expanded]);
     const animateOptions = (change: () => void) => {
         const list = optionList.current;
         if (!list || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -120,8 +124,7 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
     const canAdd = /^\d+(?:[.,]\d{1,2})?$/.test(enteredRate) &&
         isServiceFeePercentage(percentage) && !settings.percentages.includes(percentage);
     const closeRateEditor = () => {
-        setAdding(false);
-        setDraft("");
+        editor.setExpanded(false);
     };
 
     return <ConfigurationCard title="Taxa de serviço"
@@ -145,8 +148,8 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                 ))}
             </div>
             <div className="pt-4">
-                <h3 className="text-sm panel-type-sm font-medium panel-text-primary">Opções para o cliente</h3>
-                <ul ref={optionList} aria-label="Opções para o cliente" className="mt-3 flex flex-wrap content-start items-center gap-2 text-sm panel-type-sm panel-text-primary">
+                <p role="heading" aria-level={3} className="font-medium panel-text-primary">Opções para o cliente</p>
+                <ul ref={optionList} aria-label="Opções para o cliente" className="mt-3 flex flex-wrap items-start gap-2 text-sm panel-type-sm panel-text-primary">
                     {!settings.required && <li ref={noneOption} className="inline-flex min-h-11 items-center rounded-lg bg-gray-50 panel-bg-canvas px-3 md:min-h-10">Nenhum</li>}
                     {settings.percentages.map(value => (
                         <li key={value} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-gray-50 panel-bg-canvas pl-3 pr-0.5 md:min-h-10">
@@ -158,31 +161,40 @@ export default function ServiceFeeSettings({ restaurantId, initialValue }: { res
                             </TextButton>
                         </li>
                     ))}
-                    {adding ? (
-                        <li key="option-editor" role="presentation" className="min-w-0 basis-full sm:basis-auto">
-                            <form className="flex min-h-11 w-full items-center gap-2" onSubmit={event => {
+                    <li key="add-option" role="presentation" className="grid flex-auto grid-cols-[minmax(0,1fr)]">
+                        <div inert={editor.expanded} aria-hidden={editor.expanded}
+                            className={`col-start-1 row-start-1 self-start justify-self-start ${editor.expanded ? "opacity-0" : "opacity-100 motion-safe:transition-opacity motion-safe:delay-75 motion-safe:duration-100"}`}>
+                            <Button {...editor.triggerProps} variant="secondary" leftIcon={<PanelIcon icon={Plus} aria-hidden="true" />}
+                                onClick={event => {
+                                    editorTrigger.current = event.currentTarget;
+                                    setDraft("");
+                                    editor.setExpanded(true);
+                                }}>Adicionar opção</Button>
+                        </div>
+                        <CollapsibleContent id={editor.contentId} expanded={editor.expanded}
+                            className="@container col-start-1 row-start-1 w-0 min-w-full !grid-rows-[1fr]">
+                            <form className="flex items-start gap-2 @max-[230px]:gap-1" onSubmit={event => {
                                 event.preventDefault();
                                 if (!canAdd) return;
                                 animateOptions(() => {
                                     const current = latestSettings.current;
                                     update({ ...current, percentages: [...current.percentages, percentage].sort((a, b) => a - b) });
-                                    closeRateEditor();
                                 });
+                                closeRateEditor();
                             }}>
                                 <div className="min-w-0 max-w-44 flex-1">
-                                    <Input aria-label="Nova opção" inputMode="decimal" placeholder="10" ref={focusRateInput}
-                                        value={draft} onChange={event => setDraft(event.target.value)} />
+                                    <Input aria-label="Nova opção" inputMode="decimal" placeholder="10" ref={rateInput}
+                                        className="md:!min-h-10 md:!py-[9px] @max-[230px]:!px-1.5" value={draft} onChange={event => setDraft(event.target.value)} />
                                 </div>
-                                <Button type="submit" variant="primary" size="field" className="shrink-0" disabled={!canAdd}>Adicionar</Button>
-                                <TextButton className="min-h-11 shrink-0 px-2 text-sm panel-type-sm" onClick={() => animateOptions(closeRateEditor)}>Cancelar</TextButton>
+                                <Button type="submit" variant="primary" size="field" className="shrink-0 md:!min-h-10 md:!py-[9px] @max-[230px]:!px-2" disabled={!canAdd}>Adicionar</Button>
+                                <TextButton aria-label="Cancelar" onClick={closeRateEditor}
+                                    className="min-h-11 shrink-0 justify-center px-2 text-sm panel-type-sm md:min-h-10 @max-[230px]:w-7 @max-[230px]:px-0">
+                                    <span className="@max-[230px]:hidden">Cancelar</span>
+                                    <span className="hidden @max-[230px]:inline-flex"><PanelIcon icon={X} aria-hidden="true" /></span>
+                                </TextButton>
                             </form>
-                        </li>
-                    ) : (
-                        <li key="add-option" role="presentation">
-                            <Button type="button" variant="secondary" leftIcon={<PanelIcon icon={Plus} aria-hidden="true" />}
-                                onClick={() => animateOptions(() => setAdding(true))}>Adicionar opção</Button>
-                        </li>
-                    )}
+                        </CollapsibleContent>
+                    </li>
                 </ul>
                 <div className="mt-4">
                     <SettingsToggle label="Tornar taxa obrigatória" checked={settings.required}
