@@ -100,8 +100,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
         !!details?.created_at &&
         Date.now() - new Date(details.created_at).getTime() > 60 * 60 * 1000;
 
-    const isPixPostAcceptance = details?.payment_method === "pix" && (details?.status === "preparing" || details?.status === "delivering");
-    const isPixRejectionBlocked = isPixRefundExpired || isPixPostAcceptance;
+    const isAccepted = details?.status === "preparing" || details?.status === "delivering";
+    const orderAction = isAccepted ? "Cancelar" : "Rejeitar";
+    const orderActionLabel = orderAction + " pedido";
+    const isPixPostAcceptance = details?.payment_method === "pix" && isAccepted;
+    const isPixOrderActionBlocked = isPixRefundExpired || isPixPostAcceptance;
 
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const fmtDate = (dateStr: string) => new Date(dateStr).toLocaleString("pt-BR");
@@ -299,12 +302,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
         : null;
     const payment = isCounterOrder ? "balcao" : isPickup ? "retirada" : method;
 
-    const canReject = showStatusActions && !isUpdating && !isRefreshing && details && (
+    const canCancelOrReject = showStatusActions && !isUpdating && !isRefreshing && details && (
         details.status === "pending_online_payment" ||
         details.status === "pending_physical_payment" ||
         isPaidOnlinePix ||
-        details.status === "preparing" ||
-        details.status === "delivering"
+        isAccepted
     );
 
     const renderActions = () => {
@@ -520,9 +522,18 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                                      Editar
                                 </Button>
                             )}
-                            {canReject && (
-                                <Button variant="secondary" onClick={() => setShowRefundConfirmation(true)} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideBan} />}>
-                                     Rejeitar
+                            {canCancelOrReject && (
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => setShowRefundConfirmation(true)}
+                                    className="text-red-600 hover:bg-red-50 border-red-200 max-sm:@container/order-action"
+                                    leftIcon={<PanelIcon icon={LucideBan} />}
+                                    aria-label={orderActionLabel}
+                                >
+                                    <span>
+                                        {orderAction}
+                                        <span className={isAccepted ? "hidden sm:inline @min-[118px]/order-action:inline" : "hidden sm:inline @min-[112px]/order-action:inline"}>{" pedido"}</span>
+                                    </span>
                                 </Button>
                             )}
                             {onDeleteOrder && fullOrder && details && (
@@ -555,17 +566,18 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                 onClose={() => setShowRefundConfirmation(false)}
                 onConfirm={() => {
                     setShowRefundConfirmation(false);
-                    if (!isPixRejectionBlocked) void handleStatusUpdate("canceled");
+                    if (!isPixOrderActionBlocked) void handleStatusUpdate("canceled");
                 }}
-                title={isPixRejectionBlocked ? "Pedido não pode mais ser rejeitado" : "Rejeitar pedido?"}
-                description={isPixRejectionBlocked
+                title={isPixPostAcceptance ? "Pedido não pode mais ser cancelado"
+                    : isPixRefundExpired ? "Pedido não pode mais ser rejeitado" : `${orderActionLabel}?`}
+                description={isPixOrderActionBlocked
                     ? (isPixPostAcceptance
-                        ? "Pedidos Pix Online só podem ser rejeitados enquanto estão no status Pago. Qualquer reembolso deve ser feito manualmente."
+                        ? "Após a aceitação, pedidos Pix Online ficam bloqueados para cancelamento. Qualquer reembolso deve ser feito manualmente."
                         : "Este pedido Pix Online tem mais de 60 minutos e não pode mais ser rejeitado. Se quiser, aceite o pedido normalmente e depois exclua-o na aba Histórico. Qualquer reembolso deve ser feito manualmente.")
                     : isPaidOnlinePix
                       ? "O valor total pago via Pix será reembolsado automaticamente ao cliente. O cliente será notificado na página de acompanhamento do pedido."
                       : "O cliente será notificado do cancelamento na página de acompanhamento do pedido."}
-                confirmLabel={isPixRejectionBlocked ? "Entendi" : isPaidOnlinePix ? "Rejeitar e reembolsar" : "Rejeitar pedido"}
+                confirmLabel={isPixOrderActionBlocked ? "Entendi" : isPaidOnlinePix ? "Rejeitar e reembolsar" : orderActionLabel}
                 cancelLabel="Voltar"
                 isLoading={isUpdating}
                 variant="danger"
