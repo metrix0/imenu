@@ -14,7 +14,7 @@ import type { LoyaltyOffer } from "@/lib/types/types";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
-import { useEffect, useState, useRef, useMemo, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useMemo, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -144,11 +144,13 @@ function CheckoutPriceSummary({
 export default function CartModal({
                                        onClose,
                                        restaurant,
+    cartBarRef,
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
     selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
     serviceFeeOptions = [], serviceFeePercentage = 0, serviceFeeBase = 0, serviceFeeAmount = 0, onServiceFeeChange,
                                    }: {
+    cartBarRef: RefObject<HTMLDivElement | null>;
     promotionResult?: PromotionResult;
     serviceFeeOptions?: number[];
     serviceFeePercentage?: number;
@@ -201,6 +203,22 @@ export default function CartModal({
     const [openModal, setOpenModal] = useState(false);
     const [visitedInfo, setVisitedInfo] = useState(false);
     const [visitedCheckout, setVisitedCheckout] = useState(false);
+    const modalRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const cartBar = cartBarRef.current;
+        const modal = modalRef.current;
+        if (!cartBar || !modal) return;
+
+        const updateFooterSpace = () => {
+            modal.style.setProperty("--checkout-footer-height", `${cartBar.getBoundingClientRect().height}px`);
+        };
+        updateFooterSpace();
+
+        const observer = new ResizeObserver(updateFooterSpace);
+        observer.observe(cartBar, { box: "border-box" });
+        return () => observer.disconnect();
+    }, [cartBarRef]);
 
     useEffect(() => {
         if (step !== "cart") setVisitedInfo(true);
@@ -626,14 +644,14 @@ export default function CartModal({
     const showMinimumOrderWarning = !isTableOrder && items.length > 0 && items.reduce((acc,i)=>acc+(promotionPrice(i) || i.total_cents),0) < restaurant.min_order_cents;
 
     return (
-        <div className={`fixed inset-0 z-41 flex justify-center items-end`}>
+        <div ref={modalRef} className="fixed inset-0 z-41 flex justify-center items-end">
             <ModalMobile
                 open={openModal}
                 onClose={closeWithAnimation}
                 height={0.93}
                 handle={false}
                 xPadding={false}
-                contentClassName="!overflow-y-hidden flex flex-col"
+                contentClassName="!overflow-y-hidden !pb-[var(--checkout-footer-height,8rem)] flex flex-col"
                 className={"md:!h-[80vh] md:!mb-[12vh] md:!overflow-hidden"}
             >
 
@@ -902,7 +920,7 @@ export default function CartModal({
 
                 </div>
 
-                <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
+                <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
                     {(visitedInfo || step !== "cart") && (isTableOrder ? (
                         <>
                             <div className="space-y-3">

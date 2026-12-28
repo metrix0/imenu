@@ -10,7 +10,7 @@ import { PromotionBadge } from "./PromotionBanner";
 import Tooltip from "@/components/ui/Tooltip";
 import HybridModal from "@/components/ui/HybridModal";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { MenuBackLayer } from "@/lib/menu/navigationHistory";
 import {formatPrice, promotionPrice} from "@/lib/utils/formatPrice";
 import { captureConsumerEvent } from "@/lib/analytics/captureConsumerEvent";
@@ -27,6 +27,7 @@ const promotionRowStyles = "flex items-center gap-1.5 max-[360px]:gap-[3px] whit
 type PromotionPlacement = "inline" | "above" | "above-overflow";
 
 export default function CartBar({
+                                    barRef,
                                     onOpenCartAction,
                                     cartOpen,
                                     restaurant,
@@ -34,6 +35,7 @@ export default function CartBar({
     closeItemModalOpen, trackMeta, metaPixelId, slug, tableOrder, selectedTableId,
     selectedTableName, promotionResult, serviceFee, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
                                 }: {
+    barRef: Ref<HTMLDivElement>;
     onOpenCartAction: () => void,
     cartOpen: boolean,
     restaurant: any,
@@ -789,7 +791,7 @@ export default function CartBar({
 
     return (
         <>
-            <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
+            <div ref={barRef} className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
                 {hasPromotions && promotionPlacement !== "inline" && (
                     <div className={`${promotionRowStyles} mb-2 overflow-hidden [&>[data-ui=badge]:not(:first-child)]:shrink-0`} aria-live="polite">
                         {promotionPlacement === "above-overflow" ? (

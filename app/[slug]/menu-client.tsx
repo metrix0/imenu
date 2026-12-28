@@ -221,6 +221,7 @@ export default function MenuClientPage({
     const coupon_id = useCheckoutStore((s) => s.coupon_id);
     const coupon_discount_cents = useCheckoutStore((s) => s.coupon_discount_cents);
     const setField = useCheckoutStore((s) => s.setField);
+    const cartBarRef = useRef<HTMLDivElement>(null);
     const [cartOpen, setCartOpen] = useState(false);
     const [serviceSelection, setServiceSelection] = useState<{ channel: ServiceFeeChannel; percentage: number } | null>(null);
     const cartStep = useCheckoutStore(s => s.step);
@@ -1461,6 +1462,7 @@ export default function MenuClientPage({
 
             {!readOnly && canOrderFromMenu && (
                 <CartBar
+                    barRef={cartBarRef}
                     promotionResult={promotionResult}
                     serviceFee={servicePercentage > 0 ? { percentage: servicePercentage, cents: serviceAmount } : undefined}
                     onOpenCartAction={() => {
@@ -1491,6 +1493,7 @@ export default function MenuClientPage({
 
             {!readOnly && canOrderFromMenu && cartOpen && (
                 <CartModal
+                    cartBarRef={cartBarRef}
                     catalogItemsByCategory={itemsByCategory}
                     requiresSchedule={requiresSchedule}
                     manuallyClosedToday={closedForToday}
