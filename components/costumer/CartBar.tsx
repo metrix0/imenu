@@ -704,12 +704,13 @@ export default function CartBar({
 
     return (
         <>
-            <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
-                <div className="relative z-10 flex items-end justify-between gap-3 w-full md:items-center md:px-7 2xl:px-12">
+            <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
+                <div className="relative z-10 flex items-end justify-between gap-3 max-[360px]:gap-2 w-full md:items-center md:px-7 2xl:px-12">
                     <div className="flex min-w-0 flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
                         <span
-                            className="flex flex-wrap items-center gap-x-1.5 gap-y-1 [overflow-wrap:anywhere] [&>[data-ui=badge]]:max-w-full [&>[data-ui=badge]]:rounded-[9px] [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]"
+                            className="hidden-x-scroll flex items-center gap-1.5 max-[360px]:gap-1 overflow-x-auto overscroll-x-contain whitespace-nowrap [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]"
                             aria-live="polite"
+                            tabIndex={promotionResult?.promotion ? 0 : undefined}
                         >
                             <span>
                                 {isTableOrder
@@ -720,7 +721,7 @@ export default function CartBar({
                             </span>
                             {promotionResult?.promotion?.benefits.map((benefit, index) => (
                                 <PromotionBadge key={index}>
-                                    Promoção: {benefit.label}
+                                    {benefit.label}
                                 </PromotionBadge>
                             ))}
                         </span>
