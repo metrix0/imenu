@@ -23,8 +23,8 @@ import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { fiscalCpf } from "@/lib/nfce/cpf";
 
-const promotionBadgeStyles = "[&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]";
-const inlinePromotionStyles = `flex items-center gap-1.5 max-[360px]:gap-[3px] whitespace-nowrap ${promotionBadgeStyles}`;
+const promotionRowStyles = "flex items-center gap-1.5 max-[360px]:gap-[3px] whitespace-nowrap [&>[data-ui=badge]]:min-w-0 [&>[data-ui=badge]]:shrink [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]";
+type PromotionPlacement = "inline" | "above" | "above-overflow";
 
 export default function CartBar({
                                     onOpenCartAction,
@@ -99,26 +99,71 @@ export default function CartBar({
     })();
     const isContinueBlocked = useCheckoutStore(state => state.isContinueBlocked);
 
-    const promotionBenefits = promotionResult?.promotion?.benefits;
-    const hasPromotionBadges = Boolean(promotionBenefits?.length);
-    const measurePromotions = items.length > 0 && hasPromotionBadges;
+    const promotionLabels = promotionResult?.promotion?.benefits.map(({ label }) => {
+        const gift = label.match(/^(\d+× .+) grátis$/s);
+        return gift ? `Grátis: ${gift[1]}` : label;
+    }) ?? [];
+    const hasPromotions = promotionLabels.length > 0;
+    const hasMultiplePromotions = promotionLabels.length > 1;
+    const firstGiftWord = promotionLabels[0]?.match(/^Grátis: \d+× .*?\p{L}\S*/su)?.[0];
+    const measureFirstWord = Boolean(firstGiftWord);
+    const measurePromotions = items.length > 0 && hasPromotions;
+    const footerRow = useRef<HTMLDivElement>(null);
     const totalColumn = useRef<HTMLDivElement>(null);
     const promotionMeasurement = useRef<HTMLSpanElement>(null);
-    const [promotionsFitInline, setPromotionsFitInline] = useState(false);
+    const firstWordMeasurement = useRef<HTMLSpanElement>(null);
+    const overflowMeasurement = useRef<HTMLSpanElement>(null);
+    const [promotionPlacement, setPromotionPlacement] = useState<PromotionPlacement>("above");
+    const [visibleOverflowBadges, setVisibleOverflowBadges] = useState([0]);
     useLayoutEffect(() => {
+        const footer = footerRow.current;
         const column = totalColumn.current;
         const measurement = promotionMeasurement.current;
-        if (!measurePromotions || !column || !measurement) return;
+        const wordMeasurement = firstWordMeasurement.current;
+        const overflow = overflowMeasurement.current;
+        if (!measurePromotions || !footer || !column || !measurement) return;
 
-        const update = () => setPromotionsFitInline(
-            measurement.getBoundingClientRect().width <= column.getBoundingClientRect().width,
-        );
+        const update = () => {
+            const inlineWidth = column.getBoundingClientRect().width;
+            if (measurement.getBoundingClientRect().width <= inlineWidth ||
+                (!hasMultiplePromotions && wordMeasurement && wordMeasurement.getBoundingClientRect().width <= inlineWidth)) {
+                setPromotionPlacement("inline");
+                return;
+            }
+
+            const [firstBadge, ...extraBadges] = Array.from(measurement.children).slice(1);
+            const firstBadgeBounds = firstBadge.getBoundingClientRect();
+            const firstWordWidth = wordMeasurement?.lastElementChild?.getBoundingClientRect().width;
+            const firstBadgeWidth = Math.min(firstBadgeBounds.width, firstWordWidth ?? firstBadgeBounds.width);
+            const gap = Number.parseFloat(getComputedStyle(measurement).columnGap);
+            const extraWidths = extraBadges.map(badge => badge.getBoundingClientRect().width + gap);
+            const upperRowWidth = footer.getBoundingClientRect().width;
+            const groupWidth = extraWidths.reduce((width, badgeWidth) => width + badgeWidth, firstBadgeWidth);
+            if (!overflow || groupWidth <= upperRowWidth) {
+                setPromotionPlacement("above");
+                return;
+            }
+
+            const visible = [0];
+            let remaining = upperRowWidth - firstBadgeWidth - gap - overflow.getBoundingClientRect().width;
+            extraWidths.forEach((width, index) => {
+                if (width <= remaining) {
+                    visible.push(index + 1);
+                    remaining -= width;
+                }
+            });
+            setVisibleOverflowBadges(visible);
+            setPromotionPlacement("above-overflow");
+        };
         update();
         const observer = new ResizeObserver(update);
+        observer.observe(footer);
         observer.observe(column);
         observer.observe(measurement);
+        if (wordMeasurement) observer.observe(wordMeasurement);
+        if (overflow) observer.observe(overflow);
         return () => observer.disconnect();
-    }, [measurePromotions]);
+    }, [measurePromotions, measureFirstWord, hasMultiplePromotions]);
 
     useEffect(() => {
         const promotionId = promotionResult?.promotion?.id || null;
@@ -734,31 +779,53 @@ export default function CartBar({
         ? selectedTableName ? `Total • ${selectedTableName}` : "Total"
         : isPickup ? "Total para retirada"
         : checkoutState.delivery_fee_cents ? "Total com a entrega" : "Total sem a entrega";
-    const promotionBadges = promotionBenefits?.map((benefit, index) => (
-        <PromotionBadge key={index}>{benefit.label}</PromotionBadge>
+    const promotionBadges = promotionLabels.map((label, index) => (
+        <PromotionBadge key={index}>
+            <span className="truncate" title={label}>{label}</span>
+        </PromotionBadge>
     ));
+    const hiddenPromotions = promotionLabels.filter((_, index) => !visibleOverflowBadges.includes(index));
+    const morePromotions = hiddenPromotions.join(" · ");
 
     return (
         <>
             <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
-                {hasPromotionBadges && !promotionsFitInline && (
-                    <div className={`mb-2 flex flex-wrap items-center gap-1.5 [overflow-wrap:anywhere] [&>[data-ui=badge]]:max-w-full [&>[data-ui=badge]]:rounded-[9px] ${promotionBadgeStyles}`} aria-live="polite">
-                        {promotionBadges}
+                {hasPromotions && promotionPlacement !== "inline" && (
+                    <div className={`${promotionRowStyles} mb-2 overflow-hidden [&>[data-ui=badge]:not(:first-child)]:shrink-0`} aria-live="polite">
+                        {promotionPlacement === "above-overflow" ? (
+                            <>
+                                {visibleOverflowBadges.map(index => promotionBadges[index])}
+                                <PromotionBadge>
+                                    <span title={morePromotions} aria-label={morePromotions}>+{hiddenPromotions.length}</span>
+                                </PromotionBadge>
+                            </>
+                        ) : promotionBadges}
                     </div>
                 )}
-                <div className="relative z-10 flex items-end justify-between gap-3 max-[360px]:gap-2 w-full md:items-center md:px-7 2xl:px-12">
+                <div ref={footerRow} className="relative z-10 flex items-end justify-between gap-3 max-[360px]:gap-2 w-full md:items-center md:px-7 2xl:px-12">
                     <div ref={totalColumn} className="flex min-w-0 flex-1 flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
-                        {hasPromotionBadges && (
+                        {hasPromotions && (
                             <span className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden" aria-hidden="true">
-                                <span ref={promotionMeasurement} className={`${inlinePromotionStyles} w-max`}>
+                                <span ref={promotionMeasurement} className={`${promotionRowStyles} w-max`}>
                                     <span>{totalLabel}</span>
                                     {promotionBadges}
                                 </span>
+                                {firstGiftWord && (
+                                    <span ref={firstWordMeasurement} className={`${promotionRowStyles} w-max`}>
+                                        <span>{totalLabel}</span>
+                                        <PromotionBadge>{firstGiftWord}…</PromotionBadge>
+                                    </span>
+                                )}
+                                {hasMultiplePromotions && (
+                                    <span ref={overflowMeasurement} className={`${promotionRowStyles} w-max`}>
+                                        <PromotionBadge>+{promotionLabels.length - 1}</PromotionBadge>
+                                    </span>
+                                )}
                             </span>
                         )}
-                        <span className={`${inlinePromotionStyles} overflow-hidden`} aria-live="polite">
-                            <span className="truncate">{totalLabel}</span>
-                            {promotionsFitInline && promotionBadges}
+                        <span className={`${promotionRowStyles} overflow-hidden`} aria-live="polite">
+                            <span className={hasPromotions && promotionPlacement === "inline" ? "shrink-0" : "truncate"}>{totalLabel}</span>
+                            {promotionPlacement === "inline" && promotionBadges}
                         </span>
                         <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
                             <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
