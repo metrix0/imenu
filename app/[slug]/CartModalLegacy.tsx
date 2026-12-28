@@ -150,7 +150,7 @@ export default function CartModal({
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
     selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
-    serviceFeeOptions = [], serviceFeePercentage = 0, serviceFeeBase = 0, serviceFeeAmount = 0, onServiceFeeChange,
+    serviceFeeOptions = [], serviceFeePercentage = 0, serviceFeeBase = 0, serviceFeeAmount = 0, serviceFeeRequired = false, onServiceFeeChange,
                                    }: {
     cartBarRef: RefObject<HTMLDivElement | null>;
     promotionResult?: PromotionResult;
@@ -158,6 +158,7 @@ export default function CartModal({
     serviceFeePercentage?: number;
     serviceFeeBase?: number;
     serviceFeeAmount?: number;
+    serviceFeeRequired?: boolean;
     onServiceFeeChange?: (percentage: number) => void;
     loyaltyOffer?: LoyaltyOffer | null;
     onOpenLoyalty?: () => void;
@@ -590,6 +591,7 @@ export default function CartModal({
             options={serviceFeeOptions}
             value={serviceFeePercentage}
             baseCents={serviceFeeBase}
+            required={serviceFeeRequired}
             onChange={onServiceFeeChange}
         />
     );

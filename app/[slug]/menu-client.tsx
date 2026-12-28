@@ -363,6 +363,7 @@ export default function MenuClientPage({
     const serviceChannel = serviceFeeChannel(isTableOrder, promotionIsPickup);
     const serviceSettings = readServiceFeeSettings(restaurant.service_fee_settings);
     const serviceOptions = serviceSettings.channels.includes(serviceChannel) ? serviceSettings.percentages : [];
+    const serviceFeeRequired = serviceSettings.required && serviceOptions.length > 0;
     const servicePercentage = serviceSelection?.channel === serviceChannel && serviceOptions.includes(serviceSelection.percentage)
         ? serviceSelection.percentage : 0;
     const deliveryCents = isTableOrder || promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0;
@@ -1473,6 +1474,7 @@ export default function MenuClientPage({
                     barRef={cartBarRef}
                     promotionResult={promotionResult}
                     serviceFee={servicePercentage > 0 ? { percentage: servicePercentage, cents: serviceAmount } : undefined}
+                    serviceFeeRequired={serviceFeeRequired}
                     onOpenCartAction={() => {
                         if (!cartOpen) {
                             setServiceSelection(null);
@@ -1514,6 +1516,7 @@ export default function MenuClientPage({
                     serviceFeePercentage={servicePercentage}
                     serviceFeeBase={serviceBase}
                     serviceFeeAmount={serviceAmount}
+                    serviceFeeRequired={serviceFeeRequired}
                     onServiceFeeChange={percentage => setServiceSelection({ channel: serviceChannel, percentage })}
                     loyaltyOffer={loyaltyOffer}
                     onOpenLoyalty={() => {

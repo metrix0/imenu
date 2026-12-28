@@ -9,7 +9,7 @@ import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/res
 import { deliveryFiscalEnvironment } from "@/lib/nfce/service";
 import { readFiscalRecipient } from "@/lib/nfce/sefaz";
 import type { AutomaticPromotion } from "@/lib/promotions/automatic";
-import type { ServiceFeeSettings } from "@/lib/menu/serviceFee";
+import type { ServiceFeeConfiguration } from "@/lib/menu/serviceFee";
 
 jest.mock("@/lib/database/sql", () => ({
   query: jest.fn(),
@@ -66,7 +66,7 @@ let transactions: string[];
 let client: { query: jest.Mock };
 let loyaltyBalance: boolean;
 let allowedPaymentMethods: string[];
-let serviceFeeSettings: ServiceFeeSettings | null;
+let serviceFeeSettings: Partial<ServiceFeeConfiguration> | null;
 
 beforeEach(() => {
   jest.mocked(deliveryFiscalEnvironment).mockReset().mockResolvedValue(null);
@@ -170,7 +170,7 @@ const send = (patch: Record<string, any> = {}, headers: Record<string, string> =
   );
 const saved = () => insert as unknown as any[];
 
-describe("optional service fee", () => {
+describe("service fee", () => {
   beforeEach(() => {
     serviceFeeSettings = { channels: ["entrega", "mesa", "retirada"], percentages: [10, 20] };
   });
@@ -210,6 +210,26 @@ describe("optional service fee", () => {
   it("leaves the total alone when no fee is selected", async () => {
     expect((await send()).status).toBe(200);
     expect(saved()[4]).toBe(4500);
+    expect(saved().slice(20)).toEqual([null, null]);
+  });
+
+  test.each(["mesa", "entrega", "retirada"] as const)("requires a rate only on the configured %s menu", async is_delivery => {
+    serviceFeeSettings = { enabled: true, required: true, channels: [is_delivery], percentages: [10, 20] };
+    const destination = {
+      is_delivery, ...(is_delivery === "mesa" ? { table_token: tableId, table_id: tableId, paymentMethod: null } : {}),
+    };
+    const missing = await send(destination);
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toMatchObject({ error: "Selecione uma taxa de serviço para confirmar o pedido." });
+    expect(insert).toBeNull();
+    expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+
+    expect((await send({ ...destination, service_fee_percentage: 10, expected_service_fee_cents: 450 })).status).toBe(200);
+    expect(saved()[4]).toBe(4950);
+    expect(saved().slice(20)).toEqual([10, 450]);
+
+    const otherDestination = is_delivery === "retirada" ? "entrega" : "retirada";
+    expect((await send({ is_delivery: otherDestination })).status).toBe(200);
     expect(saved().slice(20)).toEqual([null, null]);
   });
 

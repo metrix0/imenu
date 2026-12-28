@@ -248,7 +248,7 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
                     {...props}
                 >
                     {options.map((o) => (
-                        <option key={o.value} value={o.value}>
+                        <option key={o.value} value={o.value} disabled={o.disabled}>
                             {o.label}
                         </option>
                     ))}

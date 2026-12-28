@@ -34,7 +34,7 @@ export default function CartBar({
                                     restaurant,
                                     onCloseCartAction,
     closeItemModalOpen, trackMeta, metaPixelId, slug, tableOrder, selectedTableId,
-    selectedTableName, promotionResult, serviceFee, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
+    selectedTableName, promotionResult, serviceFee, serviceFeeRequired = false, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
                                 }: {
     barRef: Ref<HTMLDivElement>;
     onOpenCartAction: () => void,
@@ -51,6 +51,7 @@ export default function CartBar({
     selectedTableName?: string | null;
     promotionResult?: PromotionResult;
     serviceFee?: { percentage: number; cents: number };
+    serviceFeeRequired?: boolean;
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
     onBackLayersChange?: (layers: MenuBackLayer[]) => void;
@@ -296,7 +297,9 @@ export default function CartBar({
           );
 
     const deliveryUnavailable = cartOpen && step !== "cart" && missingDeliveryOrigin && !isPickup;
-    const disabledContinue = deliveryUnavailable || (cartOpen && step === "info" && !allRequiredFilled);
+    const onServiceFeeStep = cartOpen && step === (isTableOrder ? "info" : "checkout");
+    const missingServiceFee = onServiceFeeStep && serviceFeeRequired && !serviceFee;
+    const disabledContinue = deliveryUnavailable || missingServiceFee || (cartOpen && step === "info" && !allRequiredFilled);
 
     const missingFields: string[] = [];
     if (isTableOrder) {
@@ -320,7 +323,7 @@ export default function CartBar({
 
     const originalTotalCents = total + delivery_fee_cents;
     const finalTotalCents = promotionResult?.total_cents ?? Math.max(originalTotalCents - discount_cents, 0);
-    const displayedServiceFee = cartOpen && step === (isTableOrder ? "info" : "checkout") ? serviceFee?.cents ?? 0 : 0;
+    const displayedServiceFee = onServiceFeeStep ? serviceFee?.cents ?? 0 : 0;
     const hasDiscount = (promotionResult?.discount_cents ?? discount_cents) > 0;
 
     const consumerProperties = () => {
@@ -342,9 +345,9 @@ export default function CartBar({
     };
 
     const maybeWrap = (children: React.ReactNode) => {
-        if (disabledContinue && !deliveryUnavailable && step === "info") {
+        if (missingServiceFee || (disabledContinue && !deliveryUnavailable && step === "info")) {
             return (
-                <Tooltip text={tooltipText}  position="left" className={!disabledContinue ? "!hidden" : ""} tooltipClassName={!disabledContinue ? "!hidden" : ""}>
+                <Tooltip text={missingServiceFee ? "Selecione uma taxa de serviço." : tooltipText} position="left" className={!disabledContinue ? "!hidden" : ""} tooltipClassName={!disabledContinue ? "!hidden" : ""}>
                     {children}
                 </Tooltip>
             );

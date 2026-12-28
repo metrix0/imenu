@@ -818,11 +818,15 @@ export async function POST(request: Request) {
                     }
 
                     let serviceFee = 0;
+                    const settings = readServiceFeeSettings(restaurantResult.rows[0].service_fee_settings);
+                    const channel = serviceFeeChannel(isTableOrder, isPickup);
+                    const offersServiceFee = !whatsapp && panel_order !== true && !isCounterOrder && settings.channels.includes(channel);
+                    if (offersServiceFee && settings.required && service_fee_percentage == null) {
+                        throw new OrderRequestError("Selecione uma taxa de serviço para confirmar o pedido.", 409);
+                    }
                     if (service_fee_percentage != null) {
-                        const settings = readServiceFeeSettings(restaurantResult.rows[0].service_fee_settings);
-                        const channel = serviceFeeChannel(isTableOrder, isPickup);
-                        if (whatsapp || panel_order === true || isCounterOrder || !isServiceFeePercentage(service_fee_percentage) ||
-                            !settings.channels.includes(channel) || !settings.percentages.includes(service_fee_percentage)) {
+                        if (!offersServiceFee || !isServiceFeePercentage(service_fee_percentage) ||
+                            !settings.percentages.includes(service_fee_percentage)) {
                             throw new OrderRequestError("A taxa de serviço mudou. Confira as opções antes de confirmar novamente.", 409);
                         }
                         const deliveryDiscount = pricing.result.promotion ? pricing.result.delivery_discount_cents ?? 0
