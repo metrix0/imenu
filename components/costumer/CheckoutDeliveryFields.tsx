@@ -4,6 +4,7 @@ import Input from "@/components/ui/Input";
 import NeighborhoodInput from "@/components/costumer/NeighborhoodInput";
 import WarningBox from "@/components/ui/WarningBox";
 import Loader from "@/components/ui/Loader";
+import { faLocationDot } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
@@ -618,20 +619,23 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
         loadingUseMyLocation, handleCepInput, handleUseMyLocation } = delivery;
     return (
         <>
-                        {!placeholderOnlyOptional && <div className={"md:flex md:justify-between md:pr-4 md:mx-1 md:mb-4"}>
-                            <h2 className="font-semibold text-md 2xl:text-lg mb-4 md:mb-0">
-                                Entregar no endereço
-                            </h2>
-
-                            <button
-                                className={`relative inline-flex justify-center items-center gap-1 text-[var(--im-menu-link,#f14400)] text-md 2xl:text-lg cursor-pointer mb-5 md:mb-0`}
-                                onClick={handleUseMyLocation}
-                                type="button"
-                            >
-                                {loadingUseMyLocation && (<Loader className={"scale-75 absolute -right-9 md:-left-9 md:right-0"}/>)}
-                                <FontAwesomeIcon icon={icons.faLocationCrosshairs}/> Usar minha localização
-                            </button>
-                        </div>}
+                        {!placeholderOnlyOptional && (
+                            <div className="@container mb-4 md:mx-1 md:pr-4">
+                                <div className="flex items-center justify-between gap-2 text-sm @min-[23rem]:text-base 2xl:@min-[25rem]:text-lg">
+                                    <h2 className="font-semibold">Entregar no endereço</h2>
+                                    <button
+                                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[var(--im-menu-link,#f14400)] cursor-pointer"
+                                        onClick={handleUseMyLocation}
+                                        type="button"
+                                    >
+                                        <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+                                            {loadingUseMyLocation ? <Loader className="scale-50" /> : <FontAwesomeIcon icon={faLocationDot} />}
+                                        </span>
+                                        <span>Usar <span className="hidden @min-[21rem]:inline">minha </span>localização</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
                         {!missingDeliveryOrigin && missingDeliveryConfig && (
                             <WarningBox
