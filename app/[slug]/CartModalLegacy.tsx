@@ -601,6 +601,9 @@ export default function CartModal({
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
+    const showLoyaltyCard = !isTableOrder && items.length > 0 && loyaltyOffer
+        && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty;
+    const earnsStamp = !redeemingReward && !rewardEarned && loyaltyShortfall === 0;
     const [rewardToast, setRewardToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [checkingReward, setCheckingReward] = useState(false);
     const rewardCheck = useRef<AbortController | null>(null);
@@ -735,21 +738,32 @@ export default function CartModal({
                     >
 
                 <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 " inert={step !== "cart"}>
-                    <div className="flex items-center gap-3 mt-2 mb-4">
-                        {restaurant?.logo_url && (
-                            <Image
-                                src={restaurant.logo_url}
-                                alt=""
-                                width={60}
-                                height={60}
-                                className="w-10 h-10 2xl:w-15 2xl:h-15 rounded-full object-cover"
-                            />
-                        )}
+                    {!(showLoyaltyCard && earnsStamp) && (
+                        <div className="flex items-center gap-3 mt-2 mb-4">
+                            {restaurant?.logo_url && (
+                                <Image
+                                    src={restaurant.logo_url}
+                                    alt=""
+                                    width={60}
+                                    height={60}
+                                    className="w-10 h-10 2xl:w-15 2xl:h-15 rounded-full object-cover"
+                                />
+                            )}
 
-                        <span className="font-semibold text-md 2xl:text-lg">
-                            {restaurant?.name}
-                        </span>
-                    </div>
+                            <div className="flex flex-col">
+                                <span className="font-semibold text-md 2xl:text-lg">
+                                    {restaurant?.name}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={closeWithAnimation}
+                                    className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[13px] 2xl:text-lg text-left"
+                                >
+                                    Adicionar mais itens
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {showMinimumOrderWarning &&
                         <WarningBox
@@ -831,7 +845,7 @@ export default function CartModal({
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
-                    {!isTableOrder && items.length > 0 && loyaltyOffer && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty && (
+                    {showLoyaltyCard && (
                         <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
                             className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
                             <span className="flex shrink-0 -space-x-2">
@@ -843,8 +857,8 @@ export default function CartModal({
                                 <span className="block text-sm font-medium">
                                     {redeemingReward ? "Você está resgatando uma recompensa"
                                         : rewardEarned ? "Você ganhou uma recompensa!"
-                                        : loyaltyShortfall > 0 ? `Faltam ${formatPrice(loyaltyShortfall)} para ganhar 1 selo`
-                                        : "Este pedido vale 1 selo"}
+                                        : earnsStamp ? "Este pedido vale 1 selo"
+                                        : `Faltam ${formatPrice(loyaltyShortfall)} para ganhar 1 selo`}
                                 </span>
                                 {!redeemingReward && !rewardEarned && currentStamps !== null && (
                                     <span className="flex items-center gap-2 text-xs">
