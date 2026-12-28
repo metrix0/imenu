@@ -1132,14 +1132,14 @@ export default function MenuClientPage({
                 )}
             </div>
 
-            <div className="relative -mt-8 ">
+            <div className="relative -mt-8 md:[--menu-logo-size:5.75rem] 2xl:[--menu-logo-size:7.5rem]">
                 {restaurant.logo_url && (
                     <div className="absolute left-1/2 -translate-x-1/2 -top-10 md:-top-8 z-20">
                         <Image
                             src={restaurant.logo_url}
                             width={120}
                             height={120}
-                            className="h-[78px] w-[78px] md:w-23 md:h-23 2xl:h-30 2xl:w-30 rounded-full border-1 border-[var(--im-menu-border,#e5e7eb)] object-cover"
+                            className="h-[78px] w-[78px] md:size-(--menu-logo-size) rounded-full border-1 border-[var(--im-menu-border,#e5e7eb)] object-cover"
                             alt="Logo"
                         />
                     </div>
@@ -1159,8 +1159,8 @@ export default function MenuClientPage({
                     }}
                     className="bg-[var(--im-menu-surface,#fff)] mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl px-5 py-4 2xl:py-7 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] cursor-pointer"
                 >
-                    <div className={`flex items-center justify-between gap-4 ${restaurant.logo_url ? "mt-7 md:mt-12" : ""}`}>
-                        <h1 className="text-[1.2rem] 2xl:text-2xl font-semibold break-words min-w-0">
+                    <div className={`flex items-center justify-between gap-4 ${restaurant.logo_url ? "mt-7 md:mt-6" : ""}`}>
+                        <h1 className={`text-[1.2rem] 2xl:text-2xl font-semibold break-words min-w-0 ${restaurant.logo_url ? "md:max-w-[calc(50%-var(--menu-logo-size)/2-1rem)]" : ""}`}>
                             {restaurant.name}
                         </h1>
                         <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-sm text-[var(--im-menu-subtle,#9ca3af)] 2xl:text-base" />
