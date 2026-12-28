@@ -181,14 +181,14 @@ function ReceiptEditor({ settings, onChange }: { settings: MobilePrintSettings; 
                     <Input label="Título da comanda" value={settings.title} maxLength={24} onChange={event => update("title", event.target.value)} />
                     <Dropdown custom label="Largura do papel" value={settings.paper} options={paperOptions}
                         onChange={event => update("paper", event.target.value as MobilePrintSettings["paper"])} />
+                    <Dropdown custom label="Espaçamento" value={layout.spacing} options={spacingOptions}
+                        onChange={event => updateLayout("spacing", event.target.value as typeof layout.spacing)} />
                     <div className="min-w-0">
                         <p className="text-xs panel-type-xs font-medium leading-[18px] text-gray-900 panel-text-primary">Tamanho do texto</p>
                         <div className="mt-1.5 flex h-11 items-center">
                             <SizeControl label="Tamanho do texto" value={settings.textSize} options={["normal", "large"] as const} onChange={size => update("textSize", size)} />
                         </div>
                     </div>
-                    <Dropdown custom label="Espaçamento" value={layout.spacing} options={spacingOptions}
-                        onChange={event => updateLayout("spacing", event.target.value as typeof layout.spacing)} />
                 </div>
                 <div>
                     <h3 className="mb-2 text-sm panel-type-sm font-semibold text-gray-900 panel-text-primary">Conteúdo da comanda</h3>
