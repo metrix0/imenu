@@ -32,7 +32,7 @@ export default function PickupOption({ address, checked, onChange }: {
     const copyIcon = copyFeedback ? (copyFeedback.success ? icons.faCheck : icons.faTriangleExclamation) : icons.faCopy;
 
     return (
-        <div data-ui="checkout-pickup" title={address || undefined} className="@container relative mb-3.5 flex min-h-11 items-center gap-3 2xl:mb-4">
+        <div data-ui="checkout-pickup" title={address || undefined} className="@container relative mb-5.5 flex min-h-11 items-center gap-3 2xl:mb-6">
             <input
                 id={id}
                 type="checkbox"

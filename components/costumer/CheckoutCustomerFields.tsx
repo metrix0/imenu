@@ -55,12 +55,10 @@ export default function CheckoutCustomerFields({
   restaurantId,
   requiresFiscalCpf = false,
   reserveFiscalCpfSpace = false,
-  compactBottom = false,
 }: {
   restaurantId: string;
   requiresFiscalCpf?: boolean;
   reserveFiscalCpfSpace?: boolean;
-  compactBottom?: boolean;
 }) {
   const phone = useCheckoutStore((s) => s.celular),
     name = useCheckoutStore((s) => s.nome),
@@ -147,7 +145,7 @@ export default function CheckoutCustomerFields({
 
   const fiscalCpfLayout = requiresFiscalCpf || reserveFiscalCpfSpace;
   return (
-    <div className={`space-y-3 ${compactBottom ? "mb-4" : "mb-6"}`}>
+    <div className="mb-6 space-y-3">
       <Input
         autoComplete="tel"
         inputMode="tel"

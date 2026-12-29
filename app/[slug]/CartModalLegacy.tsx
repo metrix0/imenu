@@ -991,7 +991,6 @@ export default function CartModal({
                         restaurantId={String(restaurant.id)}
                         requiresFiscalCpf={deliveryNeedsCpf && !isPickup}
                         reserveFiscalCpfSpace={showPickupOption && deliveryNeedsCpf}
-                        compactBottom={showPickupOption}
                     />
                     {deliveryDisabled && (
                         <div className="mb-5 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
@@ -1017,7 +1016,7 @@ export default function CartModal({
                     {!deliveryDisabled && (
                     <fieldset
                         disabled={isPickup || missingDeliveryOrigin}
-                        className={isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}
+                        className={`motion-safe:transition-opacity motion-safe:duration-250 motion-safe:ease-out ${isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}`}
                     >
                         <CheckoutDeliveryFields delivery={deliveryAddress} warningAfterFields={showPickupOption} />
                     </fieldset>
