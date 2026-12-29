@@ -38,7 +38,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
+import { Images as LucideImages, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -1522,12 +1522,11 @@ function ScanModal({
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div className={`col-span-2 row-start-2 flex items-center justify-end sm:col-span-1 sm:col-start-3 sm:self-center ${duplicate && item.is_pizza_flavor ? "" : "sm:row-start-1 sm:row-span-2"}`}>
+                                                        <div className="col-span-full row-start-2 justify-self-start sm:row-start-3 sm:mt-1">
                                                             <TextButton
-                                                                className="min-h-8 shrink-0 whitespace-nowrap text-sm panel-type-sm"
+                                                                className="min-h-7 whitespace-nowrap text-xs panel-type-xs"
                                                                 disabled={isSaving}
                                                                 onClick={() => chooseAction(ignored ? "add" : "skip")}
-                                                                leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
                                                             >
                                                                 <span className="grid justify-items-start">
                                                                     <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
