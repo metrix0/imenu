@@ -37,7 +37,7 @@ export default function PromotionBanner({
         <FontAwesomeIcon icon={faTag} />
       </span>
       <div className="min-w-0 break-words">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-5 flex-wrap items-center gap-2">
           <p
             className={`text-xs panel-type-sm font-semibold panel-weight-medium tracking-wide sm:text-sm ${applied ? "text-[var(--im-menu-success-text,#15803d)]" : "text-[var(--im-menu-link,#f14400)]"}`}
           >

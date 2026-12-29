@@ -51,7 +51,7 @@ function ShareProduct({ slug, item }: { slug: string; item: Item }) {
 
     return <>
         <button type="button" aria-label="Compartilhar produto" title="Compartilhar produto" onClick={share}
-            className="-my-1.5 -mr-2 flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-full text-[var(--im-menu-muted,#626973)] hover:bg-[var(--im-menu-soft,#f3f4f6)]">
+            className="-my-2 -mr-2 flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-full text-[var(--im-menu-muted,#626973)] hover:bg-[var(--im-menu-soft,#f3f4f6)]">
             <Share aria-hidden size={20} strokeWidth={1.8} />
         </button>
         {feedback && <div role="status" className="col-span-2 mt-1 text-sm font-medium text-[var(--im-menu-muted,#626973)]">
@@ -407,7 +407,7 @@ export default function ItemModal({
         );
         return (
             <>
-                <div className="mt-6">
+                <div className="mt-5">
                     {eligibleForPizza && !isSubsequentFlavor && <section aria-labelledby="pizza-flavors-title">
                         <div className="bg-[var(--im-menu-soft,#f3f4f6)] px-4 py-3">
                             <p id="pizza-flavors-title" className="font-semibold text-[var(--im-menu-muted,#4b5563)]">Sabores</p>
@@ -613,6 +613,7 @@ export default function ItemModal({
             open={open}
             onClose={closeWithAnimation}
             height={0.93}
+            compensateScrollbar
             dragRegionHeight={48}
             handle={false}
             xPadding={false}
@@ -669,22 +670,22 @@ export default function ItemModal({
                 <div className={" md:pb-62"}>
                     <div className="mt-3 px-4">
 
-                        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-                            <h1 className="break-words text-[22px] font-semibold 2xl:text-3xl">{shownItem.name}</h1>
-                            {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
-                        </div>
+                        <h1 className="break-words text-[22px] font-semibold leading-[1.27] 2xl:text-3xl">{shownItem.name}</h1>
 
                         {shownItem.description && (
-                            <p className="text-[15px] 2xl:text-lg text-[var(--im-menu-text-soft,#374151)] mb-3">
+                            <p className="mt-1.5 text-[15px] leading-[1.45] 2xl:text-lg text-[var(--im-menu-text-soft,#293342)]">
                                 {shownItem.description}
                             </p>
                         )}
 
-                        <p className="text-[18px] font-semibold 2xl:text-lg">
-                            {pizzaQuote ? <><span className="block text-xs font-normal text-[var(--im-menu-muted,#6b7280)]">Preço Final</span>{formatPrice(unitTotal)}</> : (item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
-                                : <><MenuDisplayPrice item={item} /></>
-                            }
-                        </p>
+                        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+                            <p className="text-[18px] font-semibold 2xl:text-lg">
+                                {pizzaQuote ? <><span className="block text-xs font-normal text-[var(--im-menu-muted,#6b7280)]">Preço Final</span>{formatPrice(unitTotal)}</> : (item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
+                                    : <><MenuDisplayPrice item={item} /></>
+                                }
+                            </p>
+                            {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
+                        </div>
                     </div>
 
                     {renderOptions()}

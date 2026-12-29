@@ -41,7 +41,7 @@ import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { applyMenuOrder, type MenuOrder } from "@/lib/menu/automaticOrder";
-import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
+import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours, isWithinOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
 import { readServiceFeeSettings, serviceFeeBaseCents, serviceFeeCents, serviceFeeChannel, type ServiceFeeChannel } from "@/lib/menu/serviceFee";
 
@@ -110,6 +110,7 @@ export default function MenuClientPage({
                                            itemsByCategory: sourceItemsByCategory,
                                            initialMenuTime,
     menuOrder,
+    loyaltyOffer = null,
     visitToken,
     selectedCouponCode,
     openedProductId,
@@ -128,6 +129,7 @@ export default function MenuClientPage({
     itemsByCategory: ItemsByCategory;
     initialMenuTime?: string;
     menuOrder?: MenuOrder | null;
+    loyaltyOffer?: LoyaltyOffer | null;
     visitToken?: string | null;
     openedProductId?: string | null;
     selectedCouponCode?: string | null;
@@ -242,9 +244,6 @@ export default function MenuClientPage({
     }, [cartClosing, closeCart]);
     const [cartBackLayers, setCartBackLayers] = useState<MenuBackLayer[]>([]);
     const [flavorSearch, setFlavorSearch] = useState(false);
-    const [nextOpening, setNextOpening] = useState<Date | null>(null);
-    const [isOpenBySchedule, setIsOpenBySchedule] = useState(false);
-    const [availabilityChecked, setAvailabilityChecked] = useState(false);
     const [openedItem, setOpenedItem] = useState<{
         item: Item;
         subcategories: Subcategory[];
@@ -265,8 +264,6 @@ export default function MenuClientPage({
     const [orderId, setOrderId] = useState<string | null>(null);
     const [pendingPixPayment, setPendingPixPayment] = useState(false);
     const isTableOrder = Boolean(tableOrder);
-    const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
-    const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
     const savedPhone = useCheckoutStore(state => state.celular);
     const hasSavedPhone = /^(?:55)?\d{10,11}$/.test(savedPhone.replace(/\D/g, ""));
     const loyaltyBalanceReady = useHistoryStore(state =>
@@ -276,17 +273,7 @@ export default function MenuClientPage({
 
     useEffect(() => {
         if (readOnly || isTableOrder) return;
-        const controller = new AbortController();
-        void fetch(`/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurant.id)}`, { signal: controller.signal })
-            .then(async response => response.ok ? await response.json() as LoyaltyOffer | null : null)
-            .then(offer => {
-                if (!controller.signal.aborted) setLoyalty({ restaurantId: restaurant.id, offer });
-            })
-            .catch(() => undefined);
-        return () => {
-            controller.abort();
-            useHistoryStore.getState().reset();
-        };
+        return () => useHistoryStore.getState().reset();
     }, [restaurant.id, readOnly, isTableOrder]);
 
     // Start a retry before the cart can paint with the previous lookup error.
@@ -302,7 +289,7 @@ export default function MenuClientPage({
     const onVacation = isStoreOnVacation(vacation, now);
     const manuallyOpen = !onVacation && (isTableOrder || restaurant.preorder_only !== true) && isManualOpeningActive(restaurant.manual_open_until, now);
     const closedForToday = onVacation || (!manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now));
-    const isRestaurantOpen = !onVacation && (manuallyOpen || isOpenBySchedule);
+    const isRestaurantOpen = !onVacation && (manuallyOpen || isWithinOrderHours(restaurant.availability_json, now));
 
     useEffect(() => {
         const expiresIn = Date.parse(restaurant.manual_open_until ?? "") - Date.now();
@@ -340,19 +327,10 @@ export default function MenuClientPage({
     const promotionDeliveryFee = useCheckoutStore(s => s.delivery_fee_cents);
     const pickupSelected = useCheckoutStore(s => Boolean((s as any).is_pickup));
     const {isPickup: promotionIsPickup} = getCheckoutFulfillment(restaurant, isTableOrder, pickupSelected);
-    const [promotionNow, setPromotionNow] = useState<Date | null>(null);
     const automaticPromotions = parseAutomaticPromotions(restaurant.automatic_promotions);
     const promotionProducts = Object.values(itemsByCategory).flat();
-    useEffect(() => {
-        if (!restaurant.automatic_promotions?.length) return;
-        const update = () => setPromotionNow(new Date());
-        update();
-        const timer = window.setInterval(update, 60_000);
-        window.addEventListener("focus", update);
-        return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
-    }, [restaurant.automatic_promotions]);
-    const promotionDate = !isTableOrder && promotionScheduledFor ? new Date(promotionScheduledFor) : promotionNow;
-    const promotionResult = automaticPromotions.length && promotionDate ? evaluateAutomaticPromotions(automaticPromotions, {
+    const promotionDate = !isTableOrder && promotionScheduledFor ? new Date(promotionScheduledFor) : now;
+    const promotionResult = automaticPromotions.length ? evaluateAutomaticPromotions(automaticPromotions, {
         items: promotionCart, products: promotionProducts,
         subtotal_cents: promotionCartSubtotal(promotionCart),
         delivery_cents: promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0,
@@ -379,12 +357,12 @@ export default function MenuClientPage({
         promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0,
     );
     const serviceAmount = serviceFeeCents(serviceBase, servicePercentage);
-    const visiblePromotions = promotionNow ? automaticPromotions.filter(p => p.show_on_menu &&
-        promotionAvailable(p, isTableOrder ? "mesa" : "delivery", promotionNow) &&
+    const visiblePromotions = automaticPromotions.filter(p => p.show_on_menu &&
+        promotionAvailable(p, isTableOrder ? "mesa" : "delivery", now) &&
         [...p.rules, ...p.benefits].every(r =>
             r.type === "product" ? promotionProducts.some(item => item.id === r.item_id && item.is_available)
             : r.type === "category" ? promotionProducts.some(item => item.category_id === r.category_id && item.is_available)
-            : true)) : [];
+            : true));
     const selectedTable = tableOrder?.tables.find(
         (table) => table.id === selectedTableId
     );
@@ -765,89 +743,6 @@ export default function MenuClientPage({
 
     const pickupStreet = [restaurant.address?.street, restaurant.address?.number].filter(Boolean).join(", ");
 
-    const checkRestaurantAvailability = () => {
-        setIsOpenBySchedule(false);
-
-        if (!restaurant.availability_json) {
-            setNextOpening(null);
-            return;
-        }
-
-
-        const availability = restaurant.availability_json;
-        const today = new Date().getDay();
-        const slots = availability[today] ?? [];
-
-        const now = new Date();
-
-        if (!Array.isArray(slots) || slots.length === 0) {
-
-            if (restaurant.allow_future_order_scheduling === true) {
-                for (let i = 1; i <= 7; i++) {
-                    const nextDay = (today + i) % 7;
-                    const nextSlots = availability[nextDay];
-
-                    if (Array.isArray(nextSlots) && nextSlots.length > 0) {
-                        const [openH, openM] = nextSlots[0].open.split(":").map(Number);
-                        const next = new Date();
-                        next.setDate(now.getDate() + i);
-                        next.setHours(openH, openM, 0, 0);
-                        setNextOpening(next);
-                        return;
-                    }
-                }
-            }
-
-            setNextOpening(null);
-            return;
-        }
-
-
-        for (let slot of slots) {
-            const [openH, openM] = slot.open.split(":").map(Number);
-            const [closeH, closeM] = slot.close.split(":").map(Number);
-
-            const openDate = new Date();
-            openDate.setHours(openH, openM, 0, 0);
-
-            const closeDate = new Date();
-            closeDate.setHours(closeH, closeM, 0, 0);
-
-            if (now >= openDate && now <= closeDate) {
-
-                setIsOpenBySchedule(true);
-                setNextOpening(null);
-                return;
-            }
-
-            if (now < openDate) {
-                setNextOpening(openDate);
-                return;
-            }
-        }
-
-        if (restaurant.allow_future_order_scheduling !== true) {
-            setNextOpening(null);
-            return;
-        }
-
-        for (let i = 1; i <= 7; i++) {
-            const nextDay = (today + i) % 7;
-            const nextSlots = availability[nextDay];
-
-            if (Array.isArray(nextSlots) && nextSlots.length > 0) {
-                const [openH, openM] = nextSlots[0].open.split(":").map(Number);
-                const next = new Date();
-                next.setDate(now.getDate() + i);
-                next.setHours(openH, openM, 0, 0);
-                setNextOpening(next);
-                return;
-            }
-        }
-
-        setNextOpening(null);
-    };
-
     const couponLabel = () => {
         if (!coupon_code || !coupon_type ) return null;
 
@@ -881,11 +776,6 @@ export default function MenuClientPage({
         window.addEventListener("scroll", onScroll, { passive: true });
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
-
-    useEffect(() => {
-        checkRestaurantAvailability();
-        setAvailabilityChecked(true);
-    }, [restaurant, menuTime]);
 
     useEffect(() => {
         if (!readOnly && restaurant?.id) {
@@ -965,20 +855,12 @@ export default function MenuClientPage({
         return () => observer.disconnect();
     }, [categories, matchingGroups, manualScrollLock]);
 
-    const canScheduleToday = (() => {
-        if (!nextOpening || closedForToday || manuallyOpen) return false;
-        const now = new Date();
-        return nextOpening.getTime() > now.getTime() &&
-            nextOpening.getFullYear() === now.getFullYear() &&
-            nextOpening.getMonth() === now.getMonth() &&
-            nextOpening.getDate() === now.getDate();
-    })();
-
     const nextStoreOpening = getNextStoreOpening(restaurant, now);
+    const canScheduleToday = !isRestaurantOpen && !closedForToday && nextStoreOpening !== null &&
+        getOrderScheduleDate(nextStoreOpening) === getOrderScheduleDate(now);
     const vacationReturn = onVacation && restaurant.preorder_only
         ? getNextStoreOpening({ ...restaurant, availability_json: restaurant.preorder_availability_json }, now)
         : nextStoreOpening;
-    const warningOpening = closedForToday ? nextStoreOpening : nextOpening ?? nextStoreOpening;
     const hasOpeningHours = hasOrderHours(restaurant.availability_json);
     const canScheduleFuture = vacation && vacation.endDate >= getOrderScheduleDate(now)
         ? (restaurant.preorder_only === true || restaurant.allow_future_order_scheduling === true) && hasOrderDateAfterVacation(
@@ -987,7 +869,7 @@ export default function MenuClientPage({
         )
         : restaurant.preorder_only === true
         ? hasOrderHours(restaurant.preorder_availability_json)
-        : restaurant.allow_future_order_scheduling === true && (warningOpening !== null || isRestaurantOpen);
+        : restaurant.allow_future_order_scheduling === true && (nextStoreOpening !== null || isRestaurantOpen);
     const requiresSchedule = !isTableOrder && (
         restaurant.preorder_only === true || !isRestaurantOpen || closedForToday
     );
@@ -1035,7 +917,7 @@ export default function MenuClientPage({
         }
     }
 
-    const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
+    const showClosedStatus = !readOnly && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : onVacation
         ? (canScheduleFuture ? "Agende seu pedido para quando voltarmos." : null)

@@ -78,6 +78,26 @@ test("Vitrine hides an existing delivery cart, even when future orders are enabl
     expect(renderMenu()).toContain("CART_CONTROL");
 });
 
+test("the first menu render includes the correct hours, promotion and loyalty gift", () => {
+    const promo = {
+        id: "20000000-0000-4000-8000-000000000001", name: "Entrega grátis",
+        active: true, show_on_menu: true, delivery: true, mesa: false, allow_coupon: false,
+        rules: [], benefits: [{ type: "delivery" }],
+    };
+    const menuAt = (time: string) => renderToStaticMarkup(
+        <MenuClientPage slug="test" restaurant={{ ...restaurant, automatic_promotions: [promo] }}
+            initialMenuTime={time} categories={[]} itemsByCategory={{}}
+            loyaltyOffer={{ active: true, goal_count: 10, min_order_value_cents: 0, rewards: [], reward_unavailable: false }} />
+    );
+    const beforeOpening = menuAt("2026-11-16T20:59:00Z");
+    expect(beforeOpening).toContain("data-menu-closed-status");
+    expect(beforeOpening).toContain("Abre hoje às 18:00");
+    expect(beforeOpening).toContain("PROMOÇÃO");
+    expect(beforeOpening).toContain('aria-label="Fidelidade"');
+    expect(menuAt("2026-11-17T00:30:00Z")).not.toContain("data-menu-closed-status");
+    expect(menuAt("2026-11-17T01:01:00Z")).toContain("data-menu-closed-status");
+});
+
 test("an empty availability calendar does not expose a delivery cart", () => {
     expect(renderMenu(false, {})).not.toContain("CART_CONTROL");
 });
