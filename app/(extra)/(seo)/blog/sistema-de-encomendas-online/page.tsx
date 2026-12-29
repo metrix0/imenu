@@ -14,7 +14,7 @@ const article = getBlogArticle("sistema-de-encomendas-online")!;
 export const metadata = createBlogArticleMetadata(article);
 
 const sections = [
-    { id: "por-que", label: "Por que organizar encomendas" },
+    { id: "por-que", label: "Quando usar o modo" },
     { id: "como-funciona", label: "Como funciona online" },
     { id: "para-quem", label: "Quem pode usar" },
     { id: "configurar", label: "Como ativar no iMenu" },
@@ -62,10 +62,9 @@ export default function SistemaDeEncomendasOnlinePage() {
             article={article}
             icon={faCalendarCheck}
             takeaways={[
-                "Como receber encomendas com data e horário definidos pelo cliente",
-                "Como configurar horários exclusivos e antecedência mínima no iMenu",
-                "Como usar um cardápio digital gratuito para bolos, doces, salgados e outros produtos feitos sob pedido",
-                "Checklist para evitar pedidos fora do prazo e reduzir mensagens repetitivas",
+                "Uma agenda de entregas e retiradas",
+                "Um exemplo de prazo para bolos e doces",
+                "Um texto para divulgar o link no WhatsApp",
             ]}
             sections={sections}
             faq={faq}
@@ -74,35 +73,19 @@ export default function SistemaDeEncomendasOnlinePage() {
                 "como-vender-delivery-pelo-whatsapp",
                 "programa-fidelidade-restaurante",
             ]}
-            ctaTitle="Abra seu cardápio digital grátis e comece a receber encomendas agendadas"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "configurar", label: "Ver como agendar" } }}
+            ctaTitle="Receba encomendas com data e hora marcadas"
         >
-            <BlogSection id="por-que" title="Sistema de encomendas online: saia do caderno e das conversas espalhadas">
+            <BlogSection id="por-que" title="Quando usar um sistema de encomendas online?">
                 <p>
-                    É sexta-feira. Você está terminando um bolo de aniversário quando chega
-                    outra mensagem: “Meu pedido ficou para sábado às 14h ou domingo às
-                    14h?”. A confirmação está perdida entre áudios, fotos de referência e
-                    mensagens de outros clientes. Quem trabalha com produtos feitos sob
-                    encomenda conhece bem esse tipo de confusão.
+                    Se você vende bolos por encomenda, pode aceitar pedidos durante a semana
+                    e oferecer retiradas apenas no sábado. No <strong>Modo Encomendas</strong>,
+                    cada cliente escolhe entre os horários que você liberou.
                 </p>
-                <p>
-                    Um <strong>sistema de encomendas online</strong> resolve o começo desse
-                    problema: o cliente entra em um cardápio digital, escolhe os produtos
-                    e informa <strong>o dia e o horário de entrega ou retirada</strong> antes
-                    de finalizar. O restaurante define quais horários aparecem e com quantos
-                    dias de antecedência aceita novos pedidos.
-                </p>
-                <p>
-                    Isso serve tanto para uma confeitaria que recebe pedidos de bolos e
-                    doces quanto para quem vende salgados para festas, marmitas preparadas
-                    sob demanda, kits para eventos e produtos disponíveis apenas em dias
-                    específicos. Você deixa de depender de uma conversa individual para
-                    coletar as informações básicas de toda encomenda.
-                </p>
-                <BlogCallout title="Encomenda não é a mesma coisa que delivery imediato" variant="tip">
-                    No delivery tradicional, o cliente costuma comprar para receber em
-                    seguida. Na encomenda, a produção ou a separação depende de um prazo,
-                    e a entrega ou retirada precisa ser combinada com antecedência.
-                    Por isso, <strong>agendar o pedido é parte essencial da compra</strong>.
+                <BlogCallout title="Sua loja também vende para entrega imediata?" variant="tip">
+                    A opção “Trabalho apenas com encomendas” torna o agendamento obrigatório para
+                    todos os pedidos desse cardápio. Se o cliente também pode pedir para agora,
+                    mantenha essa opção desligada e configure o agendamento em Horários.
                 </BlogCallout>
             </BlogSection>
 
@@ -253,7 +236,7 @@ export default function SistemaDeEncomendasOnlinePage() {
                 </p>
             </BlogSection>
 
-            <BlogSection id="exemplo" title="Exemplo realista: uma confeitaria que vende bolos por encomenda">
+            <BlogSection id="exemplo" title="Até quando aceitar encomendas de bolo para sábado?">
                 <p>
                     Suponha uma confeitaria com três linhas de produtos: bolos inteiros,
                     caixas de 24 docinhos e kits de aniversário. Ela não mantém esses
@@ -267,12 +250,11 @@ export default function SistemaDeEncomendasOnlinePage() {
                     sábado entre 10h e 17h. Agora, quem entra pelo link vê os itens e
                     precisa selecionar uma combinação válida de dia e horário.
                 </p>
-                <p>
-                    A vantagem não é vender uma quantidade milagrosa de bolos.
-                    É <strong>reduzir retrabalho na coleta de informações</strong>,
-                    deixar mais explícitas as condições de atendimento e ganhar
-                    previsibilidade para organizar ingredientes, embalagens e entregas.
-                </p>
+                <BlogChecklist items={[
+                    <span key="quarta"><strong>Pedido na quarta.</strong> A primeira retirada possível é sexta, a partir das 10h.</span>,
+                    <span key="quinta"><strong>Pedido na quinta.</strong> O cliente ainda consegue escolher sábado, mas sexta já fica fora do prazo.</span>,
+                    <span key="sexta"><strong>Pedido na sexta.</strong> O prazo mínimo termina no domingo. Como a loja só libera sexta e sábado, a próxima retirada é na sexta seguinte.</span>,
+                ]} />
                 <BlogCallout title="Uma agenda de horários não substitui o planejamento da capacidade" variant="warning">
                     A configuração de horários e antecedência ajuda a controlar quando
                     o cliente pode agendar. Ela não equivale, por si só, a um limite
@@ -285,11 +267,14 @@ export default function SistemaDeEncomendasOnlinePage() {
             <BlogSection id="divulgar" title="Como conseguir mais encomendas usando o cardápio digital">
                 <BlogSubheading>Coloque o link onde os clientes já estão</BlogSubheading>
                 <p>
-                    Fixe o endereço do cardápio na bio do Instagram, no perfil comercial
-                    do WhatsApp, nas redes sociais e nos materiais impressos. Mensagens
-                    como “Encomende seu bolo para sábado: escolha o sabor e agende a
-                    retirada no link” são mais claras do que “chame no direct”.
+                    Para a confeitaria do exemplo, use esta mensagem no WhatsApp e substitua o endereço
+                    pelo link do seu cardápio.
                 </p>
+                <BlogCallout title="Mensagem para copiar">
+                    “Vai querer bolo para o fim de semana? Escolha o sabor e o tamanho em [link do cardápio].
+                    As retiradas são às sextas e aos sábados, das 10h às 17h. Para retirar neste sábado,
+                    faça o pedido até quinta e escolha um horário disponível.”
+                </BlogCallout>
                 <BlogSubheading>Use fotos, porções e descrições específicas</BlogSubheading>
                 <p>
                     Quem compra um bolo para 20 pessoas quer saber o tamanho, os sabores

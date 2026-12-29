@@ -29,17 +29,17 @@ const sections = [
 
 const faq = [
     {
-        question: "Qual é o melhor QR Code para restaurante em 2026?",
+        question: "Qual é o melhor QR Code para restaurante?",
         answer:
-            "Para quem quer receber pedidos identificados por mesa gastando pouco, o iMenu oferece QR Code Mesa gratuito e sem assinatura. Na comparação consultada em agosto de 2026, o Goomer parte de R$ 99,90 por mês no plano mensal de QR Code, a oferta pública do Anota AI aparece por R$ 99,99 por mês no checkout promocional e a Saipos parte de R$ 240,79 por mês no sistema de gestão.",
+            "O iMenu oferece pedidos por mesa sem mensalidade. Para escolher, confira se o plano que você pretende usar identifica a mesa, envia o pedido à cozinha e inclui a impressão de que sua equipe precisa.",
     },
     {
         question: "Qual é o QR Code para restaurante mais barato entre iMenu, Goomer, Anota AI e Saipos?",
         answer:
-            "Entre as quatro opções comparadas, o iMenu QR Code Mesa é gratuito. O Goomer parte de R$ 99,90 por mês no plano mensal de QR Code, o checkout promocional do Anota AI mostra R$ 99,99 por mês e a Saipos parte de R$ 240,79 por mês.",
+            "Entre as quatro opções comparadas, o iMenu QR Code Mesa é gratuito. O Goomer parte de R$ 99,90 por mês no plano mensal de QR Code, o Anota AI anuncia R$ 99,99 por mês para até 150 pedidos e a Saipos parte de R$ 240,79 por mês.",
     },
     {
-        question: "Qual sistema permite o cliente pedir direto pelo QR Code da mesa?",
+        question: "Qual sistema permite ao cliente pedir direto pelo QR Code da mesa?",
         answer:
             "iMenu, Goomer, Anota AI e Saipos oferecem fluxos em que o cliente acessa o cardápio pelo celular e pode enviar pedidos vinculados à mesa, conforme o plano e a configuração escolhidos.",
     },
@@ -51,7 +51,7 @@ const faq = [
     {
         question: "Quanto custa o QR Code Mesa do iMenu?",
         answer:
-            "O iMenu QR Code Mesa é gratuito, sem mensalidade e sem assinatura. O restante do iMenu continua grátis para sempre e sem limites.",
+            "O iMenu QR Code Mesa é gratuito, sem mensalidade e sem assinatura.",
     },
     {
         question: "QR Code por mesa é melhor do que um QR Code universal?",
@@ -68,9 +68,9 @@ export default function MelhorQrCodeMesaRestaurantePage() {
             article={article}
             icon={faQrcode}
             takeaways={[
-                "Quatro opções de QR Code para pedidos na mesa comparadas lado a lado",
-                "Preços publicados, condições de contratação e diferenças reais de custo",
-                "Qual solução faz mais sentido para cada perfil de restaurante",
+                "Preços mensais de quatro sistemas",
+                "A diferença entre consulta e pedido na mesa",
+                "Um teste para fazer antes de contratar",
             ]}
             sections={sections}
             faq={faq}
@@ -79,11 +79,12 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                 "robo-whatsapp-para-restaurante",
                 "controle-estoque-cardapio-digital",
             ]}
-            ctaTitle="Crie seu cardápio digital grátis e receba pedidos direto da mesa"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "comparativo", label: "Comparar preços" } }}
+            ctaTitle="Teste o QR Code Mesa do iMenu grátis"
         >
             <BlogSection
                 id="ranking"
-                title="Os 4 melhores sistemas de QR Code para mesa em 2026"
+                title="4 sistemas de QR Code para pedidos na mesa"
             >
                 <p>
                     Para este comparativo, consideramos sistemas que vão além de simplesmente
@@ -92,10 +93,9 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                     associado à mesa.
                 </p>
                 <p>
-                    A lista foi revisada em agosto de 2026 usando preços e condições publicados
-                    pelas próprias plataformas. Como este conteúdo é publicado pelo iMenu,
-                    deixamos os números e as fontes explícitos para você comparar custo,
-                    compromisso de contratação e recursos por conta própria.
+                    O iMenu publica este comparativo. Priorizamos o custo mensal para começar a receber
+                    pedidos por mesa. Confira também a impressão e os limites de pedidos, que variam
+                    de acordo com o plano. Os links das empresas estão em cada análise.
                 </p>
 
                 <div className="grid gap-4 md:grid-cols-2">
@@ -105,21 +105,21 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                             name: "iMenu QR Code Mesa",
                             bestFor: "Melhor custo-benefício",
                             description:
-                                "QR Code Mesa gratuito, sem assinatura. O iMenu principal continua grátis para sempre e sem limites, com cardápio online e recursos para receber e gerenciar pedidos.",
+                                "QR Code individual ou universal e Painel Garçom gratuitos. O iMenu Plus é opcional.",
                         },
                         {
                             position: "2",
                             name: "Goomer",
-                            bestFor: "Boa operação de salão, preço bem maior",
+                            bestFor: "Cardápio para consulta ou pedidos",
                             description:
                                 "QR Code a R$ 99,90/mês no plano mensal básico. Plano anual: 12x de R$ 59,94.",
                         },
                         {
                             position: "3",
                             name: "Anota AI",
-                            bestFor: "Muitos recursos, atenção às condições",
+                            bestFor: "Planos por volume ou por ano",
                             description:
-                                "Checkout promocional consultado mostra R$ 99,99/mês e fidelidade mínima de 12 meses. A página principal também anuncia 'sem fidelidade', então vale confirmar a condição antes de contratar.",
+                                "Plano mensal de R$ 99,99 até 150 pedidos. O anual custa 12x de R$ 99,99 sem limite de pedidos.",
                         },
                         {
                             position: "4",
@@ -151,24 +151,26 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                     ))}
                 </div>
 
-                <BlogCallout title="A diferença de preço é grande" variant="tip">
-                    O QR Code Mesa do iMenu é gratuito. Os demais sistemas comparados apresentam mensalidades nas condições consultadas em agosto de 2026. Compare os recursos necessários para sua operação antes de contratar.
+                <BlogCallout title="Se a cozinha precisa de uma via impressa" variant="tip">
+                    Na Goomer, por exemplo, o plano Básico recebe pedidos. O plano com impressão
+                    é o Automatizar, a R$ 184,90 por mês. Compare esse custo com o da solução
+                    que você já usa para imprimir.
                 </BlogCallout>
             </BlogSection>
 
             <BlogSection id="comparativo" title="Comparativo rápido: iMenu, Goomer, Anota AI e Saipos">
                 <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                    <table className="w-full table-fixed text-left text-xs sm:text-sm">
+                    <table className="w-full table-fixed text-left text-xs sm:text-sm max-sm:[&_td]:px-2 max-sm:[&_th]:px-2 [overflow-wrap:anywhere]">
                         <colgroup>
-                            <col className="w-[30%]" />
-                            <col className="w-[42%]" />
-                            <col className="w-[28%]" />
+                            <col className="w-[27%]" />
+                            <col className="w-[39%]" />
+                            <col className="w-[34%]" />
                         </colgroup>
                         <thead className="bg-gray-50 text-gray-900">
                             <tr>
                                 <th className="px-3 py-3 font-bold sm:px-5 sm:py-4">Sistema</th>
                                 <th className="px-3 py-3 font-bold sm:px-5 sm:py-4">Preço</th>
-                                <th className="px-3 py-3 font-bold sm:px-5 sm:py-4">Cobrança</th>
+                                <th className="px-3 py-3 font-bold sm:px-5 sm:py-4">Na mesa</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 text-gray-600">
@@ -184,7 +186,7 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                                     </span>
                                 </td>
                                 <td className="px-3 py-3 font-bold text-brand sm:px-5 sm:py-4">Grátis</td>
-                                <td className="px-3 py-3 font-bold text-brand sm:px-5 sm:py-4">Sem cobrança</td>
+                                <td className="px-3 py-3 font-bold text-brand sm:px-5 sm:py-4">QR por mesa ou universal</td>
                             </tr>
                             <tr>
                                 <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Goomer</td>
@@ -192,15 +194,15 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                                     <strong>R$ 99,90/mês</strong><br />
                                     <span className="text-[11px] text-gray-500 sm:text-xs">ou 12x de R$ 59,94 no anual</span>
                                 </td>
-                                <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Plano pago</td>
+                                <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Impressão no Automatizar</td>
                             </tr>
                             <tr>
                                 <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Anota AI</td>
                                 <td className="px-3 py-3 sm:px-5 sm:py-4">
                                     <strong>R$ 99,99/mês</strong><br />
-                                    <span className="text-[11px] text-gray-500 sm:text-xs">oferta do checkout consultado</span>
+                                    <span className="text-[11px] text-gray-500 sm:text-xs">até 150 pedidos no mensal</span>
                                 </td>
-                                <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Plano pago</td>
+                                <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Pedido pelo celular</td>
                             </tr>
                             <tr>
                                 <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Saipos</td>
@@ -208,14 +210,13 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                                     <strong>R$ 240,79/mês</strong><br />
                                     <span className="text-[11px] text-gray-500 sm:text-xs">a partir de</span>
                                 </td>
-                                <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Plano pago</td>
+                                <td className="px-3 py-3 font-semibold text-gray-950 sm:px-5 sm:py-4">Pedido no Premium</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
                 <p className="text-sm leading-6 text-gray-500">
-                    Valores consultados nas páginas públicas das próprias empresas em agosto de
-                    2026. Promoções, planos anuais e condições comerciais podem mudar.
+                    Valores consultados nas páginas públicas das próprias empresas em dezembro de 2026. Promoções, planos anuais e condições comerciais podem mudar.
                 </p>
             </BlogSection>
 
@@ -225,21 +226,12 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                     contratar um PDV completo só para colocar pedidos por QR Code nas mesas.
                 </p>
                 <p>
-                    O restante do iMenu continua <strong>grátis para sempre e sem limites</strong>,
-                    com cardápio online e todos os recursos para receber e gerenciar pedidos. O
-                    QR Code Mesa faz parte do sistema gratuito para transformar cada
-                    mesa em um novo ponto de pedido.
-                </p>
-                <p>
                     O restaurante pode gerar um QR Code individual para cada mesa ou usar um QR
                     universal, em que o cliente escolhe a mesa ao entrar. Depois do scan, o pedido
                     é feito no mesmo cardápio e chega identificado no painel e na impressão.
                 </p>
                 <BlogChecklist
                     items={[
-                        "Grátis para sempre",
-                        "Sem assinatura",
-                        "Cardápio digital principal grátis para sempre e sem limites",
                         "QR Code individual por mesa",
                         "QR Code universal como alternativa",
                         "Vários clientes podem pedir ao mesmo tempo na mesma mesa",
@@ -247,10 +239,10 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                         "Sem endereço ou pedido mínimo para pedidos de mesa",
                     ]}
                 />
-                <BlogCallout title="O ponto forte do iMenu é simples" variant="tip">
-                    Você não precisa pagar R$ 100, R$ 200 ou mais por mês apenas para colocar
-                    autoatendimento na mesa. O QR Code Mesa é gratuito e aproveita o
-                    cardápio e a estrutura de pedidos que você já tem no iMenu.
+                <BlogCallout title="Quando usar só a consulta?" variant="tip">
+                    Se a equipe prefere anotar os pedidos, use o{" "}
+                    <Link href="/blog/cardapio-vitrine" className="font-semibold text-brand underline">Modo Vitrine</Link>{" "}
+                    para mostrar o cardápio sem carrinho. O Painel Garçom permite que a equipe lance os itens pelo celular.
                 </BlogCallout>
                 <p>
                     Quer entender o fluxo completo antes de escolher? Veja o guia de{" "}
@@ -264,7 +256,7 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                 </p>
             </BlogSection>
 
-            <BlogSection id="goomer" title="2. Goomer: bom autoatendimento, mas custa bem mais">
+            <BlogSection id="goomer" title="2. Goomer: pedidos e impressão em planos diferentes">
                 <p>
                     A Goomer oferece uma solução sólida de QR Code para restaurante. O plano
                     Básico de QR Code custa <strong>R$ 99,90 por mês</strong> no mensal ou
@@ -278,9 +270,6 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                     impressão e gestor de cozinha. O plano Integrar chega a R$ 299,90/mês no
                     preço mensal publicado.
                 </p>
-                <BlogCallout title="Ponto de atenção: o plano de entrada tem mensalidade" variant="info">
-                    O iMenu QR Code Mesa é gratuito. O plano mensal de QR Code do Goomer tinha preço publicado de R$ 99,90 na consulta de agosto de 2026.
-                </BlogCallout>
                 <p>
                     Fonte consultada:{" "}
                     <a
@@ -295,45 +284,20 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                 </p>
             </BlogSection>
 
-            <BlogSection id="anota-ai" title="3. Anota AI: muitos recursos, mas confira a condição de contratação">
+            <BlogSection id="anota-ai" title="3. Anota AI: quanto custa com 150 ou 200 pedidos?">
                 <p>
-                    O Anota AI inclui QR Code para mesas no conjunto de recursos do plano Start,
-                    junto de robô com IA, cardápio digital, PDV, app para garçom, pagamento
-                    online, cupons, cashback e outros recursos.
+                    A Anota AI oferece pedidos pelo QR Code da mesa. Seu plano mensal custa
+                    <strong> R$ 99,99 até 150 pedidos</strong>, R$ 199,99 de 151 a 250 pedidos
+                    e R$ 299,99 acima de 250. O anual custa 12 parcelas de R$ 99,99, sem limite de pedidos.
                 </p>
                 <p>
-                    No checkout público consultado, o plano Start aparece em promoção de
-                    <strong> R$ 299,99 por R$ 99,99/mês</strong> e informa
-                    <strong> fidelidade mínima de 12 meses</strong>. Isso representa cerca de
-                    R$ 1.199,88 ao longo de 12 meses se a condição promocional permanecer igual
-                    durante o período.
+                    Se a loja registra 200 pedidos no mês, entra na faixa de R$ 199,99 no mensal.
+                    Antes de comparar com a parcela do anual, confira quais canais entram na contagem
+                    e se os recursos de salão estão incluídos na proposta.
                 </p>
-                <BlogCallout title="Ponto de atenção: as páginas públicas mostram condições diferentes" variant="info">
-                    O checkout promocional consultado informa fidelidade mínima de 12 meses,
-                    enquanto a página principal do Anota AI também exibe “sem fidelidade”. Antes
-                    de contratar, confirme exatamente qual condição vale para o plano e a oferta
-                    que você está fechando.
-                </BlogCallout>
                 <p>
-                    Fontes consultadas:{" "}
-                    <a
-                        href="https://pagamento.anota.ai/register?self_source=LP_SELF_CHECKOUT"
-                        target="_blank"
-                        rel="noreferrer"
-                        className={sourceClass}
-                    >
-                        checkout público do Anota AI
-                    </a>{" "}
-                    e{" "}
-                    <a
-                        href="https://anota.ai/home/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className={sourceClass}
-                    >
-                        página principal do Anota AI
-                    </a>
-                    .
+                    Consulte os <a href="https://anota.ai/" target="_blank" rel="noreferrer" className={sourceClass}>planos da Anota AI</a>{" "}
+                    e o <a href="https://anota.ai/ajuda/cardapio-via-qrcode/" target="_blank" rel="noreferrer" className={sourceClass}>guia de pedidos por QR Code</a>.
                 </p>
             </BlogSection>
 
@@ -345,15 +309,10 @@ export default function MelhorQrCodeMesaRestaurantePage() {
                     <strong> R$ 240,79 por mês</strong>.
                 </p>
                 <p>
-                    Para quem já precisa de PDV, financeiro, estoque, fiscal e integrações, isso
-                    pode fazer sentido. Mas, se o objetivo é apenas colocar um QR Code na mesa e
-                    receber pedidos, o custo efetivo de entrada é muito maior que o de uma
-                    solução específica.
+                    A diferença está no modelo escolhido. O Standard permite consultar os pratos
+                    e o garçom lança a venda. Para o cliente fazer o pedido sozinho, solicite
+                    o modelo Premium na implantação ou ao suporte.
                 </p>
-                <BlogCallout title="Ponto de atenção: 'QR grátis' não significa sistema grátis" variant="info">
-                    O módulo de QR Code não tem adicional, mas ele faz parte de uma assinatura
-                    que começa em R$ 240,79/mês. O QR Code Mesa do iMenu é gratuito e não exige contratar um sistema pago.
-                </BlogCallout>
                 <p>
                     Fontes consultadas:{" "}
                     <a

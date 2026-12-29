@@ -47,7 +47,7 @@ const faq = [
     {
         question: "Precisa instalar o aplicativo para garçom no celular?",
         answer:
-            "Não. O Painel Garçom do iMenu funciona no navegador do celular. A equipe acessa o link, entra na conta do restaurante e usa o sistema sem baixar outro aplicativo.",
+            "Não. O Painel Garçom do iMenu funciona no navegador do celular. A equipe abre o link do Painel Garçom compartilhado pelo responsável, sem instalar um aplicativo nem usar a senha do proprietário.",
     },
     {
         question: "O garçom consegue adicionar pedidos e adicionais pelo celular?",
@@ -72,9 +72,9 @@ export default function AplicativoParaGarcomPage() {
             article={article}
             icon={faBellConcierge}
             takeaways={[
-                "Como funciona um aplicativo para garçom no celular",
-                "A diferença entre app do garçom, comanda eletrônica e QR Code na mesa",
-                "Como visualizar mesas e adicionar pedidos usando o Painel Garçom do iMenu",
+                "O passo a passo para cadastrar mesas",
+                "Um link de acesso para a equipe",
+                "Um teste para conferir o primeiro pedido",
             ]}
             sections={sections}
             faq={faq}
@@ -83,24 +83,23 @@ export default function AplicativoParaGarcomPage() {
                 "melhor-qr-code-mesa-restaurante",
                 "controle-estoque-cardapio-digital",
             ]}
-            ctaTitle="Crie seu cardápio digital e organize os pedidos do salão com o iMenu"
+            signup={{ label: "Cadastrar mesas grátis", shortcut: { id: "como-usar-imenu", label: "Ver como configurar" } }}
+            ctaTitle="Receba os pedidos da equipe pelo celular"
         >
             <BlogSection
                 id="o-que-e"
                 title="O que é um aplicativo para garçom?"
             >
                 <p>
-                    Um <strong>aplicativo para garçom</strong> é um sistema que permite
-                    registrar pedidos pelo celular ou tablet enquanto o atendimento ainda
-                    está acontecendo na mesa. Em vez de anotar em papel e depois repetir o
-                    pedido no balcão, o garçom escolhe a mesa, seleciona os produtos e envia
-                    as informações pelo próprio aparelho.
+                    Um <strong>aplicativo para garçom</strong> permite lançar pedidos na mesa pelo
+                    celular. Imagine que a mesa 6 pediu dois hambúrgueres, só um deles sem cebola.
+                    Lance um com a observação “sem cebola” e o outro sem alteração. Confira os dois
+                    itens no resumo antes de enviar.
                 </p>
                 <p>
-                    Na prática, o celular vira uma <strong>comanda eletrônica para o
-                    garçom</strong>. A equipe consegue consultar o cardápio atualizado,
-                    encontrar adicionais, escrever observações e conferir os pedidos que já
-                    estão abertos naquela mesa.
+                    Se a mesa pedir uma bebida depois, consulte os pedidos em aberto e acrescente
+                    apenas a bebida em um novo pedido para a mesa 6. Assim a cozinha não recebe
+                    os hambúrgueres duas vezes.
                 </p>
                 <BlogCallout title="App do garçom não é a mesma coisa que garçom digital" variant="info">
                     No app para garçom, um funcionário registra o pedido. No autoatendimento
@@ -320,7 +319,7 @@ export default function AplicativoParaGarcomPage() {
                 title="Como usar o App para Garçom do iMenu"
             >
                 <p>
-                    O Painel Garçom está disponível para restaurantes com o
+                    Em <Link href="/painel/mesas" className="font-semibold text-brand underline">Mesas</Link>, o Painel Garçom está disponível para restaurantes com o
                     <strong> iMenu QR Code Mesa ativo</strong>. Ele abre no navegador e pode
                     ser usado nos celulares da equipe.
                 </p>
@@ -329,12 +328,12 @@ export default function AplicativoParaGarcomPage() {
                         {
                             title: "Ative o iMenu QR Code Mesa",
                             description:
-                                "O Painel Garçom faz parte desse recurso. O cardápio digital principal continua gratuito.",
+                                "Abra Mesas no painel do restaurante e ative o QR Code Mesa grátis. Para lançar os pedidos pelo celular da equipe, não é preciso imprimir os códigos.",
                         },
                         {
                             title: "Cadastre as mesas",
                             description:
-                                "No painel do restaurante, abra Mesas e crie as mesas que serão atendidas.",
+                                "Use os mesmos números do salão. Se houver duas mesas 6, diferencie os nomes, por exemplo, Salão 6 e Varanda 6.",
                         },
                         {
                             title: "Abra o Painel Garçom",
@@ -344,12 +343,12 @@ export default function AplicativoParaGarcomPage() {
                         {
                             title: "Compartilhe o acesso com a equipe",
                             description:
-                                "Use o ícone de link para copiar o endereço. Cada aparelho precisa entrar na conta do restaurante.",
+                                "Copie o link pelo ícone no Painel Garçom e envie apenas à equipe autorizada. O link permite registrar pedidos. Não o imprima nas mesas nem compartilhe a senha da loja.",
                         },
                         {
                             title: "Adicione o pedido na mesa correta",
                             description:
-                                "Toque em Adicionar pedido, selecione os itens e confirme. Ao finalizar, você volta para o painel.",
+                                "Toque em Adicionar pedido e confira mesa, itens e observações. Depois de confirmar, volte à lista de pedidos em aberto e confira o número e o valor.",
                         },
                     ]}
                 />

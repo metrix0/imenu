@@ -16,7 +16,7 @@ export const metadata = createBlogArticleMetadata(article);
 const sections = [
     { id: "o-que-e", label: "Como funciona" },
     { id: "requisitos", label: "Requisitos" },
-    { id: "configuracao", label: "Como configurar" },
+    { id: "configuracao", label: "Disponibilidade e teste" },
     { id: "pedidos", label: "Pedidos e impressão" },
     { id: "limites", label: "Limites da integração" },
     { id: "conferencia", label: "Checklist operacional" },
@@ -25,8 +25,12 @@ const sections = [
 
 const faq = [
     {
+        question: "Onde vejo se a integração com o iFood já está disponível?",
+        answer: "Abra Integrações e procure iFood em Delivery e Parceiros. Se o cartão mostrar uma previsão de disponibilidade, a conexão ainda não está liberada por ali. Continue acompanhando os pedidos no iFood.",
+    },
+    {
         question: "O iMenu recebe pedidos do iFood automaticamente?",
-        answer: "Sim, quando a integração está operacional e autorizada. É necessário homologar a aplicação, autorizar a loja e configurar o recebimento de eventos do iFood. Salvar credenciais não significa que a conexão foi concluída.",
+        answer: "Sim, quando a integração está operacional e autorizada. É necessário homologar a aplicação, autorizar a loja e configurar o recebimento de eventos do iFood. Uma previsão de disponibilidade no painel ainda não confirma a conexão.",
     },
     {
         question: "O iMenu imprime pedidos recebidos pelo iFood?",
@@ -52,10 +56,9 @@ export default function IntegracaoIfoodImenuPage() {
             article={article}
             icon={faLink}
             takeaways={[
-                "Como pedidos do iFood aparecem nos painéis do iMenu",
-                "Quais permissões e credenciais são necessárias antes da conexão",
-                "Como aceitar pedidos, acompanhar o preparo e imprimir comandas",
-                "O que continua sendo feito no próprio iFood",
+                "O caminho para conferir a disponibilidade",
+                "Um teste para validar o primeiro pedido importado",
+                "Uma lista do que continua sob controle do iFood",
             ]}
             sections={sections}
             faq={faq}
@@ -64,7 +67,8 @@ export default function IntegracaoIfoodImenuPage() {
                 "como-montar-cardapio-delivery",
                 "como-fazer-fechamento-de-caixa-restaurante",
             ]}
-            ctaTitle="Organize os pedidos do seu restaurante com o iMenu"
+            signup={{ label: "Criar conta grátis", shortcut: { id: "configuracao", label: "Conferir disponibilidade" } }}
+            ctaTitle="Organize seus pedidos diretos no iMenu"
         >
             <BlogSection id="o-que-e" title="O que é a integração iFood com iMenu?">
                 <p>
@@ -97,48 +101,38 @@ export default function IntegracaoIfoodImenuPage() {
                 <BlogChecklist items={[
                     <span key="app"><strong>Aplicação homologada:</strong> a integração utiliza uma aplicação aprovada no Portal de Parceiros do iFood.</span>,
                     <span key="acesso"><strong>Loja autorizada:</strong> o restaurante precisa ter acesso concedido à aplicação, inclusive para os pedidos e eventos necessários.</span>,
-                    <span key="dados"><strong>Credenciais corretas:</strong> confirme o ID da loja, o Client ID e o Client Secret autorizados para essa aplicação.</span>,
                     <span key="eventos"><strong>Webhook aprovado:</strong> os eventos de novos pedidos e mudanças de estado precisam chegar à integração do iMenu.</span>,
                     <span key="impressao"><strong>Impressora opcional:</strong> para imprimir automaticamente, configure o iMenu Impressora e ative a função correspondente.</span>,
                 ]} />
                 <p>
-                    Se ainda não recebeu as credenciais ou não sabe se sua loja
-                    está liberada, procure o suporte antes de ativar. Não envie
-                    chaves secretas pelo WhatsApp ou por mensagens públicas.
+                    Se não souber se sua loja já está autorizada, confirme com o suporte do iMenu.
                 </p>
             </BlogSection>
 
-            <BlogSection id="configuracao" title="Como configurar a integração com iFood, passo a passo">
+            <BlogSection id="configuracao" title="Como verificar a disponibilidade e testar a integração com o iFood">
                 <p>
-                    No iMenu, entre em{" "}
-                    <Link href="/painel/integracoes" className="font-semibold text-brand underline">
-                        Integrações
-                    </Link>{" "}e encontre a seção <strong>Delivery e Parceiros</strong>.
-                    O iFood possui campos e ativação próprios, separados das
-                    outras integrações do restaurante.
+                    No painel, abra <Link href="/painel/integracoes" className="font-semibold text-brand underline">Integrações</Link>{" "}
+                    e procure <strong>iFood</strong> em Delivery e Parceiros. Se aparecer uma previsão
+                    de disponibilidade, a conexão ainda não está liberada por esse cartão.
+                    Continue recebendo os pedidos pelo iFood.
                 </p>
                 <BlogSteps items={[
                     {
-                        title: "Abra o cartão iFood",
-                        description: "Em Integrações, expanda o cartão iFood dentro de Delivery e Parceiros.",
+                        title: "Confira a autorização da loja",
+                        description: "Quando a conexão estiver disponível, siga as orientações do painel. Se tiver mais de uma unidade, confira qual loja está autorizada.",
                     },
                     {
-                        title: "Preencha os dados autorizados",
-                        description: "Informe o ID da loja no iFood, o Client ID e o Client Secret fornecidos pelo fluxo de homologação.",
+                        title: "Compare o primeiro pedido nos dois sistemas",
+                        description: "Confira origem, itens, quantidades, adicionais e observações. Oriente a equipe a preparar o pedido uma única vez, mesmo que ele apareça nas duas telas.",
                     },
                     {
-                        title: "Ative e confira a configuração",
-                        description: "Use o controle de ativação. Salvar os campos não valida por si só o acesso ao iFood; a aplicação e os eventos precisam estar liberados.",
-                    },
-                    {
-                        title: "Valide a chegada de pedidos",
-                        description: "Confirme que um novo pedido autorizado aparece no painel com itens e valores corretos antes de depender da integração durante o atendimento.",
+                        title: "Confira a comanda antes de automatizar",
+                        description: "Compare a impressão com o pedido recebido. Se a outra plataforma também imprime, verifique se a cozinha recebeu duas vias da mesma venda.",
                     },
                 ]} />
-                <BlogCallout title="O que significa “Não configurado”?" variant="tip">
-                    O aviso indica campos obrigatórios incompletos. Mesmo quando
-                    desaparece, ainda é necessário confirmar a homologação e
-                    o recebimento real dos eventos da loja.
+                <BlogCallout title="O pedido aparece só no iFood?" variant="tip">
+                    Acompanhe o pedido pelo canal de origem. Anote o número, o horário e a unidade para
+                    o suporte verificar a conexão. Evite lançar o pedido de novo enquanto aguarda a confirmação.
                 </BlogCallout>
             </BlogSection>
 

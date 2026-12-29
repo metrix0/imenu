@@ -58,9 +58,9 @@ export default function ComoMontarCardapioDeliveryPage() {
             article={article}
             icon={faUtensils}
             takeaways={[
-                "Um método para selecionar itens com demanda, margem e capacidade",
-                "Uma estrutura de categorias que acompanha a decisão do cliente",
-                "Um checklist completo para testar antes de publicar",
+                "Exemplos de categorias para o seu delivery",
+                "Um modelo de combo com preço e descrição",
+                "Um checklist para testar antes de publicar",
             ]}
             sections={sections}
             faq={faq}
@@ -69,13 +69,14 @@ export default function ComoMontarCardapioDeliveryPage() {
                 "como-aumentar-ticket-medio-restaurante",
                 "como-vender-delivery-pelo-whatsapp",
             ]}
-            ctaTitle="Publique seu cardápio e comece a receber pedidos"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "categorias", label: "Ver exemplos" } }}
+            ctaTitle="Publique seu cardápio de delivery grátis"
         >
-            <BlogSection id="antes-dos-produtos" title="Antes de escolher os produtos, defina a promessa operacional">
+            <BlogSection id="antes-dos-produtos" title="Quais pratos colocar no cardápio de delivery?">
                 <p>
-                    Um cardápio de delivery não é a lista completa do que a cozinha sabe
-                    fazer. É a seleção do que o restaurante consegue preparar, embalar e
-                    entregar com qualidade dentro de uma promessa clara.
+                    Embale um prato como se fosse sair para entrega e espere o tempo médio do trajeto.
+                    Abra a embalagem e confira temperatura, textura e apresentação. Se a batata chegar
+                    murcha, teste outra embalagem antes de incluí-la no combo principal.
                 </p>
                 <BlogChecklist
                     items={[
@@ -149,14 +150,17 @@ export default function ComoMontarCardapioDeliveryPage() {
                     Já tem um cardápio em outro site público? Você pode{" "}
                     <Link href="/blog/criar-cardapio-com-ia" className="font-semibold text-brand underline">
                         importar por link com IA no iMenu
-                    </Link>
-                    , ou usar fotos e PDFs para começar. Depois revise produtos, categorias e preços.
+                    </Link>, ou usar fotos e PDFs para começar. Depois revise produtos, categorias e preços.
                 </p>
+                <BlogCallout title="Exemplo de combo para o cardápio">
+                    <strong>Combo Clássico · R$ 35</strong> — hambúrguer de 150 g com queijo,
+                    batata de 100 g e refrigerante de 350 ml. Se os itens avulsos custam R$ 24,
+                    R$ 9 e R$ 6, o cliente economiza R$ 4. Confira a margem antes de aplicar o desconto.
+                </BlogCallout>
                 <p>
-                    A arquitetura depende do negócio, mas deve responder rápido: “o que
-                    vocês vendem?”, “qual é o mais pedido?”, “o que acompanha?” e “como
-                    completo minha refeição?”. Evite categorias internas como “Cozinha 1”
-                    ou “Fornecedor B”.
+                    Use as categorias abaixo como ponto de partida. Se ainda não tiver histórico de vendas,
+                    prefira “Destaques” a “Mais pedidos”. Você pode testar a estrutura no{" "}
+                    <Link href="/ferramentas/gerador-cardapio-digital" className="font-semibold text-brand underline">gerador de cardápio digital</Link>.
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
                     <div className="rounded-2xl border border-gray-200 bg-white p-5">

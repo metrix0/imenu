@@ -29,7 +29,7 @@ const faq = [
         answer: "Não. A Vitrine permite consultar produtos, fotos, descrições, preços e complementos, mas não oferece carrinho nem finalização de pedidos. Para receber pedidos online, compartilhe o link do delivery ou o acesso de uma mesa configurada para pedidos.",
     },
     {
-        question: "Preciso de iMenu QR e iMenu Plus ao mesmo tempo?",
+        question: "Preciso pagar para criar um Cardápio Vitrine?",
         answer: "Não. O Modo Vitrine é gratuito para todos os restaurantes, sem necessidade de assinatura.",
     },
     {
@@ -38,7 +38,7 @@ const faq = [
     },
     {
         question: "O cliente precisa entrar em uma conta para consultar?",
-        answer: "Não. Qualquer pessoa com o link pode abrir o Cardápio Vitrine, desde que o restaurante mantenha o modo ativado e tenha acesso válido a um dos planos que o incluem.",
+        answer: "Não. Qualquer pessoa com o link pode abrir o Cardápio Vitrine, enquanto o restaurante mantiver o modo ativado.",
     },
     {
         question: "Posso cadastrar produtos ou preços exclusivos para a Vitrine?",
@@ -46,7 +46,7 @@ const faq = [
     },
     {
         question: "O que acontece se eu desativar o Modo Vitrine?",
-        answer: "O endereço da Vitrine deixa de disponibilizar o cardápio. O mesmo acontece quando o restaurante fica sem acesso válido aos planos que incluem o recurso. Desativar a Vitrine não desativa o cardápio de delivery.",
+        answer: "O endereço da Vitrine deixa de disponibilizar o cardápio. Desativar a Vitrine não desativa o cardápio de delivery.",
     },
 ];
 
@@ -56,28 +56,26 @@ export default function CardapioVitrinePage() {
             article={article}
             icon={faEye}
             takeaways={[
-                "Um link para mostrar produtos e preços sem receber pedidos",
-                "A diferença entre Vitrine, delivery e pedidos na mesa",
-                "O caminho para ativar e compartilhar seu cardápio",
-                "Um único catálogo para manter atualizado",
+                "Um link de consulta sem carrinho",
+                "Um QR Code para imprimir e colocar no balcão",
+                "Frases prontas para explicar onde pedir",
             ]}
             sections={sections}
             faq={faq}
             relatedSlugs={["cardapio-digital-qr-code-restaurante", "aplicativo-para-garcom", "como-montar-cardapio-delivery"]}
-            ctaTitle="Apresente seu cardápio do jeito que sua operação precisa"
+            signup={{ label: "Criar minha vitrine grátis", shortcut: { id: "como-ativar", label: "Ver como ativar" } }}
+            ctaTitle="Mostre seu cardápio no balcão e nas mesas"
         >
-            <BlogSection id="o-que-e" title="Seu cliente escolhe no celular. Sua equipe recebe o pedido.">
+            <BlogSection id="o-que-e" title="O que é um cardápio digital só para consulta?">
                 <p>
-                    Imagine uma cafeteria: o cliente senta, abre o cardápio no celular e
-                    compara os cafés, os acompanhamentos e os preços. Depois, chama a
-                    equipe para pedir. Você quer facilitar essa escolha, mas prefere que
-                    o atendimento continue acontecendo na mesa ou no balcão.
+                    O <strong>Cardápio Vitrine</strong> mostra produtos, fotos, preços e complementos
+                    sem abrir um carrinho. Em uma cafeteria, por exemplo, a pessoa pode comparar
+                    os tamanhos de café no celular e pedir no balcão.
                 </p>
                 <p>
-                    <strong>O Modo Vitrine do iMenu foi feito para esse cenário.</strong>{" "}
-                    Ele cria uma versão do seu cardápio exclusiva para visualização.
-                    Produtos, fotos, descrições, preços e complementos ficam disponíveis
-                    para consulta, sem carrinho ou finalização de pedidos.
+                    Se quiser que o cliente envie o pedido do celular para o painel do restaurante,
+                    use o <Link href="/blog/cardapio-digital-qr-code-restaurante" className="font-semibold text-brand underline">QR Code para pedidos na mesa</Link>.
+                    Se a equipe anota o pedido, ela pode usar o <Link href="/blog/aplicativo-para-garcom" className="font-semibold text-brand underline">Painel Garçom</Link>.
                 </p>
                 <BlogCallout title="Um endereço próprio, com os produtos que você já cadastrou" variant="tip">
                     A Vitrine fica em <strong>/vitrine/nome-do-seu-restaurante</strong>.
@@ -86,8 +84,7 @@ export default function CardapioVitrinePage() {
                 </BlogCallout>
                 <p>
                     Qualquer pessoa pode abrir o link, sem entrar em uma conta.
-                    O acesso depende de a Vitrine estar ativada pelo restaurante e
-                    de ele ter um dos planos que incluem o recurso.
+                    Basta manter a Vitrine ativada.
                 </p>
             </BlogSection>
 
@@ -166,26 +163,21 @@ export default function CardapioVitrinePage() {
                 </p>
                 <BlogSteps items={[
                     {
-                        title: "Abra Configurações",
-                        description: <>No painel do restaurante, acesse <Link href="/painel/configuracoes" className="font-semibold text-brand underline">Configurações</Link>. O cartão Modo Vitrine aparece logo acima de Compartilhar Cardápio Delivery.</>,
+                        title: "Abra as configurações do cardápio",
+                        description: <>No painel, entre em <Link href="/painel/cardapio#configuracoes" className="font-semibold text-brand underline">Cardápio → Configurações</Link> e localize Modo Vitrine.</>,
                     },
                     {
-                        title: "Encontre o Modo Vitrine",
-                        description: "Localize o cartão Modo Vitrine em Configurações. O acesso é gratuito, sem etapa de contratação.",
+                        title: "Ative a Vitrine e confira um produto",
+                        description: "Toque em Abrir cardápio. Confira a foto, o preço e os complementos. Se aparecer um carrinho, verifique se você abriu o link do delivery por engano.",
                     },
                     {
-                        title: "Ative o Modo Vitrine",
-                        description: "Com o acesso liberado, use o botão de ativação no cartão. O link da Vitrine passa a aparecer na própria seção.",
-                    },
-                    {
-                        title: "Abra e copie seu link",
-                        description: "Use Abrir cardápio para ver a versão de consulta e Copiar link para compartilhar o endereço. O visitante consegue navegar pelos produtos sem fazer um pedido.",
+                        title: "Compartilhe o link ou baixe o QR Code",
+                        description: "Use Copiar link para enviar o cardápio pelo WhatsApp. Para imprimir, abra QR Code e escolha Baixar Imagem. Teste a leitura com outro celular.",
                     },
                 ]} />
-                <BlogCallout title="O cardápio principal continua gratuito">
-                    A condição de acesso é específica do Modo Vitrine. O cardápio digital
-                    de delivery do iMenu continua gratuito, sem mensalidade, sem taxas
-                    por pedido e sem limite de pedidos.
+                <BlogCallout title="Antes de imprimir">
+                    Confira se o endereço contém <strong>/vitrine/</strong>. Ao atualizar o preço de um produto,
+                    você pode manter o mesmo QR Code enquanto o endereço do cardápio continuar igual.
                 </BlogCallout>
             </BlogSection>
 
@@ -201,7 +193,7 @@ export default function CardapioVitrinePage() {
                     <span key="whatsapp"><strong>No WhatsApp:</strong> “Aqui está nosso cardápio para você conhecer as opções antes de vir.”</span>,
                     <span key="redes"><strong>Nas redes sociais:</strong> “Conheça nosso cardápio e escolha o que provar na sua próxima visita.”</span>,
                 ]} />
-                <BlogSubheading>Também dá para usar o link em um QR Code</BlogSubheading>
+                <BlogSubheading>Como personalizar o QR Code da Vitrine</BlogSubheading>
                 <p>
                     Copie o endereço da Vitrine e cole no{" "}
                     <Link href="/ferramentas/gerador-qr-code-cardapio" className="font-semibold text-brand underline">
@@ -227,10 +219,9 @@ export default function CardapioVitrinePage() {
                 </BlogCallout>
                 <p>
                     Quando quiser retirar essa versão do ar, desative o Modo Vitrine
-                    em Configurações. O endereço deixa de disponibilizar a consulta,
+                    em Cardápio → Configurações. O endereço deixa de disponibilizar a consulta,
                     e seu cardápio de delivery continua seguindo as configurações
-                    habituais. A Vitrine também precisa de acesso válido a um dos
-                    planos que incluem o recurso para permanecer disponível.
+                    habituais.
                 </p>
                 <p>
                     Comece pelo lugar em que seu atendimento mais precisa de uma

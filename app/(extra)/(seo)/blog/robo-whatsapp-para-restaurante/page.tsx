@@ -2,7 +2,6 @@ import { IA_PLUS_PRICE_LABEL, IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/pro
 import Link from "next/link";
 import { faRobot } from "@fortawesome/free-solid-svg-icons";
 import { WhatsAppDemoSurface } from "@/components/landing/DemoSurface";
-import { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
 
 import BlogArticle, {
     BlogCallout,
@@ -71,9 +70,6 @@ export default function RoboWhatsappParaRestaurantePage() {
             article={article}
             icon={faRobot}
             guideLabel="Robô para delivery"
-            action={
-                <FreeMenuSignupLink>Criar meu cardápio grátis</FreeMenuSignupLink>
-            }
             heroMedia={
                 <section id="testar-robo" aria-labelledby="titulo-teste" className="min-w-0 scroll-mt-24 max-[370px]:-mx-3">
                     <h2 id="titulo-teste" className="mb-3 text-center text-lg font-bold text-gray-950">
@@ -89,6 +85,7 @@ export default function RoboWhatsappParaRestaurantePage() {
                 "automacao-marketing-whatsapp-restaurantes",
                 "pedido-whatsapp-celular-confirmacao",
             ]}
+            signup={{ label: "Criar meu cardápio grátis", shortcut: { id: "fluxo", label: "Ver pedido de exemplo" } }}
             ctaTitle="Comece com o cardápio e o robô grátis"
         >
             <BlogSection id="o-que-e" title="Qual é a diferença entre o robô grátis e o chatbot com IA?">
@@ -160,7 +157,7 @@ export default function RoboWhatsappParaRestaurantePage() {
                 <p>
                     Se o cliente quer mudar um pedido já confirmado ou relata uma cobrança errada, a equipe
                     precisa conferir o caso. Quando um atendente assume a conversa no iMenu, o robô pausa
-                    as respostas naquele chat.
+                    as respostas naquele chat. Veja como <Link href="/blog/como-vender-delivery-pelo-whatsapp#caixa-de-entrada" className="font-semibold text-brand underline">assumir uma conversa e devolver o atendimento ao robô</Link>.
                 </p>
                 <BlogChecklist
                     items={[
@@ -259,8 +256,10 @@ export default function RoboWhatsappParaRestaurantePage() {
 
             <BlogSection id="metricas" title="Como saber se o robô de WhatsApp está ajudando">
                 <p>
-                    O objetivo não é aumentar o número de mensagens automáticas. É reduzir o
-                    esforço necessário para o cliente comprar e para a equipe atender.
+                    Compare dois turnos parecidos. Conte uma vez cada conversa em que o cliente tentou
+                    comprar e confira quantas viraram pedidos confirmados. Se 12 de 40 conversas geraram
+                    pedidos, a conversão foi de 30%. Anote onde as demais pararam, por exemplo, no frete,
+                    na escolha do tamanho ou na confirmação.
                 </p>
                 <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white max-sm:[&_td]:p-3 max-sm:[&_th]:p-3">
                     <table className="w-full text-left text-sm">

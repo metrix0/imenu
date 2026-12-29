@@ -2,6 +2,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { faHandshake } from "@fortawesome/free-solid-svg-icons";
 
+import Link from "next/link";
 import BlogArticle, { BlogSection, BlogSteps } from "@/components/common/blog/BlogArticle";
 import { createBlogArticleMetadata, getBlogArticle } from "@/lib/seo/blogArticles";
 
@@ -10,6 +11,7 @@ export const metadata = createBlogArticleMetadata(article);
 
 const sections = [
     { id: "como-participar", label: "Como participar" },
+    { id: "comissao", label: "Exemplo de comissão" },
     { id: "acompanhamento", label: "Como rastreamos suas indicações" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
@@ -17,7 +19,7 @@ const sections = [
 const faq = [
     {
         question: "Quanto recebo por indicação?",
-        answer: "Você recebe 50% de cada pagamento confirmado do iMenu Plus das contas que você indicar, incluindo a primeira assinatura e todas as renovações, sem prazo limite. Ao preço regular de R$ 49,99 por mês, um restaurante que permanece assinante por 12 meses rende cerca de R$ 300 em comissões; 10 restaurantes rendem cerca de R$ 3.000.",
+        answer: "Você recebe 50% de cada pagamento confirmado do iMenu Plus atribuído à sua indicação, inclusive nas renovações. Uma conta que usa apenas o plano gratuito não gera comissão.",
     },
     {
         question: "Quando recebo as comissões?",
@@ -46,7 +48,7 @@ export default function AffiliateProgramPage() {
             takeaways={[
                 "Um link exclusivo para suas indicações",
                 "50% de cada pagamento do iMenu Plus, incluindo renovações",
-                "Cerca de R$ 300 por restaurante assinante ao ano: 10 restaurantes rendem cerca de R$ 3.000",
+                "Um exemplo de cálculo com pagamentos e renovações",
                 "Comissões pagas aos sábados após o dia 10",
             ]}
             sections={sections}
@@ -60,9 +62,23 @@ export default function AffiliateProgramPage() {
                     { title: "Receba comissão", description: "Cada pagamento confirmado do iMenu Plus das contas indicadas gera 50% de comissão para você." },
                 ]} />
                 <p>
-                    Você sabia que <strong>cada restaurante que assina o iMenu Plus por um ano pode te render cerca de R$ 300 em comissões? 10 restaurantes rendem cerca de R$ 3.000!</strong>
+                    Para apresentar o iMenu, mostre como <Link href="/blog/criar-cardapio-com-ia" className="font-semibold text-brand underline">importar um cardápio por foto</Link>{" "}
+                    e deixe o responsável <Link href="/blog/robo-whatsapp-para-restaurante#testar-robo" className="font-semibold text-brand underline">testar o robô com IA</Link>.
+                    Envie seu link de afiliado para o cadastro e informe que você recebe comissão se houver assinatura.
                 </p>
-                <p>O exemplo considera 12 pagamentos mensais confirmados por restaurante ao preço regular de R$ 49,99.</p>
+            </BlogSection>
+
+            <BlogSection id="comissao" title="Quanto rende uma indicação do iMenu Plus?">
+                <p>
+                    Imagine que você indicou dez restaurantes. Se três assinam o Plus por R$ 49,99
+                    e os outros sete continuam no plano gratuito, a comissão do primeiro mês fica
+                    em cerca de <strong>R$ 75</strong>. Se dois renovam no mês seguinte pelo mesmo
+                    valor, entram mais <strong>R$ 50</strong> em comissões, aproximadamente.
+                </p>
+                <p>
+                    A conta é feita sobre os pagamentos confirmados. Uma assinatura com 12 pagamentos
+                    de R$ 49,99 rende cerca de R$ 300 ao longo do ano.
+                </p>
             </BlogSection>
 
             <BlogSection id="acompanhamento" title="Como rastreamos suas indicações">
@@ -76,6 +92,7 @@ export default function AffiliateProgramPage() {
                     Cada pagamento tem um identificador único e entra uma única vez na apuração. A equipe pode
                     conferir a indicação e os pagamentos no histórico.
                 </p>
+                <p><a href={applicationLink} className="font-semibold text-brand underline">Solicitar meu link de afiliado pelo WhatsApp</a></p>
             </BlogSection>
         </BlogArticle>
     );

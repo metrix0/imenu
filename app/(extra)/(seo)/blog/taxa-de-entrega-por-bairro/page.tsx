@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { faTruck } from "@fortawesome/free-solid-svg-icons";
 
 import BlogArticle, {
@@ -18,7 +19,7 @@ export const metadata = createBlogArticleMetadata(article);
 
 const sections = [
     { id: "o-que-e", label: "O que é" },
-    { id: "como-calcular", label: "Como calcular" },
+    { id: "como-calcular", label: "Cálculo e tabela" },
     { id: "bairro-ou-km", label: "Bairro ou KM" },
     { id: "como-configurar", label: "Como configurar" },
     { id: "endereco", label: "Como o endereço é identificado" },
@@ -31,7 +32,7 @@ const faq = [
     {
         question: "Como calcular taxa de entrega por bairro?",
         answer:
-            "Use o custo real de atender cada região como referência: valor pago ao entregador, distância, tempo de deslocamento, retorno, trânsito e dificuldade da rota. Depois agrupe bairros com custos parecidos e revise os valores com os pedidos reais.",
+            "Divida o custo total das entregas no bairro pelo número de entregas no mesmo período. Se 20 entregas custaram R$ 140, a média foi de R$ 7. Ao cobrar R$ 5, o restaurante cobre a diferença de R$ 2 por entrega.",
     },
     {
         question: "É melhor cobrar entrega por bairro ou por quilômetro?",
@@ -61,9 +62,9 @@ export default function TaxaEntregaPorBairroPage() {
             article={article}
             icon={faTruck}
             takeaways={[
-                "Um método prático para definir taxa por bairro sem copiar o concorrente no escuro",
-                "Quando cobrança por bairro faz mais sentido do que cobrança por distância",
-                "Como configurar bairros, prazos e valores no iMenu",
+                "O custo médio de uma entrega por região",
+                "Uma tabela de exemplo com taxas e prazos",
+                "Um roteiro para testar a cobrança no cardápio",
             ]}
             sections={sections}
             faq={faq}
@@ -72,7 +73,8 @@ export default function TaxaEntregaPorBairroPage() {
                 "como-montar-cardapio-delivery",
                 "como-vender-delivery-pelo-whatsapp",
             ]}
-            ctaTitle="Configure sua área de entrega e cobre a taxa certa em cada pedido"
+            signup={{ label: "Criar delivery grátis", shortcut: { id: "como-calcular", label: "Ver cálculo e tabela" } }}
+            ctaTitle="Defina a taxa e o prazo de cada bairro"
         >
             <BlogSection
                 id="o-que-e"
@@ -106,12 +108,15 @@ export default function TaxaEntregaPorBairroPage() {
                 title="Como calcular taxa de entrega por bairro sem perder margem"
             >
                 <p>
-                    O ponto de partida não deve ser apenas o preço do concorrente.
-                    Primeiro, entenda quanto custa atender cada região na prática.
-                    O valor da entrega precisa fazer sentido para o cliente, mas
-                    também precisa evitar que pedidos de bairros caros sejam
-                    subsidiados silenciosamente pelos bairros baratos.
+                    <strong>Custo médio por entrega = custo total das entregas no bairro ÷ número de entregas.</strong>{" "}
+                    Use o mesmo período para os dois valores. Se a corrida já inclui combustível e retorno,
+                    conte o valor da corrida uma vez.
                 </p>
+                <BlogCallout title="Quanto custa cobrar R$ 5 por uma entrega de R$ 7?">
+                    Em 20 entregas por R$ 140, cobrar R$ 5 de cada cliente recupera R$ 100. Os R$ 40 restantes
+                    saem da margem dos pedidos. Antes de oferecer frete grátis, confira se a margem cobre
+                    os R$ 7 inteiros por entrega na <Link href="/ferramentas/calculadora-margem-delivery" className="font-semibold text-brand underline">calculadora de margem do delivery</Link>.
+                </BlogCallout>
                 <BlogSteps
                     items={[
                         {
@@ -142,41 +147,33 @@ export default function TaxaEntregaPorBairroPage() {
                     ]}
                 />
                 <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-                    <table className="w-full min-w-[680px] text-left text-sm">
-                        <thead className="bg-gray-50 text-gray-900">
+                    <table className="w-full text-left text-sm">
+                        <caption className="px-3 py-3 text-left font-semibold text-gray-950 sm:px-4">
+                            Exemplo de tabela de taxas de entrega por bairro
+                        </caption>
+                        <thead className="border-y border-gray-200 bg-gray-50 text-gray-900">
                             <tr>
-                                <th className="px-5 py-4 font-bold">Bairro</th>
-                                <th className="px-5 py-4 font-bold">Tempo estimado</th>
-                                <th className="px-5 py-4 font-bold">Taxa</th>
-                                <th className="px-5 py-4 font-bold">Leitura operacional</th>
+                                <th scope="col" className="p-3 sm:p-4">Bairro</th>
+                                <th scope="col" className="p-3 sm:p-4">Prazo</th>
+                                <th scope="col" className="p-3 sm:p-4">Taxa</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 text-gray-600">
-                            <tr>
-                                <td className="px-5 py-4 font-semibold text-gray-900">Centro</td>
-                                <td className="px-5 py-4">30 min</td>
-                                <td className="px-5 py-4">R$ 4</td>
-                                <td className="px-5 py-4">Rota curta e recorrente</td>
-                            </tr>
-                            <tr>
-                                <td className="px-5 py-4 font-semibold text-gray-900">Jardim Paulista</td>
-                                <td className="px-5 py-4">40 min</td>
-                                <td className="px-5 py-4">R$ 7</td>
-                                <td className="px-5 py-4">Tempo intermediário</td>
-                            </tr>
-                            <tr>
-                                <td className="px-5 py-4 font-semibold text-gray-900">Vila Nova</td>
-                                <td className="px-5 py-4">50 min</td>
-                                <td className="px-5 py-4">R$ 10</td>
-                                <td className="px-5 py-4">Rota mais longa ou difícil</td>
-                            </tr>
+                            {[
+                                ["Centro", "30 min", "R$ 4"],
+                                ["Jardim Paulista", "40 min", "R$ 7"],
+                                ["Vila Nova", "50 min", "R$ 10"],
+                            ].map(([bairro, prazo, taxa]) => (
+                                <tr key={bairro}>
+                                    <th scope="row" className="p-3 font-medium text-gray-900 sm:p-4">{bairro}</th>
+                                    <td className="whitespace-nowrap p-3 sm:p-4">{prazo}</td>
+                                    <td className="whitespace-nowrap p-3 sm:p-4">{taxa}</td>
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 </div>
-                <p>
-                    Os valores acima são apenas um exemplo de estrutura. A taxa certa
-                    depende dos custos e da geografia de cada restaurante.
-                </p>
+                <p>Para montar sua tabela, preencha uma linha por bairro com os custos e tempos da sua operação.</p>
             </BlogSection>
 
             <BlogSection
@@ -213,7 +210,7 @@ export default function TaxaEntregaPorBairroPage() {
                 title="Como configurar taxa de entrega por bairro no iMenu"
             >
                 <p>
-                    No iMenu, a escolha fica em <strong>Tempo e Taxa</strong>. O
+                    No iMenu, a escolha fica em <Link href="/painel/tempo-e-taxa" className="font-semibold text-brand underline">Tempo e Taxa</Link>. O
                     restaurante pode usar <strong>Entrega por KM</strong> ou
                     <strong> Entrega por Bairro</strong>. Ao selecionar o modo por
                     bairro, cada regra recebe as informações necessárias para o

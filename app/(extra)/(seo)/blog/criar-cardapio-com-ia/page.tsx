@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 
 import BlogArticle, {
@@ -28,6 +29,10 @@ const sections = [
 ];
 
 const faq = [
+    {
+        question: "Posso importar um cardápio com IA grátis?",
+        answer: "Sim. Após criar sua conta no iMenu, abra Cardápio, escolha Inteligência Artificial e toque em Scanear cardápio. A importação de fotos, PDFs e links compatíveis está disponível no plano gratuito.",
+    },
     {
         question: "Dá para criar um cardápio digital com inteligência artificial?",
         answer:
@@ -69,9 +74,9 @@ export default function CriarCardapioComIaPage() {
             article={article}
             icon={faWandMagicSparkles}
             takeaways={[
-                "Como importar cardápios com IA usando fotos, PDFs ou links públicos",
-                "Um checklist de qualidade para melhorar a leitura da inteligência artificial",
-                "Os pontos que precisam ser revisados antes de colocar o cardápio no ar",
+                "O formato ideal para importar o seu cardápio",
+                "Um exemplo de revisão de tamanhos e preços",
+                "Uma lista do que testar antes de divulgar o link",
             ]}
             sections={sections}
             faq={faq}
@@ -80,20 +85,14 @@ export default function CriarCardapioComIaPage() {
                 "controle-estoque-cardapio-digital",
                 "como-aumentar-ticket-medio-restaurante",
             ]}
-            ctaTitle="Transforme seu cardápio atual em uma versão digital sem cadastrar tudo do zero"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "passo-a-passo", label: "Ver como importar" } }}
+            ctaTitle="Transforme seu cardápio atual em um link para pedidos"
         >
             <BlogSection id="como-funciona" title="Como funciona um criador de cardápio com IA">
                 <p>
-                    Cadastrar um cardápio do zero é simples quando existem poucos produtos.
-                    O trabalho cresce quando o restaurante já tem dezenas de itens,
-                    categorias, descrições e preços em um arquivo antigo, imagem de designer
-                    ou cardápio impresso.
-                </p>
-                <p>
-                    Um <strong>Scan de cardápio com IA</strong> encurta essa etapa. Em vez de
-                    digitar produto por produto, você envia o material que já possui e deixa
-                    a inteligência artificial identificar a estrutura inicial. Depois, você
-                    revisa o resultado e salva no cardápio digital.
+                    Para transformar seu cardápio impresso em um <strong>cardápio digital com IA</strong>,
+                    fotografe cada página de frente, incluindo os preços. Se já tiver um PDF legível,
+                    envie o arquivo original. Você pode importar até oito arquivos por análise no iMenu grátis.
                 </p>
                 <div className="grid gap-4 md:grid-cols-3">
                     {[
@@ -107,9 +106,10 @@ export default function CriarCardapioComIaPage() {
                         </div>
                     ))}
                 </div>
-                <BlogCallout title="IA acelera o cadastro; ela não elimina a revisão" variant="tip">
-                    Preço errado, produto duplicado ou texto mal lido ainda pode acontecer.
-                    O ganho está em começar com uma estrutura pronta em vez de uma tela vazia.
+                <BlogCallout title="Confira os preços de cada tamanho" variant="tip">
+                    Se o cardápio diz “Açaí 300 ml R$ 15 • 500 ml R$ 21”, confirme se o cliente consegue
+                    escolher as duas opções pelo preço correto. Simule dois copos de 300 ml e um de 500 ml.
+                    O subtotal deve ser R$ 51 antes de adicionais, descontos e entrega.
                 </BlogCallout>
             </BlogSection>
 
@@ -137,7 +137,7 @@ export default function CriarCardapioComIaPage() {
                     câmera do celular ou escolher <strong>Link do cardápio</strong>.
                 </p>
                 <p>
-                    Para importar por link, cole uma página pública que exiba produtos.
+                    Para importar por link, cole a página pública dos produtos. Um link de localização do Google Maps não contém o cardápio.
                     Sites que exigem login, bloqueiam leitura automática ou carregam
                     conteúdo inacessível ao importador podem não funcionar. Para cardápios no
                     iFood, Claude ou ChatGPT, salve uma imagem ou um PDF do cardápio e envie o arquivo.
@@ -149,7 +149,7 @@ export default function CriarCardapioComIaPage() {
                     items={[
                         {
                             title: "Abra o Cardápio no painel",
-                            description: "Entre na área de gerenciamento do cardápio do restaurante e abra o recurso de Scan com IA.",
+                            description: "Em Cardápio, abra Inteligência Artificial e escolha Scanear cardápio.",
                         },
                         {
                             title: "Envie arquivos ou cole o link",
@@ -177,12 +177,12 @@ export default function CriarCardapioComIaPage() {
 
             <BlogSection id="revisao" title="O que revisar antes de publicar o cardápio gerado por IA">
                 <p>
-                    A revisão deve ser rápida, mas não opcional. O cardápio é uma fonte de
-                    preço e composição do pedido; um erro de leitura pode virar cobrança
-                    errada ou dúvida no atendimento.
+                    Compare a primeira e a última linha de cada categoria com o original para detectar cortes.
+                    Depois confira os preços e as opções de cada item. Se o cliente só precisa consultar
+                    o resultado, publique um <Link href="/blog/cardapio-vitrine" className="font-semibold text-brand underline">Cardápio Vitrine</Link>.
                 </p>
                 <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-                    <table className="w-full min-w-[700px] text-left text-sm">
+                    <table className="w-full text-left text-sm">
                         <thead className="bg-gray-50 text-gray-900">
                             <tr>
                                 <th className="px-5 py-4 font-bold">Campo</th>

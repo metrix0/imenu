@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { faBoxesStacked } from "@fortawesome/free-solid-svg-icons";
 
 import BlogArticle, {
@@ -56,9 +57,9 @@ export default function ControleEstoqueCardapioDigitalPage() {
             article={article}
             icon={faBoxesStacked}
             takeaways={[
-                "Uma forma simples de evitar pedidos de produtos que já acabaram",
-                "Critérios para decidir quais itens realmente precisam de estoque contado",
-                "Uma rotina curta para manter quantidade e disponibilidade alinhadas",
+                "Um teste de baixa e reposição de estoque",
+                "Critérios para escolher quais itens contar",
+                "Uma rotina de conferência na troca de turno",
             ]}
             sections={sections}
             faq={faq}
@@ -67,20 +68,15 @@ export default function ControleEstoqueCardapioDigitalPage() {
                 "criar-cardapio-com-ia",
                 "como-vender-delivery-pelo-whatsapp",
             ]}
-            ctaTitle="Mantenha o cardápio alinhado ao que realmente pode ser vendido"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "passo-a-passo", label: "Ver como configurar" } }}
+            ctaTitle="Controle os produtos que podem esgotar no turno"
         >
             <BlogSection id="por-que" title="Estoque no cardápio digital evita vender o que já acabou">
                 <p>
-                    Um dos atritos mais frustrantes no delivery acontece depois que o cliente
-                    já escolheu: ele monta o pedido, envia e só então recebe a mensagem de que
-                    um item acabou. A equipe precisa oferecer troca, recalcular o total e
-                    prolongar uma compra que deveria ser simples.
-                </p>
-                <p>
-                    O <strong>controle de estoque no cardápio digital</strong> reduz esse
-                    problema ao conectar a quantidade disponível à possibilidade de vender.
-                    Quando o saldo termina, o item pode sair de disponibilidade antes que o
-                    próximo cliente tente comprá-lo.
+                    Você preparou 12 fatias de torta, reservou três para uma encomenda e vendeu uma
+                    no balcão. Se essas saídas ainda não foram registradas, comece o delivery com
+                    <strong> 8 unidades disponíveis</strong>. Se já foram descontadas no iMenu,
+                    confira o saldo antes de ajustar para não dar baixa duas vezes.
                 </p>
                 <BlogCallout title="Estoque de cardápio não precisa substituir seu estoque completo" variant="info">
                     O objetivo aqui é controlar disponibilidade de venda por produto. Você
@@ -126,15 +122,18 @@ export default function ControleEstoqueCardapioDigitalPage() {
             </BlogSection>
 
             <BlogSection id="passo-a-passo" title="Como configurar estoque no cardápio">
+                <p>
+                    Abra <Link href="/painel/cardapio" className="font-semibold text-brand underline">Cardápio</Link>{" "}
+                    e escolha a aba Estoque. Comece com um produto vendido por unidade.
+                </p>
                 <BlogChecklist
                     items={[
-                        "Abra Cardápio e entre na aba Estoque",
                         "Localize o produto pela categoria",
                         "Ative o controle de estoque naquele item",
                         "Informe uma quantidade inteira igual às unidades disponíveis",
-                        "Faça um pedido de teste com uma unidade",
-                        "Confirme se o saldo diminuiu depois do pedido",
-                        "Teste também a última unidade para validar a indisponibilidade",
+                        "Se o saldo era 8 e o pedido levou duas unidades, confira se restam 6",
+                        "Ao vender a última unidade, confira se o produto ficou indisponível no cardápio",
+                        "Quando chegar um novo lote, atualize a quantidade e confira se o cliente já consegue pedir",
                         "Defina quem da equipe será responsável por repor a quantidade",
                     ]}
                 />

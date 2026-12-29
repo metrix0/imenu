@@ -12,6 +12,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import Link from "next/link";
 
+import { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
 import RestaurantToolsCta from "@/components/common/restaurant-tools/RestaurantToolsCta";
 import {
     BLOG_ARTICLES,
@@ -40,6 +41,7 @@ type BlogArticleProps = {
     sections: ArticleSectionLink[];
     faq: ArticleFaq[];
     relatedSlugs: string[];
+    signup?: { label: string; shortcut: ArticleSectionLink };
     ctaTitle?: string;
     ctaAction?: React.ReactNode;
     action?: React.ReactNode;
@@ -132,6 +134,7 @@ export default function BlogArticle({
     sections,
     faq,
     relatedSlugs,
+    signup,
     ctaTitle,
     ctaAction,
     action,
@@ -144,6 +147,11 @@ export default function BlogArticle({
     const relatedArticles = relatedSlugs
         .map((slug) => BLOG_ARTICLES.find((candidate) => candidate.slug === slug))
         .filter((candidate): candidate is BlogArticleDefinition => Boolean(candidate));
+    const signupLink = signup && (
+        <FreeMenuSignupLink className="max-sm:w-full max-sm:px-2 max-sm:text-sm">
+            {signup.label}
+        </FreeMenuSignupLink>
+    );
     const relatedTool = RELATED_TOOL_BY_ARTICLE[article.slug];
     const usesQrCodeMesaHero = [
         "cardapio-digital-qr-code-restaurante",
@@ -205,7 +213,7 @@ export default function BlogArticle({
 
             <header className="overflow-hidden border-b border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50/60">
                 <div className={`mx-auto grid max-w-6xl items-center px-6 md:grid-cols-[1.18fr_0.82fr] ${heroMedia ? "gap-6 py-7 md:gap-10 md:py-10" : "gap-10 py-14 md:py-20"}`}>
-                    <div className={heroMedia ? "min-w-0 max-md:[&>*+*]:mt-4 [&>h1]:text-balance" : "min-w-0"}>
+                    <div className={heroMedia ? "min-w-0 max-md:[&>*+*]:mt-4 [&>h1]:text-balance" : signup ? "min-w-0 [&>h1]:text-balance" : "min-w-0"}>
                         <nav aria-label="Navegação estrutural" className="text-sm text-gray-500">
                             <Link href="/blog" className="hover:text-brand hover:underline">Blog</Link>
                             <span aria-hidden="true" className="mx-2">/</span>
@@ -222,7 +230,14 @@ export default function BlogArticle({
                         <p className="mt-6 max-w-3xl text-lg leading-8 text-gray-600">
                             {article.excerpt}
                         </p>
-                        {action && <div className="mt-7">{action}</div>}
+                        {signup ? (
+                            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:justify-center" data-seo-signup="topo">
+                                {signupLink}
+                                <a href={`#${signup.shortcut.id}`} className="font-semibold text-[#b63500] underline underline-offset-4">
+                                    {signup.shortcut.label}
+                                </a>
+                            </div>
+                        ) : action && <div className="mt-7">{action}</div>}
                         <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-500">
                             <span>Por Equipe iMenu</span>
                             <span className="inline-flex items-center gap-2">
@@ -357,7 +372,11 @@ export default function BlogArticle({
 
                     {ctaTitle && (
                         <div className="mt-16">
-                            <RestaurantToolsCta title={ctaTitle} href="/cardapio-digital" action={ctaAction} />
+                            <RestaurantToolsCta
+                                title={ctaTitle}
+                                href="/cardapio-digital"
+                                action={signup ? <div data-seo-signup="final" className="mt-7">{signupLink}</div> : ctaAction}
+                            />
                         </div>
                     )}
                 </div>
