@@ -547,9 +547,11 @@ function InboxMessageMedia({ restaurantId, message, preview, instagram = false, 
 
 type ConversationSelection = { chatId: string } | { orderId: string } | { phone: string };
 
-function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, reconnectWarning, modal, preview, active = true }: {
+function InboxThread({ restaurantId, selection, listContact, listConnected, revision, onChange, onBack, onOpenProfile, reconnectWarning, modal, preview, active = true }: {
     restaurantId: string;
     selection: ConversationSelection;
+    listContact?: WhatsAppInboxContact;
+    listConnected?: boolean;
     revision: number;
     onChange: () => void;
     onBack?: () => void;
@@ -655,7 +657,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     }, [active, verified, preview, plus, result, older, olderRemaining, cache, selectionKey]);
     useEffect(() => { if (!active) setVerified(false); }, [active]);
 
-    const contact = plus === false && !preview ? null : result?.conversation;
+    const pendingContact = !verified && !error && listContact?.chat_id === chatId ? listContact : null;
+    const contact = plus === false && !preview ? null : pendingContact ?? result?.conversation;
+    const connected = result?.connected ?? listConnected;
     async function toggleBlacklist() {
         if (!contact || blockBusy || preview || !verified || !active) return;
         setBlockBusy(true);
@@ -726,7 +730,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
         }
     }
 
-    if (!result || !contact) return (
+    if (!contact) return (
         <div className="flex h-full flex-col px-4 py-4">
             {onBack && (modal
                 ? <Button variant="secondary" iconOnly aria-label="Voltar ao perfil" className="self-start" leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />
@@ -749,9 +753,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     </h2>
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={instagramContact(contact) ? faInstagram : WhatsApp} iconSize={14} className={instagramContact(contact) ? "shrink-0 text-pink-600" : "shrink-0 text-green-600"} /><span className="truncate">{instagramContact(contact) ? "Instagram" : contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                {!instagramContact(contact) && <div className={`hidden shrink-0 items-center md:flex ${contact.human && !contact.blacklisted && result.connected ? "" : "invisible"}`}>
+                {!instagramContact(contact) && <div className={`hidden shrink-0 items-center md:flex ${contact.human && !contact.blacklisted && connected ? "" : "invisible"}`}>
                     <TextButton type="submit" form={formId} name="action" value="resume" className="text-xs font-medium leading-4"
-                        disabled={!verified || composerBusy || !contact.human || contact.blacklisted || !result.connected}
+                        disabled={!verified || composerBusy || !contact.human || contact.blacklisted || !connected}
                         leftIcon={<PanelIcon icon={Bot} iconSize={14} />}>
                         <span className="relative top-px">Devolver ao robô</span>
                     </TextButton>
@@ -778,7 +782,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 {hasOlder && <div className="pb-2 text-center">
                     <Button variant="secondary" loading={loadingOlder} onClick={() => void loadOlder()}>Carregar mensagens anteriores</Button>
                 </div>}
-                {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
+                {!result ? <ListLoader lines={3} /> : history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
                 {history.map((message, index) => {
                     const incoming = message.actor === "customer";
                     const unconfirmed = !incoming && message.send_status === "unconfirmed";
@@ -812,11 +816,11 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     );
                 })}
             </div>
-            <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
+            {result && <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
                 contact={contact} connected={result.connected && verified} onChange={onChange} formId={formId} busy={composerBusy} setBusy={setComposerBusy}
                 onOptimistic={message => { followBottom.current = true; setLocalMessages(current => [...current, { ...message, afterId: newest ?? null }]); }}
                 onSendStatus={(requestId, status) => setLocalMessages(current => current.map(message =>
-                    message.request_id === requestId ? { ...message, send_status: status } : message))} />
+                    message.request_id === requestId ? { ...message, send_status: status } : message))} />}
             <ConfirmModal open={blockOpen} onClose={() => { if (!blockBusy) setBlockOpen(false); }}
                 title={contact.blacklisted ? "Desbloquear número?" : "Bloquear número?"}
                 icon={Ban} variant={contact.blacklisted ? "neutral" : "danger"}
@@ -882,7 +886,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     const [search, setSearch] = useState("");
     const [term, setTerm] = useState("");
     const [unread, setUnread] = useState(false);
-    const [selected, setSelected] = useState<string | null>(sample?.thread.conversation?.chat_id ?? null);
+    const [selected, setSelected] = useState<WhatsAppInboxContact | null>(sample?.thread.conversation ?? null);
     const profile = useInboxCustomerProfile(restaurantId, true);
     const [error, setError] = useState("");
     const [page, setPage] = useState(0);
@@ -1019,13 +1023,13 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                         {list && !list.conversations.length && <InboxEmpty list filtered={Boolean(term || unread)} onConnect={showSetup ? openConnection : undefined} onInstagram={showSetup && instagramEnabled ? openInstagram : undefined} />}
                         {list?.conversations.map(contact => (
                             <div key={contact.chat_id}
-                                className={`relative flex min-w-0 items-center border-b border-[#e2e5e9] panel-border-standard ${selected === contact.chat_id
+                                className={`relative flex min-w-0 items-center border-b border-[#e2e5e9] panel-border-standard ${selected?.chat_id === contact.chat_id
                                     ? "bg-[#fff1ea] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#d93d00]"
                                     : "hover:bg-[#f7f8fa]"}`}>
-                                <button type="button" aria-current={selected === contact.chat_id ? "true" : undefined}
+                                <button type="button" aria-current={selected?.chat_id === contact.chat_id ? "true" : undefined}
                                     aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}${contact.awaiting_handoff ? ", aguardando atendimento" : ""}`}
                                     className="flex min-h-[76px] min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 pr-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-                                    onClick={() => setSelected(contact.chat_id)}>
+                                    onClick={() => setSelected(contact)}>
                                     <span className="relative shrink-0">
                                         <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} size="lg" />
                                         <span className={`absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-white ${instagramContact(contact) ? "text-pink-600" : "text-green-600"}`}><PanelIcon icon={instagramContact(contact) ? faInstagram : WhatsApp} iconSize={15} /></span>
@@ -1070,7 +1074,8 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                         onConnect={openConnection} onInstagram={openInstagram} onBlacklist={() => { if (!preview) setBlacklistOpen(true); }} />
                 </aside>
                 <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>
-                    {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
+                    {selected ? <InboxThread key={selected.chat_id} restaurantId={restaurantId} selection={{ chatId: selected.chat_id }}
+                        listContact={selected} listConnected={list?.connected}
                         revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} reconnectWarning={reconnectWarning} preview={sample?.thread} /> : <InboxEmpty waitingForConnection={showSetup} />}
                 </div>
             </div>
