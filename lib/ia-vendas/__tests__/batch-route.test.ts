@@ -2,8 +2,10 @@ import { POST as queue } from "@/app/api/ia-vendas/analysis/route";
 import { POST as immediate } from "@/app/api/ia-vendas/analysis/test/route";
 import { GET as poll } from "@/app/api/cron/ia-vendas-analysis/route";
 import { authorizeAnalysis } from "../analysis";
+import { beginRun } from "../runs";
 import { runChat } from "../chat";
 import { query } from "@/lib/database/sql";
+jest.mock("../runs", () => ({ beginRun: jest.fn(), finishRun: jest.fn() }));
 jest.mock("../chat", () => ({ runChat: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("../http", () => ({ failure: (e: any) => Response.json({ error: e.message }, { status: e.status || 500 }) }));
@@ -49,10 +51,30 @@ test("polling checks CRON_SECRET independently of the analysis secret", async ()
   (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
   expect((await poll(request("cron-test"))).status).toBe(200);
 });
-test("polling is inert and never resumes paid Batch requests", async () => {
+test("an empty sweep never resumes paid Batch requests", async () => {
+  (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
   const response = await poll(request("cron-test"));
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ processed: [] });
-  expect(query).not.toHaveBeenCalled();
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("INTERVAL '25 days'"));
+  expect(runChat).not.toHaveBeenCalled();
+});
+test("only reserved analyses use the immediate API and report persisted completion", async () => {
+  (query as jest.Mock)
+    .mockResolvedValueOnce({ rows: [{ restaurant_id: id, reason: "refresh" }] })
+    .mockResolvedValueOnce({ rowCount: 1 })
+    .mockResolvedValueOnce({ rows: [{ id }] })
+    .mockResolvedValueOnce({ rows: [{ status: "completed", report_status: "complete" }] });
+  (beginRun as jest.Mock).mockResolvedValueOnce(null);
+  const response = await poll(request("cron-test"));
+  expect(await response.json()).toMatchObject({ processed: [{ restaurant: id, status: "completed" }] });
+  expect(beginRun).toHaveBeenCalledWith(id, id, expect.any(String), "analysis", { automatic: true, reason: "refresh" });
+  expect(runChat).toHaveBeenCalledWith(expect.objectContaining({ restaurant: id, deep: true, immediate: true, reservedRun: true }));
+});
+test("a competing reservation skips inference", async () => {
+  (query as jest.Mock).mockResolvedValueOnce({ rows: [{ restaurant_id: id, reason: "first" }] });
+  (beginRun as jest.Mock).mockResolvedValueOnce({ status: "skipped" });
+  const response = await poll(request("cron-test"));
+  expect(await response.json()).toEqual({ processed: [{ restaurant: id, status: "skipped" }] });
   expect(runChat).not.toHaveBeenCalled();
 });

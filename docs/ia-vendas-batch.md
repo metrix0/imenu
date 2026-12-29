@@ -32,13 +32,15 @@ Returns HTTP 200 with `run_id`, `conversation_id`, `mode: "immediate"`, `status:
 
 This legacy alias calls the same protected immediate entry point. Both routes create proposals for review; publication and application still require owner approval.
 
+## Automatic reports
+
+The hourly `/api/cron/ia-plus-analysis-watch` checks overdue first reports, refreshes and incomplete owner requests. It sends one alert per missed threshold (2, 3, 12 and 13 hours), catching up at the latest threshold. Only the cron secret also starts the automatic sweep after the response. The legacy watch token can only check alerts.
+
+`GET /api/cron/ia-vendas-analysis` runs the same sweep as a daily fallback. Each sweep selects up to two paid restaurants with ten completed orders or an owner request since activation. It rechecks access, report age and active work under the restaurant lock before immediate inference. First reports are due upon eligibility, refreshes 25 days after completion. Automatic attempts are spaced at least four hours apart. The 28-day sales window and seven-day owner cooldown are unchanged.
+
 ## Legacy Batch processing (inactive)
 
-`GET /api/cron/ia-vendas-analysis`, authorized with `Bearer <CRON_SECRET>`.
-
-The endpoint remains inert (`API_ANALYSIS_BATCH_ENABLED = false`) so enabling on-demand inference cannot automatically resume old paid Batch jobs. The checkpoint and polling implementation is retained for compatibility with historical records; new analyses never queue Batch jobs.
-
-Each model round is a separate Batch request to `/v1/responses` with a 24-hour completion window. An analysis can take several rounds, so 24 hours is per round, not a promise for the entire report. Results are matched by `custom_id`. Tools run locally after a completed round, then their complete outputs go into the next Batch round. The last round forces synthesis. There is no automatic fallback to synchronous inference.
+Legacy Batch jobs remain disabled and never resume in either scheduler. Each model round is a separate Batch request to `/v1/responses` with a 24-hour completion window. An analysis can take several rounds, so 24 hours is per round, not a promise for the entire report. Results are matched by `custom_id`. Tools run locally after a completed round, then their complete outputs go into the next Batch round. The last round forces synthesis. There is no automatic fallback to synchronous inference.
 
 `ia_vendas_runs.result.batch` stores private snapshots, input, provider IDs, completed responses and tool results until synthesis. The customer API returns only Batch status/round. Cross-process locks prevent concurrent replay, stable action IDs prevent duplicate proposals, and model usage is recorded once per response. On completion, private processing checkpoints are removed; the structured report, coverage, selected evidence, action links, snapshots and token-cycle diagnostics remain. On provider failure or expiry without usable output, the partial report and prepared proposals remain available.
 

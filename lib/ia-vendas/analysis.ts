@@ -1,7 +1,8 @@
 import { randomUUID, timingSafeEqual } from "crypto";
 import { query, withTransaction } from "@/lib/database/sql";
 import { runChat } from "./chat";
-import { finishRun } from "./runs";
+import { dispatchableAnalysesSql } from "./automaticAnalysis";
+import { beginRun, finishRun } from "./runs";
 import { isUuid } from "./catalog";
 import { failure } from "./http";
 import { SalesError } from "./types";
@@ -63,6 +64,39 @@ export async function processAnalysisBatches() {
   return processed;
 }
 
+const analysisPrompt = "Analise meu restaurante e priorize as melhorias com maior impacto.";
+
+export async function processDueAnalyses() {
+  const { rows } = await query<{ restaurant_id: string; reason: string }>(
+    `${dispatchableAnalysesSql} ORDER BY due_at, restaurant_id LIMIT 2`,
+  );
+  return Promise.all(rows.map(async ({ restaurant_id: restaurant, reason }) => {
+    const run = randomUUID();
+    let reserved = false;
+    try {
+      const conversation = await analysisConversation(restaurant);
+      const existing = await beginRun(restaurant, conversation, run, "analysis", { automatic: true, reason });
+      if (existing) return { restaurant, status: "skipped" };
+      reserved = true;
+      await runChat({
+        restaurant, conversation, run, text: analysisPrompt, attachments: [],
+        deep: true, immediate: true, reservedRun: true, send: () => {},
+      });
+      const { rows: [saved] } = await query(
+        `SELECT status, result->'report'->>'status' AS report_status
+         FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND id=$2`, [restaurant, run],
+      );
+      if (saved?.status !== "completed" || saved.report_status !== "complete")
+        throw new Error("Análise automática incompleta.");
+      return { restaurant, run, status: "completed" };
+    } catch (error) {
+      console.error("[IA_VENDAS_AUTO]", restaurant, run, error);
+      if (reserved) await finishRun(restaurant, run, null, "Não foi possível concluir a análise automática.");
+      return { restaurant, run, status: "failed" };
+    }
+  }));
+}
+
 // Internal on-demand entry point. Both protected routes use immediate inference.
 export async function startAnalysis(request: Request) {
   try {
@@ -77,7 +111,7 @@ export async function startAnalysis(request: Request) {
     let duplicateStatus: string | undefined;
     let duplicateRun: string | undefined;
     await runChat({ restaurant: body.restaurant_id, conversation, run,
-      text: body.text?.trim() || "Analise meu restaurante e priorize as melhorias com maior impacto.",
+      text: body.text?.trim() || analysisPrompt,
       attachments: [], deep: true, immediate: true,
       send: (event, data) => {
         if (event === "error") error = data.message;

@@ -178,3 +178,16 @@ test("queued analyses survive the synchronous stale timeout and don't block cont
   expect(concurrent?.[0]).toContain("$2='analysis'");
   expect(concurrent?.[1]).toEqual(["restaurant", "chat"]);
 });
+
+test("rechecks scheduled eligibility after taking the restaurant lock before any reservation", async () => {
+  await expect(beginRun("restaurant", "conversation", "run", "analysis", { automatic: true }))
+    .resolves.toMatchObject({ status: "skipped" });
+  expect(c.query.mock.calls[0][0]).toContain("pg_advisory_xact_lock");
+  const [sql, args] = c.query.mock.calls.find(([sql]) => sql.includes("eligible WHERE restaurant_id=$1"));
+  expect(args).toEqual(["restaurant"]);
+  expect(sql).toContain("imenu_plus_has_access");
+  expect(sql).toContain("INTERVAL '25 days'");
+  expect(sql).toContain("OFFSET 9");
+  expect(sql).toContain("INTERVAL '4 hours'");
+  expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(false);
+});
