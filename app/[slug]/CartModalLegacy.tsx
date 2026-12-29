@@ -216,8 +216,8 @@ function CartSuggestions({ items, onSelect }: { items: Item[]; onSelect: (item: 
                     {canGoForward && (
                         <div className="absolute top-0 right-0 h-28 w-10 rounded-r-xl md:h-40" style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }} />
                     )}
-                    <GalleryArrow compact direction={-1} label="Sugestão anterior" disabled={!canGoBack} onClick={() => move(-1)} />
-                    <GalleryArrow compact direction={1} label="Próxima sugestão" disabled={!canGoForward} onClick={() => move(1)} />
+                    <GalleryArrow direction={-1} label="Sugestão anterior" disabled={!canGoBack} onClick={() => move(-1)} />
+                    <GalleryArrow direction={1} label="Próxima sugestão" disabled={!canGoForward} onClick={() => move(1)} />
                 </div>
             </div>
         </div>
