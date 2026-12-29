@@ -7,8 +7,6 @@ type Props = {
     enabled: boolean;
 };
 
-const PICKUP_LABEL_TEXT = "Retirar pedido no balcão";
-
 export default function PickupAvailabilityGuard({ enabled }: Props) {
     useEffect(() => {
         if (enabled) return;
@@ -23,15 +21,9 @@ export default function PickupAvailabilityGuard({ enabled }: Props) {
         checkout.setField?.("delivery_time_minutes", null);
 
         const hidePickupOption = () => {
-            document.querySelectorAll("label").forEach((label) => {
-                if (
-                    label.textContent
-                        ?.replace(/\s+/g, " ")
-                        .includes(PICKUP_LABEL_TEXT)
-                ) {
-                    label.style.display = "none";
-                    label.setAttribute("aria-hidden", "true");
-                }
+            document.querySelectorAll<HTMLLabelElement>('label[data-ui="checkout-pickup"]').forEach((label) => {
+                label.style.display = "none";
+                label.setAttribute("aria-hidden", "true");
             });
         };
 

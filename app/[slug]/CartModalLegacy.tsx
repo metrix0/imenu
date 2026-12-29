@@ -337,14 +337,25 @@ export default function CartModal({
         }
     }, [scheduledOptionsKey, scheduled_for, mustSchedule, isTableOrder, allowFutureScheduling, preorderOnly, showOptionalSchedule]);
 
+    const pickupAddressStart = [
+        [restaurantAddress?.street, restaurantAddress?.number].filter(Boolean).join(", "),
+        restaurantAddress?.neighborhood,
+    ].filter(Boolean);
     const formattedRestaurantAddress = restaurantAddress
         ? [
-            [restaurantAddress.street, restaurantAddress.number].filter(Boolean).join(", "),
-            restaurantAddress.neighborhood,
+            ...pickupAddressStart,
             [restaurantAddress.city, restaurantAddress.state].filter(Boolean).join(" - "),
             restaurantAddress.cep ? `CEP ${restaurantAddress.cep}` : null,
         ].filter(Boolean).join(" • ")
         : "";
+    const pickupCep = String(restaurantAddress?.cep ?? "").replace(/^(\d{5})(\d{3})$/, "$1-$2");
+    const pickupAddress = !isPickup && pickupAddressStart.length
+        ? pickupAddressStart.join(" · ")
+        : [
+            ...pickupAddressStart,
+            [restaurantAddress?.city, restaurantAddress?.state].filter(Boolean).join(" – "),
+            pickupCep && `CEP ${pickupCep}`,
+        ].filter(Boolean).join(" · ");
 
     const deliveryAddress = useCheckoutDeliveryAddress({
         store: useCheckoutStore, restaurant, neighborhoodDeliveryRules, smallCityMode,
@@ -976,23 +987,23 @@ export default function CartModal({
                         </div>
                     )}
                     {!deliveryDisabled && pickupAvailable && (hasRestaurantAddress || missingDeliveryOrigin) && (
-                        <label className={`mb-5 flex items-center gap-3 rounded-xl border p-4 transition-colors cursor-pointer ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-accent-soft,#f144000d)]" : "border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] hover:border-[var(--im-menu-border,#d1d5db)]"}`}>
+                        <label data-ui="checkout-pickup" className="mb-4 flex cursor-pointer items-center gap-3 py-2">
                             <input
                                 type="checkbox"
                                 checked={isPickup}
                                 onChange={(event) => handlePickupChange(event.target.checked)}
-                                className="sr-only"
+                                className="peer sr-only"
                             />
                             <span
                                 aria-hidden="true"
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)]" : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-surface,#fff)]"}`}
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--im-menu-action,#f14400)] ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)]" : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-surface,#fff)]"}`}
                             >
                                 {isPickup && <FontAwesomeIcon icon={icons.faCheck} className="text-[11px] text-white" />}
                             </span>
                             <span className="flex min-w-0 flex-col">
-                                <span className="font-semibold text-md 2xl:text-lg">Retirar pedido no balcão</span>
-                                {formattedRestaurantAddress && (
-                                    <span className="mt-1 text-sm text-[var(--im-menu-muted,#6b7280)] 2xl:text-base">{formattedRestaurantAddress}</span>
+                                <span className="font-semibold text-md 2xl:text-lg">Retirar no balcão</span>
+                                {pickupAddress && (
+                                    <span className="mt-1 text-sm text-[var(--im-menu-muted,#6b7280)] 2xl:text-base">{pickupAddress}</span>
                                 )}
                             </span>
                         </label>
