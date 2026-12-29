@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
     ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
@@ -28,14 +28,15 @@ import { confirmPlusFeatureTrial, crmRequest } from "@/lib/api/crm";
 import { supabase } from "@/lib/database/supabaseClient";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { AUTOMATION_KINDS, AUTOMATION_LABELS, type AutomationKind, type AutomationSettings } from "@/lib/services/crmRules";
+import { createPlusSetupTracker, type SetupExit, type SetupStage } from "@/lib/analytics/plusSetup";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 const CHECKOUT_STEPS = [
-    { title: "Obrigado pela compra!", description: "Seu iMenu Plus está ativo! Configure seus novos recursos em poucos passos." },
-    { title: "Marketing WhatsApp", description: "Você pode personalizar as mensagens na aba Marketing." },
-    { title: "Robô WhatsApp", description: "Escolha como o robô pode ajudar no atendimento aos seus clientes." },
-    { title: "Seu cardápio", description: "Configure a aparência e as recomendações de produtos." },
-    { title: "Explore seu iMenu Plus", description: "Conheça estes recursos e muito mais..." },
+    { id: "welcome", title: "Obrigado pela compra!", description: "Seu iMenu Plus está ativo! Configure seus novos recursos em poucos passos." },
+    { id: "marketing", title: "Marketing WhatsApp", description: "Você pode personalizar as mensagens na aba Marketing." },
+    { id: "bot", title: "Robô WhatsApp", description: "Escolha como o robô pode ajudar no atendimento aos seus clientes." },
+    { id: "menu", title: "Seu cardápio", description: "Configure a aparência e as recomendações de produtos." },
+    { id: "explore", title: "Explore seu iMenu Plus", description: "Conheça estes recursos e muito mais..." },
 ] as const;
 const FINAL_STEP = CHECKOUT_STEPS.length - 1;
 
@@ -177,12 +178,13 @@ async function saveSetting(id: string, key: keyof Values, value: Values[keyof Va
 
 type IMenuPlusSetupProps = {
     restaurantId: string | null;
-    onClose: () => void;
+    onClose: (outcome: SetupExit) => void;
+    exitRef: RefObject<((outcome: SetupExit) => void) | null>;
     onSavingChange: (saving: boolean) => void;
     onLayoutChange: (layout: "default" | "marketing" | "personalize" | "explore") => void;
 };
 
-export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, onLayoutChange }: IMenuPlusSetupProps) {
+export default function IMenuPlusSetup({ restaurantId, onClose, exitRef, onSavingChange, onLayoutChange }: IMenuPlusSetupProps) {
     const [{ step, reverse, animate }, setNavigation] = useState<{ step: Step; reverse: boolean; animate: boolean }>({
         step: 0, reverse: false, animate: false,
     });
@@ -193,6 +195,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
     const [attempt, setAttempt] = useState(0);
     const [setup, setSetup] = useState<Setup | null>(null);
     const [loadError, setLoadError] = useState("");
+    const [tracker] = useState(() => createPlusSetupTracker(restaurantId));
     const persisted = useRef<Partial<Values>>({});
     const heading = useRef<HTMLHeadingElement>(null);
 
@@ -281,14 +284,28 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
     const current = step === "phone" ? PHONE_STEP : CHECKOUT_STEPS[step];
     const digits = phone.replace(/\D/g, "");
     const loading = Boolean(restaurantId && !setup && !loadError);
+    const stage: SetupStage = step === "phone" ? "phone" : CHECKOUT_STEPS[step].id;
+    useLayoutEffect(() => {
+        exitRef.current = outcome => tracker.finish(outcome, stage);
+        if (stage === "welcome") tracker.capture("opened", stage);
+        // A pending Marketing screen may be replaced by the phone step.
+        if (stage !== "marketing" || !loading) tracker.capture("step_viewed", stage);
+        return () => { exitRef.current = null; };
+    }, [exitRef, tracker, stage, loading]);
+
+    const keepPhone = () => {
+        tracker.capture("phone_kept", "phone");
+        move(1);
+    };
     const confirmPhone = async () => {
         if (!restaurantId || savingPhone || digits.length !== 11) return;
-        if (digits === setup?.sharedPhone) { move(1); return; }
+        if (digits === setup?.sharedPhone) { keepPhone(); return; }
         setSavingPhone(true);
         onSavingChange(true);
         setPhoneError("");
         try {
             await saveResponsiblePhone(restaurantId, digits);
+            tracker.capture("phone_changed", "phone");
             setPhoneUpdated(true);
             move(1);
         } catch {
@@ -302,7 +319,8 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
     const reviewingMarketing = step === 1 ? setup?.marketingReview : null;
 
     const advance = () => {
-        if (final) { onClose(); return; }
+        if (final) { onClose("completed"); return; }
+        if (step === 0) tracker.capture("started", "welcome");
         if (step === "phone") { void confirmPhone(); return; }
         if (setup && reviewingMarketing) {
             // An explicit off choice must persist even for a rule that had no saved value.
@@ -367,7 +385,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             <p id="plus-phone-hint" className="mt-[7px] text-pretty text-sm text-[#626973]">
                                 O número da loja continua o mesmo para os clientes.
                             </p>
-                            <button type="button" disabled={savingPhone} onClick={() => move(1)}
+                            <button type="button" disabled={savingPhone} onClick={keepPhone}
                                 className="mt-3.5 min-h-10 cursor-pointer text-left text-sm font-medium text-[#545b66] underline underline-offset-[3px] disabled:opacity-50">
                                 Manter o número da loja <span className="whitespace-nowrap">{formatPhone(setup.sharedPhone, "phone")}</span>
                             </button>
@@ -460,7 +478,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white px-4 py-4 sm:gap-3 sm:px-8">
                     {step === 0 ? (
-                        <Button type="button" variant="secondary" onClick={onClose}>Configurar depois</Button>
+                        <Button type="button" variant="secondary" onClick={() => onClose("deferred")}>Configurar depois</Button>
                     ) : (
                         <Button type="button" variant="secondary" disabled={savingPhone} onClick={() => move(-1)}
                             leftIcon={<ArrowLeft size={16} aria-hidden="true" />}>Voltar</Button>

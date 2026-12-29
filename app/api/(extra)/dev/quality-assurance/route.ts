@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query } from "@/lib/database/sql";
+import { getPlusSetupReport } from "@/lib/dev/plusSetup";
 import { parseQualityAssuranceRange } from "@/lib/dev/qualityAssuranceRange";
 
 export const runtime = "nodejs";
@@ -103,6 +104,11 @@ export async function GET(request: Request) {
         const params = new URL(request.url).searchParams;
         const range = parseQualityAssuranceRange(params);
         if (!range) return NextResponse.json({ error: "Período inválido." }, { status: 400 });
+        if (params.get("section") === "plus-setup") {
+            return NextResponse.json(await getPlusSetupReport(range.startAt, range.endAt), {
+                headers: { "Cache-Control": "no-store" },
+            });
+        }
         const pageParam = params.get("page") || "0";
         if (!/^\d+$/.test(pageParam) || Number(pageParam) > 10000) {
             return NextResponse.json({ error: "Página inválida." }, { status: 400 });
