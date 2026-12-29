@@ -194,13 +194,12 @@ const difference = (current: number | null | undefined, previous: number | null 
     return { change: (current - previous) / previous * 100 };
 };
 
-export function ProductChurnCard({ metric, previous, paid = false, title = "Churn", periodLabel, showPreviousRate = false }: {
+export function ProductChurnCard({ metric, previous, paid = false, title = "Churn", periodLabel }: {
     metric: ProductChurn;
     previous?: ProductChurn;
     paid?: boolean;
     title?: string;
     periodLabel?: string;
-    showPreviousRate?: boolean;
 }) {
     const lost = formatCount(metric.churnedUsers);
     const retained = formatCount(metric.churnBase - metric.churnedUsers);
@@ -210,15 +209,13 @@ export function ProductChurnCard({ metric, previous, paid = false, title = "Chur
             : `${formatCount(metric.churnBase)} pagantes no início · ${lost} perdas`
         : `${retained} ativos · ${lost} abandonados`;
     const previousRate = previous?.churn;
-    const comparison = showPreviousRate
-        ? metric.churn !== null && previousRate != null
-            ? { change: metric.churn - previousRate, changeLabel: `Anterior ${formatRatio(previousRate)}` }
-            : {}
+    const comparison = periodLabel && (previousRate == null || previousRate === 0)
+        ? {}
         : previousRate == null
             ? difference(metric.churnedUsers, previous?.churnedUsers)
             : difference(metric.churn, previousRate, true);
-    const previousInfo = showPreviousRate && previous && previousRate != null
-        ? ` No período anterior, a taxa foi de ${formatRatio(previousRate)} (${formatCount(previous.churnedUsers)} de ${formatCount(previous.churnBase)} pagantes).`
+    const previousInfo = periodLabel && previous && previousRate != null
+        ? ` Nos 30 dias anteriores, a taxa foi de ${formatRatio(previousRate)} (${formatCount(previous.churnedUsers)} de ${formatCount(previous.churnBase)} pagantes).`
         : "";
     return <MetricCard inlineChange truncateTitle title={title}
         value={metric.churn === null ? "—" : formatRatio(metric.churn)}

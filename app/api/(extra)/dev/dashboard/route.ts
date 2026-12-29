@@ -311,7 +311,7 @@ function conversion(current: number | null, previous: number | null): number | n
 }
 
 async function loadPlusChurn30d(startAt: number, now: number) {
-    const previousStart = startAt - (now - startAt);
+    const previousStart = startAt - 30 * DAY_MS;
     const startIso = new Date(startAt).toISOString();
     const [current, previous] = await Promise.all([
         query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [startIso, new Date(now).toISOString()]),

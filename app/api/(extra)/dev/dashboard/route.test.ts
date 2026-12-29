@@ -93,7 +93,7 @@ test("The headline Plus churn uses the latest two 30-day windows regardless of t
                 if (params?.[1] === "2026-12-19T15:00:00.000Z") {
                     return { rows: [{ product_key: "ia_plus", buyers: 3, churn_base: "25", churned_users: "5" }] };
                 }
-                if (params?.[1] === "2026-11-20T03:00:00.000Z") {
+                if (params?.[0] === "2026-10-21T03:00:00.000Z" && params?.[1] === "2026-11-20T03:00:00.000Z") {
                     return { rows: [{ product_key: "ia_plus", buyers: 2, churn_base: 20, churned_users: 2 }] };
                 }
             }
@@ -118,7 +118,7 @@ test("The headline Plus churn uses the latest two 30-day windows regardless of t
         const bounds = mockQuery.mock.calls.filter(([sql]) => sql.includes("WITH paid_addons AS")).map(([, params]) => params);
         expect(bounds).toEqual(expect.arrayContaining([
             ["2026-11-20T03:00:00.000Z", "2026-12-19T15:00:00.000Z"],
-            ["2026-10-21T15:00:00.000Z", "2026-11-20T03:00:00.000Z"],
+            ["2026-10-21T03:00:00.000Z", "2026-11-20T03:00:00.000Z"],
         ]));
     } finally {
         clock.mockRestore();
