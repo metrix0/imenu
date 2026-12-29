@@ -16,6 +16,7 @@ import {
 import { LIMITS } from "./config";
 import { requireApplicationAccess } from "./access";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { recordPlusFeatureTrials, type PlusTrialFeature } from "@/lib/addons/featureTrials";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { AUTOMATION_KINDS, readAutomationSettings } from "@/lib/services/crmRules";
 import { automationOffers } from "@/lib/services/crmAutomations";
@@ -450,6 +451,7 @@ export async function apply(restaurant: string, id: string): Promise<Action> {
   }
 }
 async function mutateOperations(c: PoolClient, restaurant: string, operations: Operation[], undo: boolean) {
+  const trials = new Set<PlusTrialFeature>();
   for (const original of operations) {
     const current = await row(c, restaurant, original.entity, original.id),
       expected = undo ? original.after : original.before;
@@ -504,12 +506,19 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
       });
     }
     const updated = normalizeNumbers(op.entity, await write(c, restaurant, op));
-    if (!undo)
+    if (!undo) {
       original.after = updated
         ? original.kind === "update"
           ? selectFields(updated, Object.keys(original.values))
           : updated
         : null;
+      if (updated && op.kind !== "delete") {
+        if (op.entity === "automatic_upsell" && op.values.enabled === true) trials.add("automatic_upsell");
+        if (op.entity === "restaurants" && (op.values.dark_menu_enabled === true || op.values.menu_brand_color)) {
+          trials.add("dark_menu");
+        }
+      }
+    }
   }
   if (
     Number(
@@ -522,6 +531,7 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
     ) > 5
   )
     throw new SalesError("O carrinho permite até cinco upsells.");
+  return [...trials];
 }
 function reviewResultStatus(action: Action) {
   const statuses = action.operations.map(op => operationReviewStatus(action, op));
@@ -580,9 +590,10 @@ export async function reviewOperation(restaurant: string, id: string, command: "
     await requireApplicationAccess(restaurant, action.conversation_id, c);
     const baseline = await proposalBaseline(c, restaurant, action);
     const candidate = structuredClone(op);
+    let trials: PlusTrialFeature[];
     await c.query("SAVEPOINT ia_operation_review");
     try {
-      await mutateOperations(c, restaurant, [candidate], false);
+      trials = await mutateOperations(c, restaurant, [candidate], false);
     } catch (error) {
       await c.query("ROLLBACK TO SAVEPOINT ia_operation_review");
       await c.query("RELEASE SAVEPOINT ia_operation_review");
@@ -594,15 +605,16 @@ export async function reviewOperation(restaurant: string, id: string, command: "
     await c.query("RELEASE SAVEPOINT ia_operation_review");
     Object.assign(op, candidate);
     markApplied(action, [op]);
-    return { action: await saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, "apply") };
+    return { action: await saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, "apply"), trials };
   });
   if ("failure" in result) throw result.failure;
+  if (result.trials?.length) await recordPlusFeatureTrials(restaurant, result.trials);
   return result.action!;
 }
 export async function execute(restaurant: string, id: string, undo: boolean): Promise<Action> {
-  return withTransaction(async (c) => {
+  const result = await withTransaction(async (c) => {
     const action = await lockAction(c, restaurant, id);
-    if (action.status === (undo ? "undone" : "applied")) return action;
+    if (action.status === (undo ? "undone" : "applied")) return { action, trials: [] };
     const individual = supportsIndividualReview(action);
     const partialUndo = undo && individual && ["pending", "failed", "conflict"].includes(action.status) && action.operations.some(op => op.review_status === "applied");
     if ((!partialUndo && action.status !== (undo ? "applied" : "applying")) || !action.operations.length)
@@ -612,12 +624,14 @@ export async function execute(restaurant: string, id: string, undo: boolean): Pr
     const selected = individual ? action.operations.filter(op => operationReviewStatus(action, op) === (undo ? "applied" : "pending")) : action.operations;
     const operations = undo ? [...selected].reverse().sort((a,b) => (b.review_order ?? 0) - (a.review_order ?? 0)) : selected;
     if (!operations.length) throw new SalesError("Nenhuma alteração disponível.", 409);
-    await mutateOperations(c, restaurant, operations, undo);
+    const trials = await mutateOperations(c, restaurant, operations, undo);
     if (individual) {
       if (undo) for (const op of operations) op.review_status = "undone";
       else markApplied(action, operations);
-      return saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, undo ? "undo" : "apply");
     }
-    return saveReview(c, restaurant, id, action, undo ? "undone" : "applied", baseline, undo ? "undo" : "apply");
+    const status = individual ? reviewResultStatus(action) : undo ? "undone" : "applied";
+    return { action: await saveReview(c, restaurant, id, action, status, baseline, undo ? "undo" : "apply"), trials };
   });
+  if (result.trials.length) await recordPlusFeatureTrials(restaurant, result.trials);
+  return result.action;
 }

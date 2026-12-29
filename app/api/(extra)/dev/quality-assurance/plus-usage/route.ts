@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 import { dashboardUsageSql, measuredFeatures, profileUsageSql, type DashboardUsageRow } from "@/lib/dev/plusUsage";
 import { normalizeMenuBrandColor } from "@/lib/menu/brandColor";
+import { getPlusFeatureTrials } from "@/lib/addons/featureTrials";
 import { getSentPlusActivationBlasts } from "@/lib/dev/plusActivationBlast";
 
 export async function GET(request: Request) {
@@ -18,7 +19,11 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: "Restaurante inválido." }, { status: 400 });
         }
         const { rows } = await query<DashboardUsageRow>(restaurantId ? profileUsageSql : dashboardUsageSql, [restaurantId ? [restaurantId] : null]);
-        const sentBlasts = await getSentPlusActivationBlasts(rows.map(row => row.id));
+        const ids = rows.map(row => row.id);
+        const [sentBlasts, trials] = await Promise.all([
+            getSentPlusActivationBlasts(ids),
+            getPlusFeatureTrials(ids),
+        ]);
         return NextResponse.json({ restaurants: rows.map(row => {
             const darkTheme = Number(row.dark_menu) > 0;
             const customColor = normalizeMenuBrandColor(row.menu_brand_color) !== null;
@@ -33,6 +38,7 @@ export async function GET(request: Request) {
                 ready: { marketing: row.marketing_ready, whatsapp_ai: row.bot_ready, order_notifications: row.notifications_ready },
                 salesEngagement: { views: Number(row.sales_views), messages: Number(row.sales_messages), applied: Number(row.sales_applied) },
                 menuAppearance: { darkTheme, customColor },
+                firstTrials: trials.get(row.id) ?? {},
                 usage: {
                     ...Object.fromEntries(measuredFeatures.map(key => [key, row[key] === null ? null : Number(row[key])])),
                     dark_menu: Number(darkTheme || customColor),

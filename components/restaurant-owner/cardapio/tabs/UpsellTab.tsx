@@ -5,6 +5,7 @@ import { menuImageVariantUrl } from "@/lib/menu/itemImages";
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
+import { confirmPlusFeatureTrial } from "@/lib/api/crm";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
@@ -118,7 +119,10 @@ export default function UpsellTab({ restaurantId, items }: Props) {
             }
             setAutomaticError("Não foi possível salvar. Tente novamente.");
         }
-        else setAutomaticEnabled(next);
+        else {
+            setAutomaticEnabled(next);
+            if (next) await confirmPlusFeatureTrial(restaurantId, { feature: "automatic_upsell" });
+        }
         setAutomaticSaving(false);
     };
 

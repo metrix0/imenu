@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { recordPlusFeatureTrials } from "@/lib/addons/featureTrials";
 import { query } from "@/lib/database/sql";
 
 export const runtime = "nodejs";
@@ -40,6 +41,7 @@ export async function PATCH(request: Request) {
         if (!rows.length) {
             return NextResponse.json({ error: "Restaurante não encontrado." }, { status: 404 });
         }
+        if (rows[0].dark_menu_enabled) await recordPlusFeatureTrials(restaurantId, ["dark_menu"]);
         return NextResponse.json(
             { enabled: rows[0].dark_menu_enabled },
             { headers: { "Cache-Control": "no-store" } },

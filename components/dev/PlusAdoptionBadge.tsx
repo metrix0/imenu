@@ -1,7 +1,7 @@
 "use client";
 
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
-import { formatCount } from "@/lib/dev/dashboardFormat";
+import { formatCount, formatDateTime } from "@/lib/dev/dashboardFormat";
 import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
 import type { SentPlusActivationBlast } from "@/lib/dev/plusActivationBlast";
@@ -20,6 +20,7 @@ export type PlusUsageRestaurant = {
     ready?: Partial<Record<Feature, boolean>>;
     salesEngagement?: { views: number; messages: number; applied: number };
     menuAppearance?: { darkTheme: boolean; customColor: boolean };
+    firstTrials?: Partial<Record<Feature, string>>;
 };
 const usageUnits: Partial<Record<Feature, [singular: string, plural: string]>> = {
     marketing: ["mensagem de marketing enviada", "mensagens de marketing enviadas"],
@@ -45,11 +46,12 @@ export function PlusAdoptionBadge({ restaurant, showOnClick = false }: { restaur
     const score = adoption(restaurant);
     const rows = features.flatMap(feature => {
         const count = restaurant.usage[feature.id];
-        if (count == null && !(feature.id === "nfce" && count === null)) return [];
+        const firstTrial = restaurant.firstTrials?.[feature.id];
+        if (count == null && !firstTrial && !(feature.id === "nfce" && count === null)) return [];
         const used = count != null && count > 0;
         // Enabled settings have no event count. Keep them after measured activity.
-        const rank = count == null ? -2 : !used ? -1 : settings.has(feature.id) ? 0 : count;
-        return [{ ...feature, count, used, rank }];
+        const rank = used ? (settings.has(feature.id) ? 0 : count) : firstTrial ? -1 : count != null ? -2 : -3;
+        return [{ ...feature, count, used, rank, firstTrial }];
     }).sort((a, b) => b.rank - a.rank);
     const sales = restaurant.salesEngagement;
     const appearance = restaurant.menuAppearance;
@@ -61,9 +63,9 @@ export function PlusAdoptionBadge({ restaurant, showOnClick = false }: { restaur
                     {score.used} de {score.total} recursos mensuráveis usados
                 </p>
                 <ul className="divide-y divide-white/10">
-                    {rows.map(({ id, title, count, used }) => {
+                    {rows.map(({ id, title, count, used, firstTrial }) => {
                         const units = usageUnits[id];
-                        const status = used ? "Usado" : count === null ? "Sem emissor" : "Não usado";
+                        const status = used ? "Usado" : firstTrial ? "Já testado" : count === null ? "Sem emissor" : "Não usado";
                         return <li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-1">
                             <div>
                                 <p className="font-medium">{title}</p>
@@ -79,6 +81,7 @@ export function PlusAdoptionBadge({ restaurant, showOnClick = false }: { restaur
                                     {appearance?.customColor && " · cor personalizada"}
                                 </p>}
                                 {id === "menu_watermark" && used && <p className="text-white/80">Marca d’água removida</p>}
+                                {firstTrial && <p className="text-white/80">Primeiro teste registrado · {formatDateTime(firstTrial)}</p>}
                             </div>
                             <span className={used ? "whitespace-nowrap font-medium text-emerald-200" : "whitespace-nowrap text-white/80"}>{status}</span>
                         </li>;

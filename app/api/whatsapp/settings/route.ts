@@ -1,4 +1,5 @@
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { recordPlusFeatureTrials } from "@/lib/addons/featureTrials";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -218,6 +219,7 @@ export async function PATCH(request: NextRequest) {
                     await applyWhatsAppPhoneNotifications(restaurantId, client);
                 });
             } else await query(sql, params);
+            if (settings.ai_enabled === true) await recordPlusFeatureTrials(restaurantId, ["whatsapp_ai"]);
             return NextResponse.json({ok:true});
         }
         const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";

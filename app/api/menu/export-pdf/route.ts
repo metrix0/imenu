@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { recordPlusFeatureTrials } from "@/lib/addons/featureTrials";
 import { buildPrintableMenuPdf, type PrintableMenuCategory } from "@/lib/menu/printPdf";
 
 export const runtime = "nodejs";
@@ -66,6 +67,7 @@ export async function GET(request: Request) {
             restaurantName: restaurant.name || "Restaurante",
             categories: [...grouped.values()],
         });
+        await recordPlusFeatureTrials(restaurantId, ["menu_pdf"]);
         const filename = (restaurant.url_slug || "cardapio").replace(/[^a-zA-Z0-9_-]/g, "-");
         return new Response(new Uint8Array(pdf), {
             status: 200,

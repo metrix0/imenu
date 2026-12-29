@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { recordPlusFeatureTrials } from "@/lib/addons/featureTrials";
 import { buildOrdersWorkbook, type ExportOrder, type ExportOrderItem } from "@/lib/analytics/ordersWorkbook";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
@@ -75,6 +76,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         }
 
         const workbook = buildOrdersWorkbook(orders, items, includeCustomer);
+        await recordPlusFeatureTrials(id, ["orders_export"]);
         return new Response(new Uint8Array(workbook), {
             headers: {
                 ...HEADERS,

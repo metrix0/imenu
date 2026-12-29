@@ -20,7 +20,7 @@ import SaveStatus from "@/components/ui/SaveStatus";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_WHATSAPP_ORDERING, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { DEFAULT_MENU_BRAND_COLOR, normalizeMenuBrandColor } from "@/lib/menu/brandColor";
-import { crmRequest } from "@/lib/api/crm";
+import { confirmPlusFeatureTrial, crmRequest } from "@/lib/api/crm";
 import { supabase } from "@/lib/database/supabaseClient";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { AUTOMATION_KINDS, AUTOMATION_LABELS, type AutomationKind, type AutomationSettings } from "@/lib/services/crmRules";
@@ -136,6 +136,7 @@ async function saveSetting(id: string, key: keyof Values, value: Values[keyof Va
             { onConflict: "restaurant_id" },
         );
         if (error) throw new Error("Não foi possível salvar o Upsell Automático.");
+        if (enabled) await confirmPlusFeatureTrial(id, { feature: "automatic_upsell" });
         return;
     }
     if (key === "menuOrdering") {
