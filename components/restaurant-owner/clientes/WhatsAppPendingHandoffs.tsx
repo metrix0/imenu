@@ -61,12 +61,9 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
     const count = handoffs?.length;
     return (
         <section ref={section} aria-labelledby="pending-handoffs" className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-            <div>
-                <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                    Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
-                </h2>
-                <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">Responda aos clientes que aguardam atendimento humano pelo WhatsApp.</p>
-            </div>
+            <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
+            </h2>
             {error && <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-red-700">Não foi possível atualizar os atendimentos.</p>
                 <Button variant="secondary" onClick={refresh}>Tentar novamente</Button>
@@ -76,7 +73,9 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
                 loading={!handoffs && !error}
                 emptyMessage={handoffs && connected !== false ? "Nenhum cliente aguardando atendimento no momento." : null}
                 bodyNotice={connected === false ? (
-                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+                    <div className={`flex items-center justify-center text-center ${count === 0
+                        ? "min-h-32 flex-col gap-3"
+                        : "flex-wrap gap-x-4 gap-y-2"}`}>
                         <span className="panel-text-secondary">Seu WhatsApp não está conectado.</span>
                         <Button type="button" variant="primary" leftIcon={<WhatsAppButtonIcon />}
                             onClick={() => router.push("/painel/robo-whatsapp")}>
