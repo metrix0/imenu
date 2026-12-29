@@ -1,3 +1,5 @@
+import { fetchCoordinates } from "@/lib/api/geocodingBase";
+import { lookupCnefe } from "@/lib/delivery/cnefe";
 import { metrics, window28 } from "./data";
 import { randomUUID } from "crypto";
 import type { PoolClient } from "pg";
@@ -140,7 +142,7 @@ const selectFields = (r: Data, names: string[]) =>
   Object.fromEntries(names.map((k) => [k, k === "automations" && r[k]
     ? readAutomationSettings(r[k]) : r[k] ?? null]));
 const parameter = (e: string, k: string, v: any) =>
-  (v !== null || (k !== "availability_schedule" && k !== "vacation_period")) && fields(e)[k]?.type === "jsonb"
+  (v !== null || (k !== "availability_schedule" && k !== "vacation_period" && k !== "preorder_availability_json" && k !== "address")) && fields(e)[k]?.type === "jsonb"
     ? JSON.stringify(v) : v;
 async function requireMenuAppearanceAccess(c: PoolClient, restaurant: string, entity: string, values: Data) {
   if (entity !== "restaurants") return;
@@ -168,6 +170,19 @@ async function validateLoyaltyTransition(c: PoolClient, restaurant: string, curr
   if (unspecifiedDisable && pending)
     throw new SalesError("Há ciclos válidos. Escolha explicitamente desativar agora ou desativar aos poucos.");
 }
+function completeRestaurantSettings(values: Data, current: Data) {
+  if (values.small_city_mode_enabled === true) {
+    if (values.delivery_fee_mode === "radius") throw new SalesError("O CEP opcional exige entrega por bairro.");
+    values.delivery_fee_mode = "neighborhood";
+  }
+  if (values.preorder_only === true) {
+    if (values.allow_future_order_scheduling === false) throw new SalesError("Encomendas exigem agendamento.");
+    values.allow_future_order_scheduling = true;
+    if (current.preorder_availability_json == null)
+      values.preorder_availability_json ??= current.availability_json ?? {};
+  }
+}
+
 async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "delete") {
     await deletable(c, op.entity, op.id);
@@ -181,7 +196,7 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
     const entries = Object.entries(op.values);
     if (!entries.length) throw new SalesError("Alteração vazia.");
     const updateTimestamp = op.entity === "loyalty_programs" || (op.entity === "restaurants" &&
-      ["dark_menu_enabled", "menu_brand_color", "vacation_period"].some(key => Object.hasOwn(op.values, key)));
+      ["dark_menu_enabled", "menu_brand_color", "vacation_period", "address", "delivery_disabled", "small_city_mode_enabled", "preorder_only", "preorder_min_days", "preorder_availability_json", "auto_accept_orders", "vitrine_enabled"].some(key => Object.hasOwn(op.values, key)));
     const updateRevision = op.entity === "menu_order_settings" ? ",revision=CASE WHEN t.enabled=$3 THEN t.revision ELSE gen_random_uuid() END" : "";
     return (
       await c.query(
@@ -282,6 +297,16 @@ async function createProposals(
     draft.operations.length > LIMITS.operations * (splitId ? LIMITS.actions : 1)
   )
     throw new SalesError("Proposta inválida.");
+  // Resolve the store location before taking the transaction lock. Never accept model coordinates.
+  const location = draft.operations.find((op: Data) => op?.entity === "restaurants" && op.values?.address);
+  let addressPoint: Operation["addressPoint"] | null;
+  if (location) {
+    const { address } = validate("restaurants", { address: location.values.address });
+    const { street, number, neighborhood, city, state, cep } = address;
+    const fullAddress = [street, number, neighborhood, city + " - " + state, cep, "Brasil"].join(", ");
+    addressPoint = await fetchCoordinates(fullAddress, undefined, undefined, true, lookupCnefe);
+    if (!addressPoint) throw new SalesError("Não consegui localizar a loja. Confira o endereço.");
+  }
   const batches = splitId ? splitOperationIndices(draft.operations) : [draft.operations.map((_: unknown, index: number) => index)];
   const batchIds = splitId ? batches.map((_, index) => splitId(index)) : [];
   return withTransaction(async (c) => {
@@ -360,9 +385,10 @@ async function createProposals(
       const values =
         d.kind === "delete"
           ? {}
-          : validate(d.entity, inputValues, d.kind === "create", old?.vacation_period);
+          : validate(d.entity, { ...object(inputValues) }, d.kind === "create", old?.vacation_period);
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
+        if (d.entity === "restaurants" && old) completeRestaurantSettings(values, old);
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
         if (d.entity === "menu_order_settings" && !(await hasIMenuPlusAccess(restaurant, c)))
           throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
@@ -375,10 +401,11 @@ async function createProposals(
         kind: d.kind,
         id,
         values,
+        ...(values.address && addressPoint ? { addressPoint } : {}),
         before: old
           ? d.kind === "delete"
             ? old
-            : selectFields(old, Object.keys(values))
+            : selectFields(old, values.address ? [...Object.keys(values), "latitude", "longitude"] : Object.keys(values))
           : null,
         label: String(
           old?.name || old?.code || values.name || values.code || (d.entity === "loyalty_programs" ? "Programa de fidelidade" : d.entity === "menu_order_settings" ? IA_PLUS_MENU_ORDERING.title : d.entity),
@@ -394,7 +421,9 @@ async function createProposals(
       proposals.push((await c.query<Action>(
         "INSERT INTO public.ia_vendas_actions (restaurant_id,conversation_id,run_id,title,reason,operations,id) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING *",
         [restaurant, conversation, run, draft.title.slice(0, 180 - suffix.length) + suffix,
-          draft.reason, JSON.stringify(batch.map(i => ops[i])), batchIds[index] || proposalId || randomUUID()],
+          batch.some(i => ops[i].values.auto_accept_orders === true)
+            ? draft.reason + " Pedidos podem ser aceitos mesmo sem capacidade de atendimento. A loja é responsável pelos reembolsos de Pix Online após o aceite."
+            : draft.reason, JSON.stringify(batch.map(i => ops[i])), batchIds[index] || proposalId || randomUUID()],
       )).rows[0]);
     }
     return proposals;
@@ -496,8 +525,12 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
               throw new SalesError("Selecione uma oferta ativa e disponível.");
         }
       }
-      if (!(undo && op.kind === "create"))
-        validate(op.entity, op.values, op.kind === "create", undo ? original.before?.vacation_period : current?.vacation_period);
+      const restoringAddress = undo && op.entity === "restaurants" && original.addressPoint;
+      const checked = restoringAddress
+        ? Object.fromEntries(Object.entries(op.values).filter(([field]) => !["address", "latitude", "longitude"].includes(field)))
+        : op.values;
+      if (!(undo && op.kind === "create") && (!restoringAddress || Object.keys(checked).length))
+        validate(op.entity, checked, op.kind === "create", undo ? original.before?.vacation_period : current?.vacation_period);
       if (!undo && op.entity === "loyalty_programs") await validateLoyaltyTransition(c, restaurant, current ?? null, op.values);
       validateMerged(op.entity, { ...current, ...op.values });
       await references(c, restaurant, op.entity, {
@@ -505,11 +538,19 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
         ...op.values,
       });
     }
-    const updated = normalizeNumbers(op.entity, await write(c, restaurant, op));
+    let writeOp = op;
+    if (!undo && op.entity === "restaurants" && op.values.address) {
+      if (!op.addressPoint) throw new SalesError("Peça uma nova proposta para o endereço.");
+      const { latitude, longitude } = op.addressPoint;
+      writeOp = { ...op, values: {
+        ...op.values, latitude, longitude, address: { ...op.values.address, latitude, longitude },
+      } };
+    }
+    const updated = normalizeNumbers(op.entity, await write(c, restaurant, writeOp));
     if (!undo) {
       original.after = updated
         ? original.kind === "update"
-          ? selectFields(updated, Object.keys(original.values))
+          ? selectFields(updated, Object.keys(writeOp.values))
           : updated
         : null;
       if (updated && op.kind !== "delete") {

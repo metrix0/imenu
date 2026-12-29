@@ -132,6 +132,8 @@ const automaticPromotionBenefitSchema = {
     },
   ],
 };
+const addressFields = ["cep", "state", "city", "neighborhood", "street", "number", "complement"];
+
 const ACTION_SPECIAL_SCHEMAS: Record<string, Data> = {
   availability_schedule: {
     type: "array",
@@ -155,6 +157,13 @@ const ACTION_SPECIAL_SCHEMAS: Record<string, Data> = {
     required: ["startDate", "endDate"],
     additionalProperties: false,
   },
+  address: {
+    type: "object",
+    properties: Object.fromEntries(addressFields.map(field => [field, { type: "string", maxLength: 180 }])),
+    required: addressFields.filter(field => field !== "complement"),
+    additionalProperties: false,
+  },
+  preorder_min_days: { type: "integer", minimum: 0, maximum: 59 },
   availability_json: {
     type: "object",
     description:
@@ -372,7 +381,7 @@ function actionFieldSchema(
   name: string,
   definition: { type: string; nullable: boolean },
 ): Data {
-  const special = ACTION_SPECIAL_SCHEMAS[name];
+  const special = ACTION_SPECIAL_SCHEMAS[name === "preorder_availability_json" ? "availability_json" : name];
   let schema: Data;
   if (name === "menu_brand_color") schema = { type: "string", pattern: "^#[0-9a-fA-F]{6}$", description: "Cor hexadecimal #RRGGBB ou null para o laranja padrão." };
   else if (special) schema = special;
@@ -556,10 +565,20 @@ export function validate(entity: string, input: unknown, create = false, previou
     const error = validateCategorySchedule(value.availability_schedule);
     if (error) throw new SalesError(error);
   }
-  if (value.availability_json != null)
-    for (const [day, slots] of Object.entries(
-      object(value.availability_json),
-    )) {
+  if (value.address !== undefined) {
+    const address = object(value.address);
+    if (Object.keys(address).some(key => !addressFields.includes(key)) ||
+        addressFields.some(key => {
+          if (key === "complement" && address[key] === undefined) return false;
+          const part = address[key];
+          return typeof part !== "string" || part.length > 180 || (key !== "complement" && !part.trim());
+        }) || !/^\d{5}-?\d{3}$/.test(address.cep) || !/^[A-Z]{2}$/.test(address.state))
+      throw new SalesError("Confira o endereço completo da loja, incluindo CEP, UF e número.");
+  }
+  if (value.preorder_min_days > 59) throw new SalesError("Informe entre 0 e 59 dias.");
+  for (const schedule of [value.availability_json, value.preorder_availability_json]) {
+    if (schedule == null) continue;
+    for (const [day, slots] of Object.entries(object(schedule))) {
       if (!/^[0-6]$/.test(day) || !Array.isArray(slots))
         throw new SalesError("Horários inválidos.");
       for (const slot of slots)
@@ -570,6 +589,7 @@ export function validate(entity: string, input: unknown, create = false, previou
         )
           throw new SalesError("Horário inválido.");
     }
+  }
   if (entity === "loyalty_programs") {
     for (const days of [value.completion_expiry_days, value.reward_expiry_days])
       if (days != null && (!Number.isInteger(days) || days < 1 || days > 3650))
@@ -666,6 +686,12 @@ export function validate(entity: string, input: unknown, create = false, previou
   return value;
 }
 export function validateMerged(entity: string, v: Data) {
+  if (entity === "restaurants") {
+    if (v.small_city_mode_enabled && v.delivery_fee_mode !== "neighborhood")
+      throw new SalesError("O CEP opcional exige entrega por bairro.");
+    if (v.preorder_only && !v.allow_future_order_scheduling)
+      throw new SalesError("O modo de encomendas exige agendamento.");
+  }
   if (
     entity === "promotions" &&
     (!["percent", "fixed"].includes(v.type) ||

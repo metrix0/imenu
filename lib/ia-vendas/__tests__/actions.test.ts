@@ -1,3 +1,4 @@
+import * as geocoding from "@/lib/api/geocodingBase";
 import { propose, proposeSplit, execute, apply, reviewOperation } from "../actions";
 import { supportsIndividualReview } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
@@ -35,7 +36,12 @@ const c = {
         rows: [{ id: params[6], title: params[3], operations: JSON.parse(params[5]), status: "pending" }],
       };
     if (sql.includes("UPDATE public.restaurants"))
-      return { rows: [{ ...current, dark_menu_enabled: params[2], menu_brand_color: params[3] }] };
+      return { rows: [{ ...current, ...Object.fromEntries(
+        Array.from(sql.matchAll(/"([a-z_]+)"=\$(\d+)/g), ([, field, index]) => {
+          const value = params[Number(index) - 1];
+          return [field, ["address", "preorder_availability_json"].includes(field) && value != null ? JSON.parse(value) : value];
+        }),
+      ) }] };
     if (sql.includes("UPDATE public.items"))
       return { rows: [{ ...current, price_cents: params[2] }] };
     if (sql.includes("UPDATE public.ia_vendas_actions")) {
@@ -692,4 +698,49 @@ test.each(["missing", "wrong_type", "duplicate", "conflicting_id"])("rejects uns
   if (mode === "conflicting_id") Object.assign(draft.operations[1].values, { item_id: id });
   await expect(propose(restaurant, id, id, draft)).rejects.toThrow(/Referência de criação/);
   expect(calls.some(x => x.sql.includes("INSERT INTO public.ia_vendas_actions"))).toBe(false);
+});
+
+test("store settings are coupled at review, applied together and restored including the previous map point", async () => {
+  const point = { latitude: -22.91, longitude: -47.06 };
+  const geocode = jest.spyOn(geocoding, "fetchCoordinates").mockResolvedValue(point);
+  const address = { street: "Rua A", number: "15", neighborhood: "Centro", city: "Campinas", state: "SP", cep: "13010-000" };
+  const settings = {
+    small_city_mode_enabled: true, delivery_disabled: true, auto_accept_orders: true,
+    vitrine_enabled: true, preorder_only: true, preorder_min_days: 2, address,
+  };
+  const original = {
+    small_city_mode_enabled: false, delivery_fee_mode: "radius", delivery_disabled: false,
+    auto_accept_orders: false, vitrine_enabled: false, preorder_only: false, preorder_min_days: 0,
+    allow_future_order_scheduling: false, preorder_availability_json: null,
+    address: { street: "Antiga" }, latitude: "-22.92", longitude: "-47.07",
+  };
+  current = { id: restaurant, ...original, availability_json: { "1": [{ open: "09:00", close: "17:00" }] } };
+  const draft = (values: object) => ({
+    title: "Configurar loja", reason: "Pedido da loja",
+    operations: [{ entity: "restaurants", kind: "update", id: restaurant, values }],
+  });
+  try {
+    await expect(propose(restaurant, id, id, draft({ address: { ...address, latitude: 0 } }))).rejects.toThrow("endereço");
+    await expect(propose(restaurant, id, id, draft({ preorder_min_days: 60 }))).rejects.toThrow("59");
+    await expect(propose(restaurant, id, id, draft({ small_city_mode_enabled: true, delivery_fee_mode: "radius" }))).rejects.toThrow("bairro");
+    const proposal = await propose(restaurant, id, id, draft(settings));
+    expect(geocode).toHaveBeenCalledTimes(1);
+    expect(proposal.operations[0].before).toEqual(original);
+    expect(proposal.operations[0].values).toEqual({
+      ...settings, delivery_fee_mode: "neighborhood", allow_future_order_scheduling: true,
+      preorder_availability_json: current.availability_json,
+    });
+    expect(calls.find(call => call.sql.includes("INSERT INTO public.ia_vendas_actions"))?.params[4]).toContain("Pix Online");
+    expect(calls.some(call => call.sql.startsWith("UPDATE public.restaurants"))).toBe(false);
+    action.operations = proposal.operations;
+    action = await execute(restaurant, id, false);
+    expect(action.operations[0].after).toEqual({ ...proposal.operations[0].values, ...point, address: { ...address, ...point } });
+    current = { ...current, ...action.operations[0].after };
+    await expect(execute(restaurant, id, true)).resolves.toMatchObject({ status: "undone" });
+    expect(calls.filter(call => call.sql.startsWith("UPDATE public.restaurants")).at(-1)?.params)
+      .toEqual([restaurant, restaurant, ...Object.values(proposal.operations[0].before!).map(value =>
+        value && typeof value === "object" ? JSON.stringify(value) : value)]);
+  } finally {
+    geocode.mockRestore();
+  }
 });

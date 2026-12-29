@@ -159,6 +159,14 @@ const labels: Record<string, string> = {
   vacation_period: "Férias da loja",
   availability_schedule: "Horários de exibição do item",
   is_closed: "Fechamento manual até",
+  small_city_mode_enabled: "CEP opcional na entrega",
+  delivery_disabled: "Entregas",
+  auto_accept_orders: "Aceite automático",
+  vitrine_enabled: "Modo Vitrine",
+  preorder_only: "Somente encomendas",
+  preorder_min_days: "Antecedência mínima (dias)",
+  preorder_availability_json: "Horários para encomendas",
+  address: "Endereço da loja",
   pickup_enabled: "Retirada",
   allowed_payment_methods: "Formas de pagamento",
   dark_menu_enabled: "Tema do cardápio",
@@ -259,6 +267,12 @@ function display(
   refs: Record<string, string>,
   op?: Data,
 ): string {
+  if (k === "delivery_disabled") return v ? "Desativadas" : "Ativadas";
+  if (k === "address" && v) return [v.street, v.number, v.complement, v.neighborhood, v.city, v.state, v.cep].filter(Boolean).join(", ");
+  if (k === "preorder_availability_json" && v) return weekdayNames.flatMap((day, index) => {
+    const slots = scheduleSlots(v, index);
+    return slots.length ? [day + ": " + slots.join(", ")] : [];
+  }).join(" · ") || "Sem horários";
   if (k === "vacation_period") {
     const period = parseVacationPeriod(v);
     return period ? `${formatVacationDate(period.startDate)} a ${formatVacationDate(period.endDate)}` : "Sem férias";

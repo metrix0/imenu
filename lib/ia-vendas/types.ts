@@ -22,6 +22,7 @@ export type Operation = {
   before: Data | null;
   after?: Data | null;
   label: string;
+  addressPoint?: { latitude: number; longitude: number };
   review_status?: "applied" | "rejected" | "undone";
   review_attempts?: number;
   review_error?: string;
