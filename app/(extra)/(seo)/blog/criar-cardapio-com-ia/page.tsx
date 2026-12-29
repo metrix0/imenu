@@ -39,7 +39,7 @@ export default function CriarCardapioComIaPage() {
             heroMedia={
                 <MenuImportGuide>
                     <FreeMenuSignupLink className="w-full !px-2 text-sm !transition-none">
-                        Criar conta grátis
+                        Salvar e criar conta grátis
                     </FreeMenuSignupLink>
                 </MenuImportGuide>
             }
