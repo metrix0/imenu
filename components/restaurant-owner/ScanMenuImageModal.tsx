@@ -38,7 +38,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil } from "lucide-react";
+import { Images as LucideImages, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -1529,8 +1529,11 @@ function ScanModal({
                                                                 onClick={() => chooseAction(ignored ? "add" : "skip")}
                                                             >
                                                                 <span className="grid justify-items-end">
-                                                                    <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
-                                                                    <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
+                                                                    <span className="invisible col-start-1 row-start-1 pl-4" aria-hidden="true">Não adicionar</span>
+                                                                    <span className="col-start-1 row-start-1 inline-flex items-center gap-1">
+                                                                        <PanelIcon icon={ignored ? LucideCheck : LucideX} iconSize={12} />
+                                                                        {ignored ? "Adicionar" : "Não adicionar"}
+                                                                    </span>
                                                                 </span>
                                                             </TextButton>
                                                         </div>
