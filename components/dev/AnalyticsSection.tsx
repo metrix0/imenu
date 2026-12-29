@@ -57,7 +57,7 @@ function AnalyticsSummary({ data }: { data: Analytics }) {
         <MetricCard inlineChange truncateTitle title="Mensalidade"
             value={`${IA_PLUS_PRICE_LABEL}/m`} info="Mensalidade do iMenu Plus." />
         <ProductChurnCard title="Churn Plus" periodLabel="Últimos 30 dias"
-            metric={data.plusChurn30d.current} previous={data.plusChurn30d.previous} paid />
+            metric={data.plusChurn30d.current} previous={data.plusChurn30d.previous} paid comparisonInPoints />
     </section>;
 }
 

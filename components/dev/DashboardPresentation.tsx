@@ -194,12 +194,13 @@ const difference = (current: number | null | undefined, previous: number | null 
     return { change: (current - previous) / previous * 100 };
 };
 
-export function ProductChurnCard({ metric, previous, paid = false, title = "Churn", periodLabel }: {
+export function ProductChurnCard({ metric, previous, paid = false, title = "Churn", periodLabel, comparisonInPoints = false }: {
     metric: ProductChurn;
     previous?: ProductChurn;
     paid?: boolean;
     title?: string;
     periodLabel?: string;
+    comparisonInPoints?: boolean;
 }) {
     const lost = formatCount(metric.churnedUsers);
     const retained = formatCount(metric.churnBase - metric.churnedUsers);
@@ -208,15 +209,28 @@ export function ProductChurnCard({ metric, previous, paid = false, title = "Chur
             ? `${periodLabel} · ${lost} de ${formatCount(metric.churnBase)} pagantes`
             : `${formatCount(metric.churnBase)} pagantes no início · ${lost} perdas`
         : `${retained} ativos · ${lost} abandonados`;
+    const previousRate = previous?.churn;
+    const points = metric.churn !== null && previousRate != null
+        ? Number((metric.churn - previousRate).toFixed(1))
+        : null;
+    const comparison = comparisonInPoints
+        ? {
+            change: points,
+            changeLabel: points === null ? undefined : `${points > 0 ? "+" : ""}${formatAverage(points)} p.p.`,
+        }
+        : previousRate == null
+            ? difference(metric.churnedUsers, previous?.churnedUsers)
+            : difference(metric.churn, previousRate, true);
+    const previousInfo = comparisonInPoints && previous && previousRate != null
+        ? ` No período anterior, a taxa foi de ${formatRatio(previousRate)} (${formatCount(previous.churnedUsers)} de ${formatCount(previous.churnBase)} pagantes).`
+        : "";
     return <MetricCard inlineChange truncateTitle title={title}
         value={metric.churn === null ? "—" : formatRatio(metric.churn)}
         description={counts}
-        {...(previous?.churn == null
-            ? difference(metric.churnedUsers, previous?.churnedUsers)
-            : difference(metric.churn, previous.churn, true))}
+        {...comparison}
         reverseChangeColors
         info={paid
-            ? "Contas pagantes no início que ficaram sem acesso ao Plus até o fim do período, após a validade e eventual carência do cartão."
+            ? "Contas pagantes no início que ficaram sem acesso ao Plus até o fim do período, após a validade e eventual carência do cartão." + previousInfo
             : "Contas com pedidos em 2 dias do último mês, mas sem pedidos há 14 dias."} />;
 }
 
