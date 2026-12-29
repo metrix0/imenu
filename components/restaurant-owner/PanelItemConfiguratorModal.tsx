@@ -460,7 +460,7 @@ export default function PanelItemConfiguratorModal({
                         setFlavorSearchText("");
                     }} />
 
-                    <div className="mt-3 md:mt-1">
+                    <div className="mt-3 md:mt-0">
                         <p className="text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-400">
                             Pizza
                         </p>
@@ -555,7 +555,7 @@ export default function PanelItemConfiguratorModal({
     return (
         <div className="flex h-full min-h-0 flex-col bg-white">
                     <div className="shrink-0 border-b border-gray-100 panel-border-standard px-4 pb-4 md:px-6 md:pt-3">
-                        <PanelBackButton className="mb-3 h-9 align-top md:mb-1 md:h-10" onBack={onClose} />
+                        <PanelBackButton className="mb-3 h-9 align-top md:mb-0 md:h-10" onBack={onClose} />
                         <p className="text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-400">
                             Configurar item
                         </p>
