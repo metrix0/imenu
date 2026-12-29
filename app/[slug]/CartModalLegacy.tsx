@@ -16,7 +16,7 @@ import QuantityStepper from "@/components/costumer/QuantityStepper";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
-import { useEffect, useLayoutEffect, useState, useRef, useMemo, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useState, useRef, useMemo, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -614,6 +614,7 @@ export default function CartModal({
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
+    const cartContentId = useId();
     const showLoyaltyCard = !loyaltyBalanceLoading && !isTableOrder && items.length > 0 && loyaltyOffer
         && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty;
     const [rewardToast, setRewardToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
@@ -846,7 +847,7 @@ export default function CartModal({
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
                     <div className="relative">
-                        <CollapsibleContent expanded={Boolean(showLoyaltyCard)} className="motion-safe:[transition-delay:0ms,75ms] motion-safe:[transition-duration:200ms,125ms]">
+                        <CollapsibleContent id={`${cartContentId}-loyalty`} expanded={Boolean(showLoyaltyCard)} className="motion-safe:[transition-delay:0ms,75ms] motion-safe:[transition-duration:200ms,125ms]">
                             {showLoyaltyCard && (
                                 <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
                                     className={`mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left ${upsells.length > 0 ? "mb-6" : ""}`}>
@@ -874,7 +875,7 @@ export default function CartModal({
                                 </button>
                             )}
                         </CollapsibleContent>
-                        <CollapsibleContent expanded={!showLoyaltyCard} className="motion-safe:[transition-duration:200ms,100ms]">
+                        <CollapsibleContent id={`${cartContentId}-add-items`} expanded={!showLoyaltyCard} className="motion-safe:[transition-duration:200ms,100ms]">
                             <div aria-hidden="true" className={`pt-14 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
                                 <div className="h-[1lh]" />
                             </div>
