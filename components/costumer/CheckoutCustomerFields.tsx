@@ -54,9 +54,11 @@ export function useCheckoutSession(restaurantId: string, enabled: boolean) {
 export default function CheckoutCustomerFields({
   restaurantId,
   requiresFiscalCpf = false,
+  reserveFiscalCpfSpace = false,
 }: {
   restaurantId: string;
   requiresFiscalCpf?: boolean;
+  reserveFiscalCpfSpace?: boolean;
 }) {
   const phone = useCheckoutStore((s) => s.celular),
     name = useCheckoutStore((s) => s.nome),
@@ -141,6 +143,7 @@ export default function CheckoutCustomerFields({
     if (lookupTimer.current) clearTimeout(lookupTimer.current);
   }, []);
 
+  const fiscalCpfLayout = requiresFiscalCpf || reserveFiscalCpfSpace;
   return (
     <div className="mb-6 space-y-3">
       <Input
@@ -156,11 +159,11 @@ export default function CheckoutCustomerFields({
         }}
         className="md:text-sm 2xl:text-lg"
       />
-      <div className={requiresFiscalCpf ? "grid grid-cols-[minmax(0,1fr)_minmax(8.25rem,0.75fr)] gap-3" : undefined}>
+      <div className={fiscalCpfLayout ? "grid grid-cols-[minmax(0,1fr)_minmax(8.25rem,0.75fr)] gap-3" : undefined}>
         <Input
           autoComplete="name"
           label="Nome"
-          placeholder={requiresFiscalCpf ? "Seu nome" : "Como podemos chamar você?"}
+          placeholder={fiscalCpfLayout ? "Seu nome" : "Como podemos chamar você?"}
           value={name}
           onChange={(e) => setField("nome", e.target.value)}
           className="md:text-sm 2xl:text-lg"

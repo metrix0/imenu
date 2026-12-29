@@ -4,7 +4,7 @@
 import { trackMetaFunnel } from "@/lib/analytics/metaBrowser";
 import { metaCommerceData, type TrackMetaFunnelEvent } from "@/lib/analytics/metaEvents";
 
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 import { getMenuBrandTokens } from "@/lib/menu/brandColor";
 import Image from "next/image";
@@ -268,6 +268,10 @@ export default function MenuClientPage({
     const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
     const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
     const savedPhone = useCheckoutStore(state => state.celular);
+    const hasSavedPhone = /^(?:55)?\d{10,11}$/.test(savedPhone.replace(/\D/g, ""));
+    const loyaltyBalanceReady = useHistoryStore(state =>
+        state.restaurantId === restaurant.id || (!state.loading && state.error !== null));
+    const loyaltyBalanceLoading = hasSavedPhone && !loyaltyBalanceReady;
     const showLoyaltyLookup = historyOpen || restaurantInfoOpen || (cartOpen && Boolean(loyaltyOffer));
 
     useEffect(() => {
@@ -285,17 +289,14 @@ export default function MenuClientPage({
         };
     }, [restaurant.id, readOnly, isTableOrder]);
 
-    useEffect(() => {
-        if (readOnly || isTableOrder || !showLoyaltyLookup) return;
+    // Start a retry before the cart can paint with the previous lookup error.
+    useLayoutEffect(() => {
+        if (readOnly || isTableOrder || !showLoyaltyLookup || !hasSavedPhone) return;
         const history = useHistoryStore.getState();
         if (history.restaurantId === restaurant.id || history.loading) return;
-        const digits = savedPhone.replace(/\D/g, "");
-        const phone = /^55\d{10,11}$/.test(digits) ? digits.slice(2) : digits;
-        if (phone.length === 10 || phone.length === 11) {
-            history.setPhone(savedPhone);
-            void history.fetchHistory(restaurant.id);
-        }
-    }, [showLoyaltyLookup, savedPhone, restaurant.id, readOnly, isTableOrder]);
+        history.setPhone(savedPhone);
+        void history.fetchHistory(restaurant.id);
+    }, [showLoyaltyLookup, hasSavedPhone, savedPhone, restaurant.id, readOnly, isTableOrder]);
     const now = new Date(menuTime);
     const vacation = parseVacationPeriod(restaurant.vacation_period);
     const onVacation = isStoreOnVacation(vacation, now);
@@ -1523,6 +1524,7 @@ export default function MenuClientPage({
                     serviceFeeRequired={serviceFeeRequired}
                     onServiceFeeChange={percentage => setServiceSelection({ channel: serviceChannel, percentage })}
                     loyaltyOffer={loyaltyOffer}
+                    loyaltyBalanceLoading={loyaltyBalanceLoading}
                     onOpenLoyalty={() => {
                         closeCart();
                         openHistory("loyalty");

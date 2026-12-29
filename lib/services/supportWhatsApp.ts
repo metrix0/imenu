@@ -1,5 +1,5 @@
 import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
-import { retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
+import { WHATSAPP_AI_FAILURE, retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
 import { trackOpenAiOperation } from "@/lib/services/openAiAlerts";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
@@ -1128,7 +1128,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
                     conversationId: conversation.id,
                     sessionName: input.sessionName,
                     chatId: input.chatId,
-                    text: "Tive um problema para responder agora. Tente novamente em instantes.",
+                    text: WHATSAPP_AI_FAILURE,
                     dedupeKey: storageMessageId + ":ai-fallback",
                 });
             }

@@ -3,6 +3,7 @@
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
+import PickupOption from "./PickupOption";
 import ServiceFeeSelect from "@/components/costumer/ServiceFeeSelect";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
@@ -15,7 +16,7 @@ import QuantityStepper from "@/components/costumer/QuantityStepper";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
-import { useEffect, useLayoutEffect, useState, useRef, useMemo, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useState, useRef, useMemo, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -27,6 +28,7 @@ import Input from "@/components/ui/Input";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress } from "@/components/costumer/CheckoutDeliveryFields";
 import Dropdown from "@/components/ui/Dropdown";
 import ModalMobile from "@/components/ui/HybridModal";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import WarningBox from "@/components/ui/WarningBox";
 import Toast from "@/components/ui/Toast";
 import Loader from "@/components/ui/Loader";
@@ -147,6 +149,7 @@ export default function CartModal({
                                        onClose,
                                        restaurant,
     cartBarRef,
+    loyaltyBalanceLoading,
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
     selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
@@ -161,6 +164,7 @@ export default function CartModal({
     serviceFeeRequired?: boolean;
     onServiceFeeChange?: (percentage: number) => void;
     loyaltyOffer?: LoyaltyOffer | null;
+    loyaltyBalanceLoading: boolean;
     onOpenLoyalty?: () => void;
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
@@ -337,14 +341,25 @@ export default function CartModal({
         }
     }, [scheduledOptionsKey, scheduled_for, mustSchedule, isTableOrder, allowFutureScheduling, preorderOnly, showOptionalSchedule]);
 
+    const pickupAddressStart = [
+        [restaurantAddress?.street, restaurantAddress?.number].filter(Boolean).join(", "),
+        restaurantAddress?.neighborhood,
+    ].filter(Boolean);
     const formattedRestaurantAddress = restaurantAddress
         ? [
-            [restaurantAddress.street, restaurantAddress.number].filter(Boolean).join(", "),
-            restaurantAddress.neighborhood,
+            ...pickupAddressStart,
             [restaurantAddress.city, restaurantAddress.state].filter(Boolean).join(" - "),
             restaurantAddress.cep ? `CEP ${restaurantAddress.cep}` : null,
         ].filter(Boolean).join(" • ")
         : "";
+    const pickupCep = String(restaurantAddress?.cep ?? "").replace(/^(\d{5})(\d{3})$/, "$1-$2");
+    const pickupAddress = [
+        ...pickupAddressStart,
+        [restaurantAddress?.city, restaurantAddress?.state].filter(Boolean).join(" – "),
+        pickupCep && `CEP ${pickupCep}`,
+    ].filter(Boolean).join(" · ");
+    const showPickupOption = !deliveryDisabled && pickupAvailable && (hasRestaurantAddress || missingDeliveryOrigin);
+    const deliveryNeedsCpf = deliveryCpfRequired && !deliveryDisabled && !missingDeliveryOrigin;
 
     const deliveryAddress = useCheckoutDeliveryAddress({
         store: useCheckoutStore, restaurant, neighborhoodDeliveryRules, smallCityMode,
@@ -599,7 +614,8 @@ export default function CartModal({
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
-    const showLoyaltyCard = !isTableOrder && items.length > 0 && loyaltyOffer
+    const cartContentId = useId();
+    const showLoyaltyCard = !loyaltyBalanceLoading && !isTableOrder && items.length > 0 && loyaltyOffer
         && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty;
     const [rewardToast, setRewardToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [checkingReward, setCheckingReward] = useState(false);
@@ -805,7 +821,7 @@ export default function CartModal({
                                     )}
 
                                     {(it.selectedSubitems?.length > 0 || it.observation) && (
-                                        <div className="text-sm text-[var(--im-menu-muted,#6b7280)] mb-2 mt-2">
+                                        <div className="text-sm text-[var(--im-menu-muted,#6b7280)] mt-2">
                                             {it.selectedSubitems?.map((s) => (
                                                 <p key={s.subitemId}>+ {(s.quantity ?? 1) > 1 ? `${s.quantity}x ` : ""}{s.subitemName}</p>
                                             ))}
@@ -830,45 +846,51 @@ export default function CartModal({
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
-                    {showLoyaltyCard && (
-                        <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
-                            className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
-                            <span className="flex shrink-0 -space-x-2">
-                                {loyaltyOffer.rewards.slice(0, 3).map(reward => reward.image
-                                    ? <img key={reward.id} src={reward.image} alt="" className="size-9 rounded-lg border border-[var(--im-menu-surface,#fff)] object-cover" />
-                                    : <span key={reward.id} className="grid size-9 place-items-center rounded-lg bg-[var(--im-menu-surface,#fff)] text-[var(--im-menu-link,#f14400)]"><FontAwesomeIcon icon={faGift} /></span>)}
-                            </span>
-                            <span className="min-w-0 flex-1 space-y-1">
-                                <span className="block text-sm font-medium">
-                                    {redeemingReward ? "Você está resgatando uma recompensa"
-                                        : rewardEarned ? "Você ganhou uma recompensa!"
-                                        : loyaltyShortfall > 0 ? `Faltam ${formatPrice(loyaltyShortfall)} para ganhar 1 selo`
-                                        : "Este pedido vale 1 selo"}
-                                </span>
-                                {!redeemingReward && !rewardEarned && currentStamps !== null && (
-                                    <span className="flex items-center gap-2 text-xs">
-                                        <progress aria-label="Progresso da fidelidade" value={currentStamps} max={loyaltyOffer.goal_count}
-                                            className="h-2 min-w-0 flex-1 appearance-none overflow-hidden rounded-full bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-bar]:bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-value]:bg-[var(--im-menu-action,#f14400)] [&::-moz-progress-bar]:bg-[var(--im-menu-action,#f14400)]" />
-                                        {currentStamps}/{loyaltyOffer.goal_count}
+                    <div className="relative">
+                        <CollapsibleContent id={`${cartContentId}-loyalty`} expanded={Boolean(showLoyaltyCard)} className="motion-safe:[transition-delay:0ms,75ms] motion-safe:[transition-duration:200ms,125ms]">
+                            {showLoyaltyCard && (
+                                <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
+                                    className={`mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left ${upsells.length > 0 ? "mb-6" : ""}`}>
+                                    <span className="flex shrink-0 -space-x-2">
+                                        {loyaltyOffer.rewards.slice(0, 3).map(reward => reward.image
+                                            ? <img key={reward.id} src={reward.image} alt="" className="size-9 rounded-lg border border-[var(--im-menu-surface,#fff)] object-cover" />
+                                            : <span key={reward.id} className="grid size-9 place-items-center rounded-lg bg-[var(--im-menu-surface,#fff)] text-[var(--im-menu-link,#f14400)]"><FontAwesomeIcon icon={faGift} /></span>)}
                                     </span>
-                                )}
-                                <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Clique aqui para resgatar recompensa" : "Ver recompensa"}</span>
-                            </span>
-                        </button>
-                    )}
-                    {!showLoyaltyCard && (
-                        <div className="mt-6 mb-20">
+                                    <span className="min-w-0 flex-1 space-y-1">
+                                        <span className="block text-sm font-medium">
+                                            {redeemingReward ? "Você está resgatando uma recompensa"
+                                                : rewardEarned ? "Você ganhou uma recompensa!"
+                                                : loyaltyShortfall > 0 ? `Faltam ${formatPrice(loyaltyShortfall)} para ganhar 1 selo`
+                                                : "Este pedido vale 1 selo"}
+                                        </span>
+                                        {!redeemingReward && !rewardEarned && currentStamps !== null && (
+                                            <span className="flex items-center gap-2 text-xs">
+                                                <progress aria-label="Progresso da fidelidade" value={currentStamps} max={loyaltyOffer.goal_count}
+                                                    className="h-2 min-w-0 flex-1 appearance-none overflow-hidden rounded-full bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-bar]:bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-value]:bg-[var(--im-menu-action,#f14400)] [&::-moz-progress-bar]:bg-[var(--im-menu-action,#f14400)]" />
+                                                {currentStamps}/{loyaltyOffer.goal_count}
+                                            </span>
+                                        )}
+                                        <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Clique aqui para resgatar recompensa" : "Ver recompensa"}</span>
+                                    </span>
+                                </button>
+                            )}
+                        </CollapsibleContent>
+                        <CollapsibleContent id={`${cartContentId}-add-items`} expanded={!showLoyaltyCard} className="motion-safe:[transition-duration:200ms,100ms]">
+                            <div aria-hidden="true" className={`pt-14 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
+                                <div className="h-[1lh]" />
+                            </div>
                             <button
+                                type="button"
                                 onClick={onClose}
-                                className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full mt-8"
+                                className="absolute inset-x-0 top-14 cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full"
                             >
                                 Adicionar mais itens
                             </button>
-                        </div>
-                    )}
+                        </CollapsibleContent>
+                    </div>
 
                     {upsells.length > 0 && (
-                    <div className={`relative overflow-hidden mb-10 md:mb-13 ${showLoyaltyCard ? "mt-6" : "-mt-10 md:-mt-13"}`}>
+                    <div className="relative overflow-hidden mb-10 md:mb-13">
                         <h3 className="text-base font-semibold mb-3">Peça também</h3>
                         <div className={"pointer-events-none w-[20%] h-full absolute -right-1 -top-1 z-232"} style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }}></div>
 
@@ -908,7 +930,7 @@ export default function CartModal({
 
                 </div>
 
-                <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
+                <form className={`w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:pb-10 2xl:px-8 ${showPickupOption ? "[scrollbar-gutter:stable]" : ""}`} autoComplete="on" inert={step !== "info"}>
                     {(visitedInfo || step !== "cart") && (isTableOrder ? (
                         <>
                             <div className="space-y-3">
@@ -966,7 +988,11 @@ export default function CartModal({
                         </>
                     ) : (
                         <>
-                    <CheckoutCustomerFields restaurantId={String(restaurant.id)} requiresFiscalCpf={deliveryCpfRequired && !isPickup && !missingDeliveryOrigin} />
+                    <CheckoutCustomerFields
+                        restaurantId={String(restaurant.id)}
+                        requiresFiscalCpf={deliveryNeedsCpf && !isPickup}
+                        reserveFiscalCpfSpace={showPickupOption && deliveryNeedsCpf}
+                    />
                     {deliveryDisabled && (
                         <div className="mb-5 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
                             <p className="font-semibold text-md 2xl:text-lg">{restaurant.name} aceita apenas retiradas.</p>
@@ -975,27 +1001,8 @@ export default function CartModal({
                             )}
                         </div>
                     )}
-                    {!deliveryDisabled && pickupAvailable && (hasRestaurantAddress || missingDeliveryOrigin) && (
-                        <label className={`mb-5 flex items-center gap-3 rounded-xl border p-4 transition-colors cursor-pointer ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-accent-soft,#f144000d)]" : "border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] hover:border-[var(--im-menu-border,#d1d5db)]"}`}>
-                            <input
-                                type="checkbox"
-                                checked={isPickup}
-                                onChange={(event) => handlePickupChange(event.target.checked)}
-                                className="sr-only"
-                            />
-                            <span
-                                aria-hidden="true"
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)]" : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-surface,#fff)]"}`}
-                            >
-                                {isPickup && <FontAwesomeIcon icon={icons.faCheck} className="text-[11px] text-white" />}
-                            </span>
-                            <span className="flex min-w-0 flex-col">
-                                <span className="font-semibold text-md 2xl:text-lg">Retirar pedido no balcão</span>
-                                {formattedRestaurantAddress && (
-                                    <span className="mt-1 text-sm text-[var(--im-menu-muted,#6b7280)] 2xl:text-base">{formattedRestaurantAddress}</span>
-                                )}
-                            </span>
-                        </label>
+                    {showPickupOption && (
+                        <PickupOption address={pickupAddress} checked={isPickup} onChange={handlePickupChange} />
                     )}
 
                     {missingDeliveryOrigin && (
@@ -1010,9 +1017,9 @@ export default function CartModal({
                     {!deliveryDisabled && (
                     <fieldset
                         disabled={isPickup || missingDeliveryOrigin}
-                        className={`transition-opacity ${isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}`}
+                        className={`motion-safe:transition-opacity motion-safe:duration-250 motion-safe:ease-out ${isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}`}
                     >
-                        <CheckoutDeliveryFields delivery={deliveryAddress} />
+                        <CheckoutDeliveryFields delivery={deliveryAddress} warningAfterFields={showPickupOption} />
                     </fieldset>
                     )}
 

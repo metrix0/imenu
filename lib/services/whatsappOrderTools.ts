@@ -1,8 +1,9 @@
+import { normalizeSupportText } from "./whatsappKnowledgeSearch";
 import { structuredAddress } from "./checkoutCustomer";
 import { CHECKOUT_PAYMENT_METHODS } from "@/lib/payments/deliveryMethods";
 import { rankAutomaticUpsells, type AutomaticUpsellRecommendations } from "@/lib/upsell/recommendations";
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Tool } from "openai/resources/responses/responses";
 import { POST as createOrder } from "@/app/api/orders/route";
 import { fetchAddressByCEP } from "@/lib/api/geocodingBase";
@@ -19,7 +20,7 @@ import {
 } from "./whatsappOrderDraft";
 import {
     loadWhatsAppCheckoutRestaurant, loadWhatsAppOrderItems, priceWhatsAppLine, quoteWhatsAppOrder,
-    validateWhatsAppDeliveryAddress, whatsappPaymentOptions,
+    completeNeighborhoodLocality, usableOrderName, validateWhatsAppDeliveryAddress, whatsappPaymentOptions,
 } from "./whatsappOrderPricing";
 
 const MAX_LINES = 12;
@@ -82,6 +83,10 @@ export type WhatsAppOrderContext = WhatsAppOrderChat & { phone: string; menuLink
 type ToolResult = { output: unknown } | { reply: string } | { handoff: true };
 
 const ORDER_INSTRUCTIONS = [
+    "Uma sacola nova é independente de pedidos anteriores. Nunca peça para confirmar de novo que é um pedido novo se o cliente já disse isso ou aceitou a última pergunta. Registre os produtos sem repetir escolhas claras.",
+    "É possível registrar só uma forma de pagamento por pedido. Se quiser dividir, ofereça dois pedidos separados ou atendimento humano. Não afirme ter registrado nada antes do sucesso da ferramenta e confira a sacola retornada.",
+    "Ao aceitar o horário sugerido, grave a data e a hora em order_set_details imediatamente. Aproveite o nome do contato se for utilizável, senão pergunte. Não use Cliente ou símbolos como nome. Endereço validado significa apenas que atendemos o local. Em caso de dúvida na transcrição, confirme o bairro.",
+    "Se o cliente já escolheu o pagamento, aplique em order_review quando possível. Se faltar algo, peça apenas o que falta. Nunca encerre dizendo que vai seguir, enviar, imprimir ou confirmar. O sistema entrega o resumo e registra o pedido.",
     "Você pode montar a sacola e guiar o cliente até a confirmação neste chat. Para ver o cardápio visual, use menu_link.",
     "Se o cliente quer pedir e ainda não citou produtos, pergunte o que deseja. Para pedir, encontre IDs com search_menu e descubra complementos com order_options. Pergunte por produto, quantidade, sabores e complementos obrigatórios se houver dúvida. Nunca escolha substituições ou adicionais por conta própria.",
     "Reaproveite resultados de busca e opções deste turno. Se o nome ou sabor informado corresponde a um único produto, não peça reconfirmação pela descrição dos ingredientes. Registre juntos os dados já informados em order_set_details.",
@@ -91,11 +96,11 @@ const ORDER_INSTRUCTIONS = [
     "Quando o cliente escolher entrega, consulte order_previous_address se ainda não houver endereço. Ofereça usar o endereço anterior e peça confirmação; só registre com order_set_details após o cliente confirmar. Não reutilize automaticamente. Registre os dados conforme chegam, peça somente o que falta e, quando o endereço estiver completo, chame order_validate_address. Só avance ao pagamento quando o sistema confirmar endereco_validado. Quando a validação for bem-sucedida, avance diretamente para a próxima informação necessária, por exemplo, 'Qual forma de pagamento você prefere?'. Mantenha o resultado da validação interno, salvo se o cliente perguntar a respeito. Se o cliente já informou o pagamento, registre-o após validar, sem perguntar novamente.",
     "Se a validação apresentar áreas do mesmo bairro com taxas diferentes, pergunte qual faixa ou avenida corresponde ao endereço. Use a resposta do cliente para selecionar uma área cadastrada com order_validate_address. Não invente nem escolha a taxa por conta própria. Se faltar informação ou o cliente não conseguir resolver, ofereça atendente.",
     "Se o cliente desistir claramente do pedido em andamento, use order_discard_cart imediatamente para encaminhar ao atendente. Não confunda remover um produto, trocar uma opção ou recusar uma promoção com desistir de todo o pedido.",
-    "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa e as dúvidas resolvidas, chame order_review. Somente o código de confirmação do resumo, enviado pelo próprio cliente, autoriza o envio. Nunca afirme que criou um pedido sem resultado do sistema.",
+    "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa e as dúvidas resolvidas, chame order_review. Somente o botão de confirmação ou a mensagem CONFIRMAR do cliente autoriza o envio pelo sistema. Nunca peça código. Nunca afirme que criou um pedido sem resultado do sistema.",
     "Se só falta escolher ou trocar o pagamento, passe a escolha diretamente a order_review. Nunca mantenha a forma anterior após uma troca recusada. Para dúvidas de pagamento na retirada, consulte order_checkout_options. Nunca prometa um resumo futuro.",
     "Se a pessoa pergunta se já incluiu algo, responda diretamente com os nomes e quantidades da sacola atual, sem chamar order_status nem gerar outro resumo. A sacola aguardando confirmação ainda não foi enviada.",
     "Apenas order_review oferece extras. Com uma oferta pendente (upsell), responda à dúvida do cliente e aguarde, inclusive se ele também recusar. Para informar o preço do extra, use upsell.priceCents em centavos. Só inclua o extra via order_set_item após aceitação explícita. Se o cliente recusar sem outras perguntas ou quiser seguir, chame order_review sem incluir o extra.",
-    "Mesmo que a pessoa diga sim, aceitar ou confirmar, não presuma que o pedido foi enviado. Mostre um resumo oficial se ainda não foi enviado. Se já foi enviado, peça que a pessoa responda exatamente com o comando do resumo.",
+    "Mesmo que a pessoa diga sim, aceitar ou confirmar, não presuma que o pedido foi enviado. Mostre um resumo oficial se ainda não foi enviado. Se há resumo válido, oriente a tocar em Confirmar pedido ou escrever CONFIRMAR.",
     "Em caso de dúvida sobre Pix, chame order_receipt para o último pedido deste chat ou order_status para o acompanhamento. Nunca confirme pagamento com base em foto ou texto do cliente.",
 ].join("\n");
 
@@ -122,7 +127,19 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
         optionRefs.set(itemId, refs);
         return ref;
     }
+    function resolvedRequest(request: string, missing: string, items: DraftLine[]) {
+        // Preserve outstanding size, flavor, quantity and option choices.
+        if (missing && !/^(?:confirmar|confirmacao|manter|registrar|adicionar|incluir|novo pedido|se deseja manter)\b/.test(normalizeSupportText(missing))) return false;
+        if (/\b(?:sabor|tamanho|quantidade|opcao|adicional|complemento|borda)\b/.test(normalizeSupportText(missing))) return false;
+        const product = normalizeSupportText(request).replace(/^\s*(?:1\s*x?|um|uma)\s+/, "").trim();
+        return items.some(item => item.displayName && normalizeSupportText(item.displayName).trim() === product);
+    }
+
     async function update(draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null) {
+        if (draft?.pendingItems?.length) {
+            const { items } = draft;
+            draft = { ...draft, pendingItems: draft.pendingItems.filter(item => !resolvedRequest(item.request, item.missing, items)) };
+        }
         // Editing a cart closes any outstanding offer without making it eligible again.
         if (draft?.upsell && activeDraft()?.upsell) draft = { ...draft, upsell: null };
         const saved = demo
@@ -204,9 +221,9 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                 return offerText(offer);
             }
         }
-        const code = String(randomInt(100000, 1000000));
+        const code = randomUUID();
         await update({ ...draft, upsell: null, quote: { code, hash: quote.hash } });
-        return `${quote.summary}\n\nPara enviar o pedido, responda *CONFIRMAR ${code}*.`;
+        return `${quote.summary}\n\nPara enviar o pedido, responda *CONFIRMAR*.`;
     }
 
     async function answerUpsell(text: string, previousReply?: string) {
@@ -265,12 +282,39 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
     }
 
     async function confirm(text: string): Promise<string | null> {
-        const code = confirmationCode(text);
-        if (!code) return null;
         const draft = state.draft;
+        const plain = /^confirmar$/i.test(text.trim());
+        const action = /^order_(confirm|edit|recover):([a-f0-9-]+)$/i.exec(text.trim().toLowerCase());
+        const code = plain ? draft?.quote?.code ?? draft?.receipt?.code : action?.[2] ?? confirmationCode(text);
+        if (plain && !code) {
+            if (!draft?.items.length) return "Ainda não há um resumo para confirmar. O que você gostaria de pedir?";
+            const result = await runTool("order_review", { skip_upsell: true });
+            if (result && "reply" in result) return result.reply;
+            const output = result && "output" in result ? result.output as { error?: string } : null;
+            return output?.error ?? "Vamos revisar a sacola antes de confirmar?";
+        }
+        if (!code) return null;
+        if (action?.[1] === "recover") {
+            return draft?.quote?.code === code
+                ? "Não consegui ler a resposta da enquete. Para enviar o pedido do resumo, responda *CONFIRMAR*."
+                : "Este resumo não está mais disponível. Peça um novo resumo.";
+        }
+        if (action?.[1] === "edit") {
+            if (!draft?.quote || draft.quote.code !== code) return "Este resumo não está mais disponível. Peça um novo resumo.";
+            await update({ ...draft, quote: undefined });
+            return "O que você gostaria de alterar na sacola?";
+        }
         if (draft?.receipt?.code === code) return receipt(draft.receipt.orderId);
         if (!draft?.quote || draft.quote.code !== code) {
-            return "Esse código não corresponde ao resumo atual. Peça um novo resumo antes de confirmar.";
+            return "Essa confirmação não corresponde ao resumo atual. Peça um novo resumo antes de confirmar.";
+        }
+        if (plain && !demo && isUuid(code)) {
+            // A review may have been prepared but suppressed before delivery.
+            const sent = await query(
+                "SELECT 1 FROM whatsapp_outbound_messages WHERE restaurant_id=$1 AND chat_id=$2 AND dedupe_key=$3 AND status='sent'",
+                [context.restaurantId, context.chatId, "order-review:" + code],
+            );
+            if (!sent.rows.length) return "Peça um novo resumo antes de confirmar.";
         }
         try {
             const current = await currentQuote(draft);
@@ -361,7 +405,9 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     const pendingItems = args.pending.map(item => ({
                         request: cleanText(item?.request, 240), missing: cleanText(item?.missing, 240),
                     })).filter(item => item.request);
-                    await update({ ...draft, items: draft?.items ?? [], pendingItems, quote: undefined });
+                    if (pendingItems.length || draft?.pendingItems?.length) {
+                        await update({ ...draft, items: draft?.items ?? [], pendingItems, quote: undefined });
+                    }
                     return { output: { draft: draftForModel() } };
                 }
                 case "order_previous_address": {
@@ -404,7 +450,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                 case "order_set_details": {
                     const next = { ...draft, items: draft?.items ?? [], quote: undefined };
                     const name = cleanText(args.name);
-                    if (name) next.name = name;
+                    if (name) next.name = usableOrderName(name) ? name : undefined;
                     if (args.destination === "entrega" || args.destination === "retirada") {
                         if (next.destination !== args.destination) {
                             next.deliveryZone = undefined;
@@ -440,6 +486,9 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                             if (key !== "cep" && typeof args[key] === "string") address[key] = cleanText(args[key]);
                         }
                         address.estado = (address.estado ?? "").toUpperCase();
+                        if (address.bairro && (!address.cidade || !address.estado)) {
+                            completeNeighborhoodLocality(await restaurant(), address);
+                        }
                         if (ADDRESS_KEYS.some(key => address[key] !== draft?.address?.[key])) {
                             next.deliveryZone = undefined;
                             next.deliveryValidation = undefined;
@@ -515,7 +564,12 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
         }
         return executeWithRetry(name, args);
     }
-    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute: runTool, confirm, answerUpsell };
+    function reply(text: string) {
+        const quote = activeDraft()?.quote;
+        if (!quote || !text.includes("*Resumo do pedido*")) return { text };
+        return { text, reviewId: quote.code };
+    }
+    return { instructions: ORDER_INSTRUCTIONS, hasReceipt: () => Boolean(state.draft?.receipt), draftForModel, execute: runTool, confirm, answerUpsell, reply };
 }
 
 function cleanText(value: unknown, length = 120) {

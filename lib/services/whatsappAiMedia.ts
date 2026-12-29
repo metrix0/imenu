@@ -142,11 +142,18 @@ function getSupportedAudioUpload(
     };
 }
 
+export function restaurantAudioVocabulary(items: { name: string }[]) {
+    // Include how customers say the names without repeatedly suggesting package sizes.
+    const names = items.map(item => item.name.replace(/\s+(?:lata|\d+(?:ml|l))$/i, "").trim()).filter(Boolean);
+    return "Cardápio de restaurante: " + [...new Set(names)].join(", ") + ". Sacola, entrega, retirada, Pix, confirmar.";
+}
+
 export async function transcribeWhatsAppAudio(
     data: Buffer,
     mimetype: string,
     filename: string,
-    createClient: () => OpenAI
+    createClient: () => OpenAI,
+    vocabulary = "iMenu, WhatsApp, cardápio, pedido, Pix, débito, crédito, entrega, retirada",
 ): Promise<string> {
     if (data.length > MAX_SUPPORT_AUDIO_BYTES) {
         throw new Error("Support audio is too large");
@@ -161,18 +168,18 @@ export async function transcribeWhatsAppAudio(
         : getSupportedAudioUpload(data, mimetype, filename);
 
     const client = createClient();
-    const transcription = await client.audio.transcriptions.create(
-        {
-            file: await toFile(upload.data, upload.filename, {
-                type: upload.mimetype,
-            }),
-            model: "gpt-4o-mini-transcribe",
-        },
-        { timeout: 30_000 }
-    );
-
-    const text = transcription.text?.trim();
-    if (!text) throw new Error("Audio transcription returned an empty response");
+    const file = await toFile(upload.data, upload.filename, { type: upload.mimetype });
+    const transcribe = async (model: "gpt-4o-mini-transcribe" | "gpt-4o-transcribe") => {
+        const result = await client.audio.transcriptions.create({
+            file, model, language: "pt", prompt: vocabulary.slice(0, 800), include: ["logprobs"],
+        }, { timeout: 30_000 });
+        return { text: result.text?.trim() ?? "", uncertain: result.logprobs?.some(token => (token.logprob ?? 0) < -1.5) };
+    };
+    const first = await transcribe("gpt-4o-mini-transcribe");
+    const suspicious = (value: string) => !value || /[\p{Script=Han}\p{Script=Cyrillic}\p{Script=Arabic}]|(\b\w+\b\s*)\1{4,}/iu.test(value)
+        || value.toLowerCase() === vocabulary.slice(0, 800).toLowerCase();
+    const { text } = first.uncertain || suspicious(first.text) ? await transcribe("gpt-4o-transcribe") : first;
+    if (suspicious(text)) return "[Áudio pouco claro. Peça para repetir ou escrever a mensagem.]";
     return limitMediaContext(text, 4_000);
 }
 

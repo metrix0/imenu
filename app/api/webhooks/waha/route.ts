@@ -717,7 +717,9 @@ export async function POST(request: NextRequest) {
                 });
                 if (duplicate) return duplicate;
                 await processWhatsAppMenuVoteFailed({ restaurantId: connection.restaurant_id,
-                    sessionName, chatId: menu.chat_id, messageId });
+                    sessionName, chatId: menu.chat_id, messageId,
+                    reviewId: menu.rows.find(row => row.rowId.startsWith("order_confirm:"))?.rowId.split(":")[1],
+                });
                 await completeClaim();
                 return NextResponse.json({ ok: true });
             }

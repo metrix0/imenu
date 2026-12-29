@@ -151,7 +151,7 @@ async function prepareOffer(automatic = false) {
     });
     const checkout = await loadWhatsAppOrderTools(context);
     await checkout.execute("order_set_item", add);
-    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", schedule: "agora", destination: "retirada" });
+    await checkout.execute("order_set_details", { name: "Rita", payment: "pix", schedule: "agora", destination: "retirada" });
     return checkout;
 }
 
@@ -222,13 +222,13 @@ async function prepare(payment = "pix", destination = "retirada") {
     const checkout = await loadWhatsAppOrderTools(context);
     await checkout.execute("order_set_item", add);
     await checkout.execute("order_set_details", {
-        name: "Cliente", payment, schedule: "agora", destination,
+        name: "Rita", payment, schedule: "agora", destination,
         ...(destination === "entrega" ? { cep: "13480000", numero: "123" } : {}),
     });
     const result = await checkout.execute("order_review", {});
     if (!result || !("reply" in result)) throw new Error(JSON.stringify(result));
-    const code = result.reply.match(/CONFIRMAR \d{6}/)?.[0];
-    if (!code) throw new Error("Resumo sem código");
+    expect(result.reply).toContain("*CONFIRMAR*");
+    const code = "order_confirm:" + draft?.quote?.code;
     return { checkout, code, summary: result.reply };
 }
 
@@ -306,7 +306,22 @@ it("answers a cart contents question without tracking an order or replacing its 
     expect(OpenAI).not.toHaveBeenCalled();
 });
 
-it("allows the official review on the last checkout round without another model call", async () => {
+it("does not take a name from a street address", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
+    const create = jest.fn().mockResolvedValueOnce({
+        output: [{ type: "function_call", name: "order_set_details", arguments: JSON.stringify({ name: "José Alves", rua: "José Alves" }), call_id: "name" }],
+    }).mockResolvedValueOnce({ output: [], output_text: "Em nome de quem fica o pedido?" });
+    (OpenAI as unknown as jest.Mock).mockImplementation(() => ({ responses: { create } }));
+    await getWhatsAppAiReply({
+        ...context, sessionName: "fixture", messageId: "fixture", body: "Rua José Alves, número 1",
+        variables: { LINK_DO_CARDAPIO: context.menuLink, NOME_DO_CLIENTE: "Ana" },
+        restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
+    });
+    expect(draft?.address?.rua).toBe("José Alves");
+    expect(draft?.name).toBeUndefined();
+});
+
+it("allows checkout to finish after more than ten distinct tool rounds", async () => {
     await prepareOffer();
     jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
     const create = jest.fn();
@@ -314,7 +329,7 @@ it("allows the official review on the last checkout round without another model 
     const call = (name: string, args = {}) => create.mockResolvedValueOnce({
         output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: "call" }],
     });
-    for (let i = 0; i < 8; i++) call("order_options", { item_id: productId });
+    for (let i = 0; i < 10; i++) call("order_options", { item_id: String(i) });
     call("order_set_details", { name: "Rita", payment: "dinheiro", schedule: "agora", destination: "retirada" });
     call("order_review", { payment: null, skip_upsell: false });
     const reply = await getWhatsAppAiReply({
@@ -322,9 +337,8 @@ it("allows the official review on the last checkout round without another model 
         variables: { LINK_DO_CARDAPIO: context.menuLink },
         restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
     });
-    expect(reply).toEqual({ text: expect.stringMatching(/Nome: Rita[\s\S]+CONFIRMAR \d{6}/) });
-    expect(create).toHaveBeenCalledTimes(10);
-    expect(create.mock.calls[9][0]).toMatchObject({ tool_choice: "auto", tools: [{ name: "order_review" }] });
+    expect(reply).toMatchObject({ text: expect.stringMatching(/Nome: Rita[\s\S]+CONFIRMAR\*/), reviewId: expect.any(String) });
+    expect(create).toHaveBeenCalledTimes(12);
     expect(orderInsert).toBeNull();
 });
 
@@ -406,7 +420,7 @@ it("recusa entrega fora do raio e aceita agendamento dentro do horário", async 
     const checkout = await loadWhatsAppOrderTools(context);
     await checkout.execute("order_set_item", add);
     await checkout.execute("order_set_details", {
-        name: "Cliente", payment: "dinheiro", destination: "entrega", cep: "13480000", numero: "123",
+        name: "Rita", payment: "dinheiro", destination: "entrega", cep: "13480000", numero: "123",
         schedule: "2026-11-23T11:45:00-03:00",
     });
     expect(await checkout.execute("order_review", {})).toMatchObject({ output: { error: expect.stringContaining("futuro") } });
@@ -416,6 +430,31 @@ it("recusa entrega fora do raio e aceita agendamento dentro do horário", async 
     const review = await checkout.execute("order_review", {});
     expect(review).toMatchObject({ reply: expect.stringContaining("12:45") });
     expect(orderInsert).toBeNull();
+});
+
+it("only submits the sent review once when CONFIRMAR is typed twice", async () => {
+    const { checkout } = await prepare("dinheiro");
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{}] });
+    expect(await checkout.confirm("CONFIRMAR")).toContain("registrado");
+    expect(await (await loadWhatsAppOrderTools(context)).confirm("confirmar")).toContain("registrado");
+    expect(writes.filter(write => write === "stock")).toHaveLength(1);
+});
+
+it("rejects a stale tap after editing and an unsent plain confirmation", async () => {
+    const { checkout, code } = await prepare("dinheiro");
+    expect(await checkout.confirm("CONFIRMAR")).toContain("novo resumo");
+    expect(await checkout.confirm(code.replace("confirm", "edit"))).toContain("alterar");
+    expect(await checkout.confirm(code)).toContain("não corresponde");
+    expect(orderInsert).toBeNull();
+});
+
+it("requires a usable name and clears resolved product confirmations", async () => {
+    const checkout = await loadWhatsAppOrderTools(context);
+    await checkout.execute("order_set_pending_items", { pending: [{ request: "Hambúrguer", missing: "Confirmar" }] });
+    await checkout.execute("order_set_item", add);
+    await checkout.execute("order_set_details", { name: "..👀👀", payment: "dinheiro", destination: "retirada", schedule: "agora" });
+    expect(checkout.draftForModel()?.pendingItems).toEqual([]);
+    expect(await checkout.execute("order_review", {})).toMatchObject({ output: { error: expect.stringContaining("nome") } });
 });
 
 it("confirma pelo WhatsApp sem delegar o código ao modelo", async () => {
@@ -450,11 +489,10 @@ it("confirma a sacola de teste sem gravar pedido, alterar estoque ou cobrar Pix"
     const demo: { draft: WhatsAppOrderDraft | null } = { draft: null };
     const checkout = await loadWhatsAppOrderTools(context, demo);
     await checkout.execute("order_set_item", add);
-    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", schedule: "agora", destination: "retirada" });
+    await checkout.execute("order_set_details", { name: "Rita", payment: "pix", schedule: "agora", destination: "retirada" });
     const summary = await checkout.execute("order_review", {});
     if (!summary || !("reply" in summary)) throw new Error(JSON.stringify(summary));
-    const code = summary.reply.match(/CONFIRMAR \d{6}/)?.[0];
-    if (!code) throw new Error("Resumo sem código");
+    const code = "CONFIRMAR";
     expect(await (await loadWhatsAppOrderTools(context, demo)).confirm(code)).toContain("Nenhum pedido real foi enviado");
     expect(orderInsert).toBeNull();
     expect(draft).toBeNull();
@@ -467,7 +505,7 @@ it("persiste escolhas pendentes e impede o resumo até resolver as escolhas", as
     let checkout = await loadWhatsAppOrderTools(context);
     await checkout.execute("order_set_item", add);
     await checkout.execute("order_set_pending_items", { pending: [{ request: "Sorvete", missing: "sabores" }] });
-    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", destination: "retirada", schedule: "agora" });
+    await checkout.execute("order_set_details", { name: "Rita", payment: "pix", destination: "retirada", schedule: "agora" });
     checkout = await loadWhatsAppOrderTools(context);
     expect(checkout.draftForModel()).toMatchObject({ pendingItems: [{ request: "Sorvete", missing: "sabores" }], items: [{ displayName: "Hambúrguer", optionNames: ["Grande"] }] });
     expect(await checkout.execute("order_review", {})).toMatchObject({ output: { error: expect.stringContaining("pendentes") } });
@@ -501,7 +539,7 @@ it("mantém a etapa de endereço aberta e esclarece as faixas antes do pagamento
         output: { error: expect.stringContaining("rua, número") },
     });
     const partial = await checkout.execute("order_set_details", {
-        name: "Cliente", destination: "entrega", payment: "dinheiro", rua: "Rua Um", numero: "123",
+        name: "Rita", destination: "entrega", payment: "dinheiro", rua: "Rua Um", numero: "123",
         bairro: "Jardim Ultramar", cidade: "Balneário Gaivota", estado: "SC", schedule: "agora",
     });
     expect(partial).toMatchObject({ output: { draft: { endereco_validado: false }, error: expect.stringContaining("Jd. Ultramar até 8° Av.") } });
@@ -516,7 +554,8 @@ it("mantém a etapa de endereço aberta e esclarece as faixas antes do pagamento
     const result = await checkout.execute("order_review", {});
     expect(result).toMatchObject({ reply: expect.stringContaining("Jardim Ultramar, Balneário Gaivota") });
     expect(result).toMatchObject({ reply: expect.stringMatching(/Entrega: R\$\s*10,00/) });
-    const code = result && "reply" in result ? result.reply.match(/CONFIRMAR \d{6}/)?.[0] : null;
+    expect(result).toHaveProperty("reply");
+    const code = "order_confirm:" + draft?.quote?.code;
     expect(code).toBeTruthy();
     expect(await checkout.confirm(code!)).toContain("registrado");
     expect(orderInsert?.slice(1, 5)).toEqual(["pending_physical_payment", 3400, 1000, 4400]);
@@ -532,7 +571,8 @@ it("preserva os dados manuais ao preencher um CEP único e invalida a validaçã
     });
     (fetchAddressByCEP as jest.Mock).mockResolvedValue({ street: "", neighborhood: "", city: "Limeira", state: "SP" });
     const checkout = await loadWhatsAppOrderTools(context);
-    await checkout.execute("order_set_details", { destination: "entrega", rua: "Rua Um", numero: "123", bairro: "Centro", cidade: "Limeira", estado: "SP" });
+    await checkout.execute("order_set_details", { destination: "entrega", rua: "Rua Um", numero: "123", bairro: "Centro" });
+    expect(draft?.address).toMatchObject({ cidade: "Limeira", estado: "SP" });
     await checkout.execute("order_set_details", { cep: "13480000" });
     expect(draft?.address).toMatchObject({ rua: "Rua Um", numero: "123", bairro: "Centro", cep: "13480000" });
     expect(await checkout.execute("order_validate_address", {})).toMatchObject({ output: { draft: { endereco_validado: true } } });

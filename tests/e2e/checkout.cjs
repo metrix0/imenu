@@ -259,8 +259,7 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
         }
         if (pickupMode !== "only") {
             const fulfillment = await page.evaluate(() => {
-                const pickup = Array.from(document.querySelectorAll("label"))
-                    .find(label => label.textContent.includes("Retirar pedido no balcão"))
+                const pickup = document.querySelector('[data-ui="checkout-pickup"]')
                     ?.querySelector("input");
                 const cep = document.querySelector('input[autocomplete="postal-code"]');
                 const street = document.querySelector('input[autocomplete="address-line1"]');
@@ -279,8 +278,7 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
                 pickupSelected: forced, pickupLocked: false, addressLocked: forced,
                 addressFaded: forced, warning: forced,
             });
-            if (!forced) await page.evaluate(() => Array.from(document.querySelectorAll("label"))
-                .find(label => label.textContent.includes("Retirar pedido no balcão")).click());
+            if (!forced) await page.evaluate(() => document.querySelector('[data-ui="checkout-pickup"] label').click());
         }
         const phoneFirst = await page.evaluate(() => Boolean(document.querySelector('input[autocomplete="tel"]').compareDocumentPosition(document.querySelector('input[autocomplete="name"]')) & Node.DOCUMENT_POSITION_FOLLOWING));
         assert.ok(phoneFirst,"Phone must come before name in checkout");
@@ -298,12 +296,10 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
             assert.deepEqual(saved.items, [{ base_item_id: itemId, qty: 1, unit_price_cents: 2500 }]);
         }
         if (pickupMode === "automatic") {
-            const togglePickup = () => page.evaluate(() => Array.from(document.querySelectorAll("label"))
-                .find(label => label.textContent.includes("Retirar pedido no balcão")).click());
+            const togglePickup = () => page.evaluate(() => document.querySelector('[data-ui="checkout-pickup"] label').click());
             await togglePickup();
             await page.waitForFunction(() => {
-                const pickup = Array.from(document.querySelectorAll("label"))
-                    .find(label => label.textContent.includes("Retirar pedido no balcão"))?.querySelector("input");
+                const pickup = document.querySelector('[data-ui="checkout-pickup"]')?.querySelector("input");
                 const next = Array.from(document.querySelectorAll("button"))
                     .find(button => button.textContent.trim() === "Continuar");
                 return pickup && !pickup.checked && !pickup.disabled && next?.disabled &&
@@ -312,8 +308,7 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
             assert.equal(orderPayload, undefined, "Unavailable delivery must not submit an order");
             await togglePickup();
             await page.waitForFunction(() => {
-                const pickup = Array.from(document.querySelectorAll("label"))
-                    .find(label => label.textContent.includes("Retirar pedido no balcão"))?.querySelector("input");
+                const pickup = document.querySelector('[data-ui="checkout-pickup"]')?.querySelector("input");
                 const next = Array.from(document.querySelectorAll("button"))
                     .find(button => button.textContent.trim() === "Continuar");
                 return pickup?.checked && next && !next.disabled;

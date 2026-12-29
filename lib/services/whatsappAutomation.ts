@@ -1,7 +1,7 @@
 import { isRestaurantContactExcluded, restaurantChatBlacklistSql } from "@/lib/services/whatsappBlacklist";
 import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow, WHATSAPP_HISTORY_LIMIT } from "@/lib/services/whatsappConversationEngine";
-import { retryWhatsAppInternalStep, WhatsAppInternalStepError } from "@/lib/services/whatsappAiRuntime";
+import { WHATSAPP_AI_FAILURE, retryWhatsAppInternalStep, WhatsAppInternalStepError } from "@/lib/services/whatsappAiRuntime";
 import { describeOpenAiFailure } from "@/lib/services/openAiAlerts";
 import { recordAiRequestFailure } from "@/lib/dev/health";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
@@ -632,7 +632,8 @@ async function sendTrackedMenu({
         messageType: "list",
     });
     const numberedOptions = rows.map((row, index) => `${index + 1}. ${row.title}`).join("\n");
-    const fallbackText = description ? `${description}\n\n${numberedOptions}` : numberedOptions;
+    const review = rows[0]?.rowId.startsWith("order_confirm:");
+    const fallbackText = review && description ? description : description ? `${description}\n\n${numberedOptions}` : numberedOptions;
     // If the list circuit is open, preserve the greeting/fallback as text.
     // The same dedupe key still enforces cooldown, rate limits and handoff.
     if (!claimed) return description ? sendTrackedText({ dedupeKey, restaurantId, sessionName, chatId, text: fallbackText }) : false;
@@ -647,7 +648,7 @@ async function sendTrackedMenu({
             console.warn("[WHATSAPP_AUTOMATION] menu_title_lookup_failed", { restaurantId, error });
         }
         const response = await sendWahaList(sessionName, chatId, rows, {
-            button: rows.length === 1 ? rows[0].title : undefined,
+            button: review ? "Revisar pedido" : rows.length === 1 ? rows[0].title : undefined,
             title: restaurantName ? `Atendimento ${restaurantName}` : undefined,
             ...(description ? { description, footer: "" } : {}),
         });
@@ -671,7 +672,8 @@ async function sendTrackedMenu({
                 console.info("[WHATSAPP_AUTOMATION] outbound_list_fallback_poll", { restaurantId });
                 return true;
             } catch (fallbackError) {
-                if (fallbackError instanceof WahaPollVotesUnavailableError) {
+                if (fallbackError instanceof WahaPollVotesUnavailableError ||
+                    (review && [400, 404, 405, 413, 415, 422, 501].some(status => isWahaHttpErrorStatus(fallbackError, status)))) {
                     const text = menuLink && !fallbackText.includes(menuLink)
                         ? `${fallbackText}\n\n${menuLink}`
                         : fallbackText;
@@ -1136,18 +1138,38 @@ async function respondToBotMessage({
             variables: { ...variables, INFORMACOES_DE_ENTREGA: buildDeliveryDetails(restaurant, Infinity) },
             restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
         });
-        if (!aiReply || aiReply.skipReply) return;
+        if (aiReply?.skipReply) return;
         try {
             if (!(await retryWhatsAppInternalStep("verificar permissão de resposta", () => canBotRespond(restaurantId, chatId)))) return;
             if (replyGuard && !(await replyGuard())) return;
-            if (aiReply.flow) {
+            if (aiReply?.reviewId) {
+                const id = aiReply.reviewId;
+                await sendTrackedMenu({
+                    dedupeKey: "order-review:" + id, restaurantId, sessionName, chatId,
+                    description: aiReply.text,
+                    rows: [
+                        { title: "Confirmar pedido", rowId: "order_confirm:" + id },
+                        { title: "Alterar pedido", rowId: "order_edit:" + id },
+                    ],
+                });
+            } else if (aiReply?.flow) {
                 const flow = aiReply.flow;
                 await retryWhatsAppInternalStep("executar fluxo da resposta", () => answerFlow({
                     flow, templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, variables, restaurantId,
                     sessionName, chatId, inboundMessageId: messageId, resolvedPhone: phone, cartAbandoned: aiReply.cartAbandoned,
                 }));
             } else {
-                const text = aiReply.text;
+                let text = aiReply?.text || WHATSAPP_AI_FAILURE;
+                const menuLink = variables.LINK_DO_CARDAPIO;
+                if (prepared.state === "welcome" && aiReply?.text && !hasMedia && menuLink && !text.includes(menuLink)) {
+                    const opening = normalize(body);
+                    const request = opening.replace(/^(?:(?:oi+|ola+|opa|bom dia|boa tarde|boa noite|tudo bem|tudo bom)(?: |$))+/, "");
+                    const browsing = /^(?:menu|cardapio|quero pedir|(?:quero |gostaria de )?(?:fazer )?um pedido)(?: por favor)?$/.test(request);
+                    if (opening && (!request || browsing)) {
+                        const menu = "\n\n📲 *Cardápio*\n" + menuLink;
+                        if (text.length + menu.length <= 1_600) text += menu;
+                    }
+                }
                 // The existing outbound claim and delivery confirmation protect against duplicates.
                 await retryWhatsAppInternalStep("encaminhar resposta", () => sendTrackedText({
                     dedupeKey: `${messageId}:ai`, restaurantId, sessionName, chatId, text,
@@ -1260,7 +1282,7 @@ export async function simulateWhatsAppBotMessage(restaurantId: string, body: str
     state.history = [...state.history, { id: messageId, timestamp, fromMe: false, body },
         ...messages.map((message, index) => ({
             id: messageId + ":" + index, timestamp, fromMe: true,
-            body: message.options ? MENU_TEXT : message.text,
+            body: message.options && !message.options[0]?.rowId.startsWith("order_confirm:") ? MENU_TEXT : message.text,
         })),
     ].slice(-WHATSAPP_HISTORY_LIMIT);
     return { messages, handedOff: state.handedOff };
@@ -1274,7 +1296,7 @@ export async function processIncomingWhatsAppMessage(
     const { restaurantId, chatId, messageId } = input;
     const { aiEnabled } = await getWhatsAppBotSettings(restaurantId);
     const aiMode = aiEnabled && await hasIMenuPlusAccess(restaurantId);
-    const explicitAction = isExplicitCrmRequest(input.body) || /^confirmar\s+\d{6}$/i.test(input.body.trim()) ||
+    const explicitAction = isExplicitCrmRequest(input.body) || /^(?:confirmar(?:\s+\d{6})?|order_(?:confirm|edit|recover):[a-f0-9-]+)$/i.test(input.body.trim()) ||
         input.body.startsWith("order_reply:") || isComandaMessage(input.body) ||
         messageId.startsWith("legacy-");
     const eligible = aiMode && !explicitAction;
@@ -1317,6 +1339,7 @@ export async function processWhatsAppMenuSelection({
 }
 
 export async function processWhatsAppMenuVoteFailed({
+    reviewId,
     restaurantId,
     sessionName,
     chatId,
@@ -1326,12 +1349,13 @@ export async function processWhatsAppMenuVoteFailed({
     sessionName: string;
     chatId: string;
     messageId?: string;
+    reviewId?: string;
 }): Promise<void> {
     await processIncomingWhatsAppMessage({
         restaurantId,
         sessionName,
         chatId,
-        body: "menu",
+        body: reviewId ? "order_recover:" + reviewId : "menu",
         hasMedia: false,
         messageId,
     });
