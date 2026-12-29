@@ -216,7 +216,7 @@ it("personalizes the expiry notice from the existing restaurant-scoped usage cal
         expect(message.split("\n")).toContain(`• ${feature.title}${usedFeatureIds.includes(feature.id) ? " 🟢 *EM USO*" : ""}`);
     }
     expect(message.match(/EM USO/g)).toHaveLength(3);
-    expect(message).toContain("https://imenuapp.com.br/painel/planos");
+    expect(message.split("\n")).toContain("https://imenuapp.com.br/painel/planos?checkout=renew");
     expect(query).toHaveBeenCalledWith(expect.stringContaining("SET context="), [expect.any(String), JSON.stringify({ message, sender: "support" })]);
 });
 it("still sends the correct reminder without badges when usage cannot be measured", async () => {
