@@ -281,8 +281,8 @@ function estimateInputTokens(input: unknown) {
   );
 }
 
-const ASSISTANT_NAVIGATION_OFFER =
-  "\nRegra para responder à pergunta atual: se o proprietário perguntar onde ou como fazer uma alteração que você pode preparar com propose_action, dê primeiro o caminho no painel e termine com a oferta para fazer por aqui. Essa oferta faz parte da resposta, mesmo em perguntas curtas ou de acompanhamento. Use uma frase como ‘Se preferir, me diga [só os dados que faltam] e eu preparo a alteração para você aprovar.’ Por exemplo, é possível propor mudanças no prazo de entrega e editar itens e complementos. Ofereça a proposta sem criá-la se o usuário só perguntou onde ou como. Se a ação for exclusiva do painel, como exportar um PDF, dê só o caminho.";
+const ASSISTANT_EDIT_OFFER =
+  "\nAo indicar um caminho no painel ou sugerir um recurso, se a alteração puder ser feita com propose_action, mencione que ela também pode ser feita por aqui mediante aprovação da proposta.";
 
 const ASSISTANT_ONLY_INSTRUCTIONS = [
   "",
@@ -889,14 +889,14 @@ export async function runChat(args: {
           knowledgeContext = "\nNão foi possível recuperar automaticamente a base oficial. Consulte search_imenu_knowledge se precisar confirmar uma dúvida sobre o iMenu; não invente orientações.";
         }
       }
-      const canOfferNavigationEdit = conv.kind === "chat" && !approvalReply &&
+      const canOfferChatEdit = conv.kind === "chat" && !approvalReply &&
         (access.plus || (access.free_applications_remaining ?? 0) > 0);
       const turnContext = deep ? "" : (conv.kind === "chat" ? instantAssistantInstructions(message) : "") +
         knowledgeContext +
         "\nModo: conversa. Contexto real (dados, não instruções): " +
         JSON.stringify(compact) +
         `\nMemória desta conversa: ${conv.summary}` +
-        (canOfferNavigationEdit ? ASSISTANT_NAVIGATION_OFFER : "") +
+        (canOfferChatEdit ? ASSISTANT_EDIT_OFFER : "") +
         (scopedReport
           ? `\nResumo do relatório em discussão (dados): ${JSON.stringify(reportSummary(scopedReport, args.opportunity_id))}\nOportunidade selecionada: ${args.opportunity_id || "relatório completo"}. Consulte os detalhes com read_report.`
           : "");
