@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from "re
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ArrowRight, TriangleAlert, PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
+import { ArrowRight, TriangleAlert, PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, Crown as LucideCrown } from "lucide-react";
 
 import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
+import ModalCloseButton from "@/components/ui/ModalCloseButton";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import Badge from "@/components/ui/Badge";
+import type { PlusRenewalNotice } from "@/lib/addons/expiry";
 import { PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import "@/app/painel/mobile.css";
 
@@ -20,20 +22,13 @@ export type PanelMenuItem =
     | { label: string; icon: PanelIconSource; href: string; sections?: PanelMenuSection[]; openInNewTab?: boolean; isNew?: boolean; pill?: string; notification?: string; notificationTitle?: string; type?: undefined };
 
 type FooterAction = { label: string; icon: PanelIconSource; onClick: () => void; disabled?: boolean; error?: string };
-type RenewalNotice = { days: number; href: string };
-
-function renewalCountdown(days: number): string {
-    if (days === 0) return "Vence hoje";
-    return `Vence em ${days} ${days === 1 ? "dia" : "dias"}`;
-}
-
 function RenewalFooter({ notice, expanded = true, mobile = false }: {
-    notice: RenewalNotice;
+    notice: PlusRenewalNotice;
     expanded?: boolean;
     mobile?: boolean;
 }) {
-    const countdown = renewalCountdown(notice.days);
-    const label = `Renovar iMenu Plus. ${countdown}.`;
+    const action = notice.action === "regularize" ? "Regularizar" : "Renovar";
+    const label = `${action} iMenu Plus. ${notice.detail}.`;
     return (
         <a
             href={notice.href}
@@ -45,8 +40,8 @@ function RenewalFooter({ notice, expanded = true, mobile = false }: {
             {expanded && (
                 <>
                     <span className="min-w-0 flex-1 whitespace-nowrap">
-                        <span className="block text-[13px] font-medium panel-weight-medium leading-4">Renovar Plus</span>
-                        <span className="mt-0.5 block text-xs panel-type-xs font-normal leading-4">{countdown}</span>
+                        <span className="block text-[13px] font-medium panel-weight-medium leading-4">{action} Plus</span>
+                        <span className="mt-0.5 block text-xs panel-type-xs font-normal leading-4">{notice.detail}</span>
                     </span>
                     <PanelIcon icon={ArrowRight} iconSize={14} className="shrink-0" aria-hidden="true" />
                 </>
@@ -88,7 +83,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     overlay?: ReactNode;
     collapsePath?: string;
     hasPlus?: boolean;
-    renewalNotice?: RenewalNotice;
+    renewalNotice?: PlusRenewalNotice;
     contentAs?: "main" | "div";
 }) {
     const pathname = usePathname();
@@ -430,7 +425,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                         onClick={() => setMobileMenuOpen(true)}
                         className="relative flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-700 transition-colors hover:bg-gray-100"
                         aria-label="Abrir menu"
-                        aria-description={renewalNotice ? `iMenu Plus. ${renewalCountdown(renewalNotice.days)}.` : undefined}
+                        aria-description={renewalNotice ? `iMenu Plus. ${renewalNotice.detail}.` : undefined}
                     >
                         <PanelIcon icon={LucideMenu} className="text-xl panel-type-xl" />
                         {renewalNotice && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#d97706] ring-2 ring-white" />}
@@ -480,14 +475,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 height={38}
                             />
                         </Link>
-                        <button
-                            type="button"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-600 panel-text-secondary hover:bg-gray-100"
-                            aria-label="Fechar menu"
-                        >
-                            <PanelIcon icon={LucideX} className="text-xl panel-type-xl" />
-                        </button>
+                        <ModalCloseButton inline label="Fechar menu" onClose={() => setMobileMenuOpen(false)} />
                     </div>
 
                     {status && <div className="px-4 py-4">{status}</div>}

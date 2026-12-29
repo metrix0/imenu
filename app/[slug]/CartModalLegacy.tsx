@@ -25,9 +25,11 @@ import { icons } from "@/lib/utils/fontawesome";
 import { faPix } from "@fortawesome/free-brands-svg-icons"
 import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import Input from "@/components/ui/Input";
+import Tooltip from "@/components/ui/Tooltip";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress } from "@/components/costumer/CheckoutDeliveryFields";
 import Dropdown from "@/components/ui/Dropdown";
 import ModalMobile from "@/components/ui/HybridModal";
+import { MenuModalButton } from "@/components/ui/ModalCloseButton";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import WarningBox from "@/components/ui/WarningBox";
 import Toast from "@/components/ui/Toast";
@@ -37,6 +39,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import { Item, type ItemsByCategory } from "@/lib/types/types";
 import { rankAutomaticUpsells, type AutomaticUpsellRecommendations } from "@/lib/upsell/recommendations";
+import GalleryArrow from "./GalleryArrow";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
 import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
@@ -141,6 +144,84 @@ function CheckoutPriceSummary({
                 <span>{formatPrice(totalCents)}</span>
             </div>
         </>
+    );
+}
+
+function CartSuggestions({ items, onSelect }: { items: Item[]; onSelect: (item: Item) => void }) {
+    const strip = useRef<HTMLDivElement>(null);
+    const [canGoBack, setCanGoBack] = useState(false);
+    const [canGoForward, setCanGoForward] = useState(false);
+
+    useLayoutEffect(() => {
+        const el = strip.current;
+        if (!el) return;
+        const update = () => {
+            setCanGoBack(el.scrollLeft > 1);
+            setCanGoForward(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        el.addEventListener("scroll", update, { passive: true });
+        return () => {
+            el.removeEventListener("scroll", update);
+            observer.disconnect();
+        };
+    }, [items.length]);
+
+    const move = (direction: -1 | 1) => {
+        const el = strip.current;
+        if (!el) return;
+        const second = el.children[1] as HTMLElement | undefined;
+        if (!second) return;
+        el.scrollBy({ left: direction * second.offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    };
+
+    return (
+        <div className="mb-10 md:mb-13">
+            <h3 className="text-base font-semibold mb-3">Peça também</h3>
+            <div className="relative">
+                <div ref={strip} className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-2 hidden-x-scroll">
+                    {items.map(item => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => onSelect(item)}
+                            className="w-[calc((100%_-_1.5rem)/3)] shrink-0 snap-start text-left"
+                        >
+                            <div className="relative">
+                                <Image
+                                    src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
+                                    onError={event => { const fallback = item.image_public_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
+                                    alt={item.name}
+                                    width={320}
+                                    height={320}
+                                    className="w-full h-28 md:h-40 aspect-square object-cover rounded-xl"
+                                />
+
+                                <div className="absolute bottom-2 right-2 cursor-pointer bg-[var(--im-menu-surface,#fff)] rounded-full w-8 h-8 flex items-center justify-center shadow">
+                                    <FontAwesomeIcon icon={icons.faPlus} className="text-sm" />
+                                </div>
+                            </div>
+                            <p className="text-sm font-semibold mt-2 ">
+                                <MenuDisplayPrice item={item} undiscounted />
+                            </p>
+                            <p className="text-sm mt-1 leading-tight line-clamp-2">
+                                {item.name}
+                            </p>
+
+                        </button>
+                    ))}
+                </div>
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-25 md:h-40">
+                    {canGoForward && (
+                        <div className="absolute top-0 right-0 h-28 w-10 rounded-r-xl md:h-40" style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }} />
+                    )}
+                    <GalleryArrow direction={-1} label="Sugestão anterior" disabled={!canGoBack} onClick={() => move(-1)} />
+                    <GalleryArrow direction={1} position="right-0" label="Próxima sugestão" disabled={!canGoForward} onClick={() => move(1)} />
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -663,6 +744,8 @@ export default function CartModal({
         <div ref={modalRef} className="fixed inset-0 z-41 flex justify-center items-end">
             <ModalMobile
                 open={open && readyToOpen}
+                dialogLabel={step === "cart" ? "Sacola" : step === "info" ? (isTableOrder ? "Detalhes" : "Endereço") : "Checkout"}
+                dialogFooter={cartBarRef}
                 onClose={onClose}
                 compensateScrollbar
                 notifyCloseImmediately
@@ -685,37 +768,8 @@ export default function CartModal({
                 )}
                 
                 <div className="sticky top-[0.1%] z-60 flex items-center bg-[var(--im-menu-surface,#fff)] rounded-2xl justify-center pb-3 pt-4 2xl:pt-6 2xl:pb-6 pointer-events-none">
-                    <button
-                        className="md:hidden absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
-                        onClick={goBack}
-                    >
-                        <FontAwesomeIcon
-                            icon={icons.faChevronDown}
-                            className={`md:!hidden duration-200 ${step === "cart" ? "rotate-0" : "rotate-90" }`}
-                        />
-                    </button>
-                    <button
-                        className="hidden md:block absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
-                        onClick={onClose}
-                    >
-                        <FontAwesomeIcon
-                            icon={icons.faTimes}
-                            className={`hidden md:block text-[var(--im-menu-text-soft,#374151)] hover:text-[var(--im-menu-text,#030712)] text-lg 2xl:text-xl duration-200`}
-                        />
-                    </button>
-
-                    {step !== "cart" && (
-                        <button
-                            className="hidden md:block absolute left-8 text-xl pointer-events-auto cursor-pointer "
-                            onClick={goBack}
-
-                        >
-                        <FontAwesomeIcon
-                            icon={icons.faChevronDown}
-                            className={`md:block duration-200 rotate-90`}
-                        />
-                        </button>
-                    )}
+                    <MenuModalButton position="start" label="Fechar sacola" back={step !== "cart"} onClick={goBack} />
+                    <MenuModalButton position="end" label="Fechar sacola" onClick={onClose} />
 
                     <h1 className="text-[17px] 2xl:text-lg font-semibold ">
                         {step === "cart"
@@ -752,8 +806,8 @@ export default function CartModal({
                         }}
                     >
 
-                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 " inert={step !== "cart"}>
-                    <div className="flex items-center gap-3 mt-2 mb-4">
+                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 [&::-webkit-scrollbar]:!w-1" inert={step !== "cart"}>
+                    <div className="flex items-center gap-3 mt-0.5 mb-4">
                         {restaurant?.logo_url && (
                             <Image
                                 src={restaurant.logo_url}
@@ -794,23 +848,28 @@ export default function CartModal({
                         const freeItem = promotionResult?.free_items?.find(item => item.cart_index === cartIndex);
                         const lineTotal = promotionPrice(it) || it.unit_price_cents * it.qty;
                         const discountedTotal = Math.max(0, lineTotal - (freeItem?.discount_cents || 0));
+                        const itemName = <RewardItemName name={it.name} isReward={it.is_reward} nameClassName="line-clamp-2 font-semibold text-[15px] leading-5 2xl:text-lg" />;
                         return (
                         <div
                             key={it.id}
-                            className="flex items-start justify-between py-4 2xl:py-6 w-full"
+                            className="flex items-center justify-between py-3 2xl:py-6 w-full"
                         >
-                            <div className="flex items-start gap-3 2xl:gap-5">
+                            <div className="flex min-w-0 items-center gap-3 2xl:gap-5">
                                 <Image
                                     src={it.image || "/placeholders/item.png"}
                                     alt={it.name}
                                     width={80}
                                     height={80}
-                                    className="w-14 h-14 2xl:w-20 2xl:h-20 rounded-xl object-cover"
+                                    className="w-14 h-14 shrink-0 2xl:w-20 2xl:h-20 rounded-xl object-cover"
                                 />
-                                <div>
-                                    <RewardItemName name={it.name} isReward={it.is_reward} nameClassName={`font-semibold 2xl:text-lg leading-normal ${it.pizza ? "break-words" : "line-clamp-2"}`} />
+                                <div className="min-w-0 [overflow-wrap:anywhere]">
+                                    {it.pizza ? (
+                                        <Tooltip text={it.name} showOnClick size="medium" parentClassName="!block" tooltipClassName="!z-[100]">
+                                            <button type="button" className="block w-full cursor-help text-left">{itemName}</button>
+                                        </Tooltip>
+                                    ) : itemName}
 
-                                    <p className="font-semibold 2xl:text-base sm:text-sm mt-0.5">
+                                    <p className="font-medium text-sm leading-5 2xl:text-base mt-[3px]">
                                         {freeItem ? <><span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">{discountedTotal === 0 ? "GRÁTIS" : formatPrice(discountedTotal)}</span> <span className="font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs">{formatPrice(it.unit_price_cents * it.qty)}</span></> : (it.promotion && it.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}>{formatPrice(promotionPrice(it) || it.unit_price_cents*it.qty)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(it.unit_price_cents*it.qty)}</span></>
                                             : formatPrice(it.unit_price_cents*it.qty)
                                         }
@@ -821,7 +880,7 @@ export default function CartModal({
                                     )}
 
                                     {(it.selectedSubitems?.length > 0 || it.observation) && (
-                                        <div className="text-sm text-[var(--im-menu-muted,#6b7280)] mt-2">
+                                        <div className="text-[13px] leading-[18px] 2xl:text-sm text-[var(--im-menu-muted,#6b7280)] mt-1">
                                             {it.selectedSubitems?.map((s) => (
                                                 <p key={s.subitemId}>+ {(s.quantity ?? 1) > 1 ? `${s.quantity}x ` : ""}{s.subitemName}</p>
                                             ))}
@@ -834,7 +893,8 @@ export default function CartModal({
                             </div>
 
                             <QuantityStepper
-                                className="ml-2 mt-[0.33rem]"
+                                compact
+                                className="ml-2 max-md:-mr-2"
                                 quantity={it.qty}
                                 removeOnDecrease={it.qty === 1}
                                 decreaseLabel={it.qty === 1 ? `Remover ${it.name}` : `Diminuir quantidade de ${it.name}`}
@@ -876,57 +936,20 @@ export default function CartModal({
                             )}
                         </CollapsibleContent>
                         <CollapsibleContent id={`${cartContentId}-add-items`} expanded={!showLoyaltyCard} className="motion-safe:[transition-duration:200ms,100ms]">
-                            <div aria-hidden="true" className={`pt-14 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
+                            <div aria-hidden="true" className={`pt-6 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
                                 <div className="h-[1lh]" />
                             </div>
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="absolute inset-x-0 top-14 cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full"
+                                className="absolute inset-x-0 top-6 cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full"
                             >
                                 Adicionar mais itens
                             </button>
                         </CollapsibleContent>
                     </div>
 
-                    {upsells.length > 0 && (
-                    <div className="relative overflow-hidden mb-10 md:mb-13">
-                        <h3 className="text-base font-semibold mb-3">Peça também</h3>
-                        <div className={"pointer-events-none w-[20%] h-full absolute -right-1 -top-1 z-232"} style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }}></div>
-
-                        <div className="flex relative gap-3 overflow-x-auto pb-2 items-start hidden-x-scroll">
-                            {upsells.map(item => (
-                                <button
-                                    key={item.id}
-                                    onClick={() => onSelectItem(item)}
-                                    className="w-[28.3vw] md:w-[33%] h-auto aspect-square flex-shrink-0 text-left"
-                                >
-                                    <div className="relative">
-                                        <Image
-                                            src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
-                                            onError={event => { const fallback = item.image_public_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
-                                            alt={item.name}
-                                            width={320}
-                                            height={320}
-                                            className="w-full h-28 md:h-40 aspect-square object-cover rounded-xl"
-                                        />
-
-                                        <div className="absolute bottom-2 right-2 cursor-pointer bg-[var(--im-menu-surface,#fff)] rounded-full w-8 h-8 flex items-center justify-center shadow">
-                                            <FontAwesomeIcon icon={icons.faPlus} className="text-sm" />
-                                        </div>
-                                    </div>
-                                    <p className="text-sm font-semibold mt-2 ">
-                                        <MenuDisplayPrice item={item} undiscounted />
-                                    </p>
-                                    <p className="text-sm mt-1 leading-tight line-clamp-2">
-                                        {item.name}
-                                    </p>
-
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    )}
+                    {upsells.length > 0 && <CartSuggestions items={upsells} onSelect={onSelectItem} />}
 
                 </div>
 

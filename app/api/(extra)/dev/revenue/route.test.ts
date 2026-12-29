@@ -84,6 +84,8 @@ it("includes cancellation events without increasing purchase counts or revenue",
     expect(sql).toContain("to_char((p.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 1, 'YYYY-MM-DD')");
     expect(sql).not.toContain("churn_blast.status");
     expect(params).toHaveLength(3);
+    expect(sql).toContain("feedback_blast.error AS feedback_error");
+    expect(sql).toContain("renewal.last_error AS renewal_error");
     expect(sql).toContain("ORDER BY p.event_at DESC, p.id DESC");
 });
 
@@ -131,11 +133,12 @@ it("rejects invalid groups before querying", async () => {
 it("keeps a sent card failure notice separate from D-1 and the skipped feedback", async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{}] }).mockResolvedValueOnce({ rows: [{
         is_cancellation: true, renewal_status: "sent", renewal_at: "2026-12-08T18:00:00Z",
-        feedback_status: "skipped_recent", churn_status: null,
+        feedback_status: "skipped_recent", feedback_error: "Número sem WhatsApp em período de espera.", churn_status: null,
     }] });
     const response = await GET(new Request("https://example.com/api/dev/revenue?group=activity"));
     expect((await response.json()).purchases.rows[0]).toMatchObject({
-        expectsRenewalNotice: true, churnNotificationSent: false, feedback: { status: "skipped_recent" },
+        expectsRenewalNotice: true, churnNotificationSent: false,
+        feedback: { status: "skipped_recent", error: "Número sem WhatsApp em período de espera." },
         renewal: { status: "sent", at: "2026-12-08T18:00:00Z" },
     });
 });

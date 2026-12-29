@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { getPublicItemMedia } from "@/lib/menu/itemMedia";
+import { loadLoyaltyOffer } from "@/lib/services/loyaltyOffer";
 import { menuExperiment } from "@/lib/services/menuOrdering";
 import { rankMenu } from "@/lib/menu/automaticOrder";
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
@@ -315,7 +316,7 @@ export default async function Page({
   // Running them together removes avoidable database round trips from the TTFB.
   const now = new Date().toISOString();
   const [
-    loyaltyResult,
+    loyaltyOffer,
     trackingResult,
     categoriesResult,
     { itemsRaw, plusActive },
@@ -324,11 +325,10 @@ export default async function Page({
     deliveryCpfRequired,
     experiment,
   ] = await Promise.all([
-    supabase
-      .from("loyalty_programs")
-      .select("active")
-      .eq("restaurant_id", restaurantData.id)
-      .maybeSingle(),
+    readOnly || tableOrder ? null : loadLoyaltyOffer(restaurant.id).catch(error => {
+      console.error("[PUBLIC_MENU] Unable to load loyalty offer", error);
+      return null;
+    }),
     example ? null : supabase
       .from("tracking_integrations")
       .select("ga4_id, gtm_id, ga4_enabled, gtm_enabled, meta_pixel_id, meta_capi_token, is_enabled")
@@ -356,14 +356,12 @@ export default async function Page({
     }),
   ]);
 
-  const loyaltyProgram = loyaltyResult.data;
   const tracking = trackingResult?.data;
   const metaPixelId = tracking?.is_enabled ? cleanMetaPixelId(tracking.meta_pixel_id) : null;
   const categories: Category[] = categoriesResult.data || [];
   const pausedCategoryIds = new Set(categories.filter(category => category.is_paused).map(category => category.id));
   const promotions = promotionsResult.data;
-  const loyaltyProgramActive =
-    !tableOrder && loyaltyProgram?.active === true;
+  const loyaltyProgramActive = Boolean(loyaltyOffer);
 
   const darkMenuActive = restaurantData.dark_menu_enabled === true && plusActive === true;
   const brandColor = plusActive ? normalizeMenuBrandColor(restaurantData.menu_brand_color) : null;
@@ -456,6 +454,7 @@ export default async function Page({
           visitToken={experiment?.token}
           itemsByCategory={itemsByCategory}
           initialMenuTime={now}
+          loyaltyOffer={loyaltyOffer}
           openedProductId={p.p}
           selectedCouponCode={readOnly || tableOrder ? undefined : p.c?.toUpperCase()}
           tableOrder={tableOrder}

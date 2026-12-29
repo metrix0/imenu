@@ -8,7 +8,7 @@ import { buildConsumerPipeline } from "@/lib/analytics/consumerPipeline";
 import { loadPostHogConsumerMetrics } from "@/lib/analytics/posthogConsumer";
 import { query } from "@/lib/database/sql";
 import { loadPostHogMetrics, loadPostHogPanelTabUsage, loadPostHogSeoTraffic, loadPostHogPageViewTimeline, loadPostHogConsumerTimeline, type Bucket, type SeriesPoint } from "@/lib/dev/dashboardPosthog";
-import { ADDON_PRODUCT_METRICS_SQL, buildProductOverview, type AddonProductMetricsRow } from "@/lib/analytics/productOverview";
+import { ADDON_PRODUCT_METRICS_SQL, buildAddonChurn, buildProductOverview, type AddonProductMetricsRow } from "@/lib/analytics/productOverview";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 type BoundsRow = {
     start_at: string | Date;
     end_at: string | Date;
+    churn_30d_start_at: string | Date;
 };
 
 type OrderRow = {
@@ -309,6 +310,19 @@ function conversion(current: number | null, previous: number | null): number | n
     return Number(((current / previous) * 100).toFixed(1));
 }
 
+async function loadPlusChurn30d(startAt: number, now: number) {
+    const previousStart = startAt - 30 * DAY_MS;
+    const startIso = new Date(startAt).toISOString();
+    const [current, previous] = await Promise.all([
+        query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [startIso, new Date(now).toISOString()]),
+        query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [new Date(previousStart).toISOString(), startIso]),
+    ]);
+    return {
+        current: buildAddonChurn(current.rows.find(row => row.product_key === "ia_plus")),
+        previous: buildAddonChurn(previous.rows.find(row => row.product_key === "ia_plus")),
+    };
+}
+
 export async function GET(request: Request) {
     try {
         const authError = await authorize(request);
@@ -344,7 +358,8 @@ export async function GET(request: Request) {
                         WHEN 'last_week' THEN
                             date_trunc('week', local_now) AT TIME ZONE $1
                         ELSE utc_now
-                    END AS end_at
+                    END AS end_at,
+                    (date_trunc('day', local_now) - INTERVAL '29 days') AT TIME ZONE $1 AS churn_30d_start_at
                 FROM clock
             `,
             [TIME_ZONE, range]
@@ -354,7 +369,8 @@ export async function GET(request: Request) {
         if (!bounds) throw new Error("Não foi possível calcular o período.");
 
         const startAt = startDate ? Date.parse(startDate+"T00:00:00-03:00") : toTimestamp(bounds.start_at);
-        const endAt = endDate ? Math.min(Date.now(),Date.parse(endDate+"T23:59:59.999-03:00")+1) : toTimestamp(bounds.end_at);
+        const now = Date.now();
+        const endAt = endDate ? Math.min(now,Date.parse(endDate+"T23:59:59.999-03:00")+1) : toTimestamp(bounds.end_at);
         const previousStartAt = startAt - (endAt - startAt);
         const startIso = new Date(startAt).toISOString();
         const endIso = new Date(endAt).toISOString();
@@ -374,6 +390,7 @@ export async function GET(request: Request) {
             addonProductMetricsResult,
             previousMetrics,
             acquisitions,
+            plusChurn30d,
         ] =
             await Promise.all([
                 compact ? null : query<OnboardingFunnelRow>(
@@ -483,6 +500,7 @@ export async function GET(request: Request) {
                     query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [new Date(previousStartAt).toISOString(), startIso]),
                 ]) : null,
                 compact ? loadAcquisitionSeries(buckets) : null,
+                compact ? loadPlusChurn30d(toTimestamp(bounds.churn_30d_start_at), now) : null,
             ]);
 
         const historyResult = await query<OrderRow>(
@@ -702,6 +720,12 @@ export async function GET(request: Request) {
                     bucket: range === "90d" ? "week" : "day",
                 },
                 acquisitions,
+                traffic: {
+                    landing: postHog.landingViews,
+                    blog: postHog.uniqueBlogViews,
+                    previousLanding: previousMetrics?.[0].landingViews ?? null,
+                },
+                plusChurn30d,
                 previousProductOverview,
                 previousCards,
                 cards,

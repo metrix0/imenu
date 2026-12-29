@@ -10,6 +10,7 @@ import Toast from "@/components/ui/Toast";
 import { icons } from "@/lib/utils/fontawesome";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { supabase } from "@/lib/database/supabaseClient";
+import { confirmPlusFeatureTrial } from "@/lib/api/crm";
 import { copyCoverToGallery, uploadMenuImage } from "@/lib/database/uploadMenuImage";
 import { uploadMenuVideo } from "@/lib/database/uploadMenuVideo";
 import { getMenuItemImageUrl, MENU_GALLERY_IMAGE_PREFIX } from "@/lib/menu/itemImages";
@@ -72,6 +73,9 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
         const { error } = await guarded.select("id").single();
         if (error) throw new Error("Não foi possível salvar as mídias.");
         saved.current = update;
+        if (galleryEnabled && gallery.length > 0 && JSON.stringify(gallery) !== JSON.stringify(previous.gallery_media)) {
+            await confirmPlusFeatureTrial(restaurantId, { feature: "menu_media", itemId: item.id });
+        }
         setMedia(current => current.map(entry => {
             if (!entry) return entry;
             const path = copiedCovers.current.get(entry.path);

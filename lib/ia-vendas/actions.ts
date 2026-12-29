@@ -1,3 +1,5 @@
+import { fetchCoordinates } from "@/lib/api/geocodingBase";
+import { lookupCnefe } from "@/lib/delivery/cnefe";
 import { metrics, window28 } from "./data";
 import { randomUUID } from "crypto";
 import type { PoolClient } from "pg";
@@ -16,11 +18,13 @@ import {
 import { LIMITS } from "./config";
 import { requireApplicationAccess } from "./access";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { recordPlusFeatureTrials, type PlusTrialFeature } from "@/lib/addons/featureTrials";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { AUTOMATION_KINDS, readAutomationSettings } from "@/lib/services/crmRules";
 import { automationOffers } from "@/lib/services/crmAutomations";
 import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 import {
+  NoProposalChanges,
   SalesError,
   object,
   same,
@@ -139,8 +143,30 @@ const selectFields = (r: Data, names: string[]) =>
   Object.fromEntries(names.map((k) => [k, k === "automations" && r[k]
     ? readAutomationSettings(r[k]) : r[k] ?? null]));
 const parameter = (e: string, k: string, v: any) =>
-  (v !== null || (k !== "availability_schedule" && k !== "vacation_period")) && fields(e)[k]?.type === "jsonb"
+  (v !== null || (k !== "availability_schedule" && k !== "vacation_period" && k !== "preorder_availability_json" && k !== "address")) && fields(e)[k]?.type === "jsonb"
     ? JSON.stringify(v) : v;
+function sameStoreAddress(current: Data | null, next: Data) {
+  // Map coordinates are assigned by the server and are absent from tool input.
+  return ["cep", "state", "city", "neighborhood", "street", "number", "complement"].every(field => {
+    const previous = String(current?.[field] ?? "").trim();
+    const requested = String(next[field] ?? "").trim();
+    return field === "cep" ? previous.replace("-", "") === requested.replace("-", "") : previous === requested;
+  });
+}
+
+function changedValues(entity: string, current: Data, values: Data) {
+  const before = selectFields(current, Object.keys(values));
+  const changes = Object.fromEntries(Object.entries(values).filter(([field, value]) =>
+    field === "address" && value ? !sameStoreAddress(before.address, value) : !same(before[field], value)));
+  // Loyalty transitions require the explicit pair even when only one flag changes.
+  if (entity === "loyalty_programs" && Object.hasOwn(values, "closing") &&
+      (Object.hasOwn(changes, "active") || Object.hasOwn(changes, "closing"))) {
+    changes.active = values.active;
+    changes.closing = values.closing;
+  }
+  return changes;
+}
+
 async function requireMenuAppearanceAccess(c: PoolClient, restaurant: string, entity: string, values: Data) {
   if (entity !== "restaurants") return;
   if ((values.dark_menu_enabled === true || Object.hasOwn(values, "menu_brand_color")) &&
@@ -167,6 +193,19 @@ async function validateLoyaltyTransition(c: PoolClient, restaurant: string, curr
   if (unspecifiedDisable && pending)
     throw new SalesError("Há ciclos válidos. Escolha explicitamente desativar agora ou desativar aos poucos.");
 }
+function completeRestaurantSettings(values: Data, current: Data) {
+  if (values.small_city_mode_enabled === true) {
+    if (values.delivery_fee_mode === "radius") throw new SalesError("O CEP opcional exige entrega por bairro.");
+    values.delivery_fee_mode = "neighborhood";
+  }
+  if (values.preorder_only === true) {
+    if (values.allow_future_order_scheduling === false) throw new SalesError("Encomendas exigem agendamento.");
+    values.allow_future_order_scheduling = true;
+    if (current.preorder_availability_json == null)
+      values.preorder_availability_json ??= current.availability_json ?? {};
+  }
+}
+
 async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "delete") {
     await deletable(c, op.entity, op.id);
@@ -180,7 +219,7 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
     const entries = Object.entries(op.values);
     if (!entries.length) throw new SalesError("Alteração vazia.");
     const updateTimestamp = op.entity === "loyalty_programs" || (op.entity === "restaurants" &&
-      ["dark_menu_enabled", "menu_brand_color", "vacation_period"].some(key => Object.hasOwn(op.values, key)));
+      ["dark_menu_enabled", "menu_brand_color", "vacation_period", "address", "delivery_disabled", "small_city_mode_enabled", "preorder_only", "preorder_min_days", "preorder_availability_json", "auto_accept_orders", "vitrine_enabled"].some(key => Object.hasOwn(op.values, key)));
     const updateRevision = op.entity === "menu_order_settings" ? ",revision=CASE WHEN t.enabled=$3 THEN t.revision ELSE gen_random_uuid() END" : "";
     return (
       await c.query(
@@ -281,8 +320,21 @@ async function createProposals(
     draft.operations.length > LIMITS.operations * (splitId ? LIMITS.actions : 1)
   )
     throw new SalesError("Proposta inválida.");
-  const batches = splitId ? splitOperationIndices(draft.operations) : [draft.operations.map((_: unknown, index: number) => index)];
-  const batchIds = splitId ? batches.map((_, index) => splitId(index)) : [];
+  // Resolve the store location before taking the transaction lock. Never accept model coordinates.
+  const location = draft.operations.find((op: Data) => op?.entity === "restaurants" && op.values?.address);
+  let addressPoint: Operation["addressPoint"] | null;
+  if (location) {
+    const { address } = validate("restaurants", { address: location.values.address });
+    const { street, number, neighborhood, city, state, cep } = address;
+    const fullAddress = [street, number, neighborhood, city + " - " + state, cep, "Brasil"].join(", ");
+    const existing = await query("SELECT address FROM public.restaurants WHERE id=$1", [restaurant]);
+    if (!sameStoreAddress(existing.rows[0]?.address, address)) {
+      addressPoint = await fetchCoordinates(fullAddress, undefined, undefined, true, lookupCnefe);
+      if (!addressPoint) throw new SalesError("Não consegui localizar a loja. Confira o endereço.");
+    }
+  }
+  const plannedBatches: number[][] = splitId ? splitOperationIndices(draft.operations) : [draft.operations.map((_: unknown, index: number) => index)];
+  const batchIds = splitId ? plannedBatches.map((_, index) => splitId(index)) : [];
   return withTransaction(async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       restaurant,
@@ -295,21 +347,12 @@ async function createProposals(
       const { rows } = await c.query<Action>("SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2 AND id=ANY($3::uuid[])", [restaurant, run, batchIds]);
       if (rows.length) {
         const existing = new Map(rows.map(action => [action.id, action]));
-        if (batchIds.some(id => !existing.has(id))) throw new SalesError("Revise as propostas antes de continuar.");
-        return batchIds.map(id => existing.get(id)!);
+        // Empty batches are omitted at creation. Saved IDs form a contiguous prefix.
+        const savedIds = batchIds.slice(0, rows.length);
+        if (savedIds.some(id => !existing.has(id))) throw new SalesError("Revise as propostas antes de continuar.");
+        return savedIds.map(id => existing.get(id)!);
       }
     }
-    if (
-      Number(
-        (
-          await c.query(
-            "SELECT count(*) n FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2",
-            [restaurant, run],
-          )
-        ).rows[0].n,
-      ) + batches.length > LIMITS.actions
-    )
-      throw new SalesError("Revise as propostas antes de continuar.");
     const ops: Operation[] = [];
     const createdRefs = new Map<string, { entity: string; id: string }>();
     for (const raw of draft.operations) {
@@ -356,12 +399,17 @@ async function createProposals(
           throw new SalesError("Referência de criação do pai inválida.");
         inputValues = { ...object(d.values), [parentField]: parent.id };
       }
-      const values =
+      let values: Data =
         d.kind === "delete"
           ? {}
-          : validate(d.entity, inputValues, d.kind === "create", old?.vacation_period);
+          : validate(d.entity, { ...object(inputValues) }, d.kind === "create", old?.vacation_period);
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
+        if (d.entity === "restaurants" && old) completeRestaurantSettings(values, old);
+        if (old) {
+          values = changedValues(d.entity, old, values);
+          if (values.address && !addressPoint) throw new SalesError("O endereço da loja mudou. Confira os dados.", 409);
+        }
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
         if (d.entity === "menu_order_settings" && !(await hasIMenuPlusAccess(restaurant, c)))
           throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
@@ -374,10 +422,11 @@ async function createProposals(
         kind: d.kind,
         id,
         values,
+        ...(values.address && addressPoint ? { addressPoint } : {}),
         before: old
           ? d.kind === "delete"
             ? old
-            : selectFields(old, Object.keys(values))
+            : selectFields(old, values.address ? [...Object.keys(values), "latitude", "longitude"] : Object.keys(values))
           : null,
         label: String(
           old?.name || old?.code || values.name || values.code || (d.entity === "loyalty_programs" ? "Programa de fidelidade" : d.entity === "menu_order_settings" ? IA_PLUS_MENU_ORDERING.title : d.entity),
@@ -386,14 +435,32 @@ async function createProposals(
       if (d.create_ref !== undefined) createdRefs.set(d.create_ref, { entity: d.entity, id });
       void defs;
     }
-    // Validate the entire draft first and persist every batch in the same transaction.
+    // Keep original indices for dependency validation, then omit unchanged updates.
+    const batches = plannedBatches.map(batch => batch.filter(index => {
+      const op = ops[index];
+      return op.kind !== "update" || Object.keys(op.values).length > 0;
+    })).filter(batch => batch.length > 0);
+    if (!batches.length) throw new NoProposalChanges();
+    if (
+      Number(
+        (
+          await c.query(
+            "SELECT count(*) n FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2",
+            [restaurant, run],
+          )
+        ).rows[0].n,
+      ) + batches.length > LIMITS.actions
+    )
+      throw new SalesError("Revise as propostas antes de continuar.");
     const proposals: Action[] = [];
     for (const [index, batch] of batches.entries()) {
       const suffix = batches.length > 1 ? ` (${index + 1}/${batches.length})` : "";
       proposals.push((await c.query<Action>(
         "INSERT INTO public.ia_vendas_actions (restaurant_id,conversation_id,run_id,title,reason,operations,id) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING *",
         [restaurant, conversation, run, draft.title.slice(0, 180 - suffix.length) + suffix,
-          draft.reason, JSON.stringify(batch.map(i => ops[i])), batchIds[index] || proposalId || randomUUID()],
+          batch.some(i => ops[i].values.auto_accept_orders === true)
+            ? draft.reason + " Pedidos podem ser aceitos mesmo sem capacidade de atendimento. A loja é responsável pelos reembolsos de Pix Online após o aceite."
+            : draft.reason, JSON.stringify(batch.map(i => ops[i])), batchIds[index] || proposalId || randomUUID()],
       )).rows[0]);
     }
     return proposals;
@@ -450,6 +517,11 @@ export async function apply(restaurant: string, id: string): Promise<Action> {
   }
 }
 async function mutateOperations(c: PoolClient, restaurant: string, operations: Operation[], undo: boolean) {
+  // Previously saved proposals can contain only unchanged fields.
+  if (!undo && operations.every(op => op.kind === "update" && op.before &&
+      !Object.keys(changedValues(op.entity, op.before, op.values)).length))
+    throw new NoProposalChanges();
+  const trials = new Set<PlusTrialFeature>();
   for (const original of operations) {
     const current = await row(c, restaurant, original.entity, original.id),
       expected = undo ? original.after : original.before;
@@ -494,8 +566,12 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
               throw new SalesError("Selecione uma oferta ativa e disponível.");
         }
       }
-      if (!(undo && op.kind === "create"))
-        validate(op.entity, op.values, op.kind === "create", undo ? original.before?.vacation_period : current?.vacation_period);
+      const restoringAddress = undo && op.entity === "restaurants" && original.addressPoint;
+      const checked = restoringAddress
+        ? Object.fromEntries(Object.entries(op.values).filter(([field]) => !["address", "latitude", "longitude"].includes(field)))
+        : op.values;
+      if (!(undo && op.kind === "create") && (!restoringAddress || Object.keys(checked).length))
+        validate(op.entity, checked, op.kind === "create", undo ? original.before?.vacation_period : current?.vacation_period);
       if (!undo && op.entity === "loyalty_programs") await validateLoyaltyTransition(c, restaurant, current ?? null, op.values);
       validateMerged(op.entity, { ...current, ...op.values });
       await references(c, restaurant, op.entity, {
@@ -503,13 +579,28 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
         ...op.values,
       });
     }
-    const updated = normalizeNumbers(op.entity, await write(c, restaurant, op));
-    if (!undo)
+    let writeOp = op;
+    if (!undo && op.entity === "restaurants" && op.values.address) {
+      if (!op.addressPoint) throw new SalesError("Peça uma nova proposta para o endereço.");
+      const { latitude, longitude } = op.addressPoint;
+      writeOp = { ...op, values: {
+        ...op.values, latitude, longitude, address: { ...op.values.address, latitude, longitude },
+      } };
+    }
+    const updated = normalizeNumbers(op.entity, await write(c, restaurant, writeOp));
+    if (!undo) {
       original.after = updated
         ? original.kind === "update"
-          ? selectFields(updated, Object.keys(original.values))
+          ? selectFields(updated, Object.keys(writeOp.values))
           : updated
         : null;
+      if (updated && op.kind !== "delete") {
+        if (op.entity === "automatic_upsell" && op.values.enabled === true) trials.add("automatic_upsell");
+        if (op.entity === "restaurants" && (op.values.dark_menu_enabled === true || op.values.menu_brand_color)) {
+          trials.add("dark_menu");
+        }
+      }
+    }
   }
   if (
     Number(
@@ -522,6 +613,7 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
     ) > 5
   )
     throw new SalesError("O carrinho permite até cinco upsells.");
+  return [...trials];
 }
 function reviewResultStatus(action: Action) {
   const statuses = action.operations.map(op => operationReviewStatus(action, op));
@@ -580,9 +672,10 @@ export async function reviewOperation(restaurant: string, id: string, command: "
     await requireApplicationAccess(restaurant, action.conversation_id, c);
     const baseline = await proposalBaseline(c, restaurant, action);
     const candidate = structuredClone(op);
+    let trials: PlusTrialFeature[];
     await c.query("SAVEPOINT ia_operation_review");
     try {
-      await mutateOperations(c, restaurant, [candidate], false);
+      trials = await mutateOperations(c, restaurant, [candidate], false);
     } catch (error) {
       await c.query("ROLLBACK TO SAVEPOINT ia_operation_review");
       await c.query("RELEASE SAVEPOINT ia_operation_review");
@@ -594,15 +687,16 @@ export async function reviewOperation(restaurant: string, id: string, command: "
     await c.query("RELEASE SAVEPOINT ia_operation_review");
     Object.assign(op, candidate);
     markApplied(action, [op]);
-    return { action: await saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, "apply") };
+    return { action: await saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, "apply"), trials };
   });
   if ("failure" in result) throw result.failure;
+  if (result.trials?.length) await recordPlusFeatureTrials(restaurant, result.trials);
   return result.action!;
 }
 export async function execute(restaurant: string, id: string, undo: boolean): Promise<Action> {
-  return withTransaction(async (c) => {
+  const result = await withTransaction(async (c) => {
     const action = await lockAction(c, restaurant, id);
-    if (action.status === (undo ? "undone" : "applied")) return action;
+    if (action.status === (undo ? "undone" : "applied")) return { action, trials: [] };
     const individual = supportsIndividualReview(action);
     const partialUndo = undo && individual && ["pending", "failed", "conflict"].includes(action.status) && action.operations.some(op => op.review_status === "applied");
     if ((!partialUndo && action.status !== (undo ? "applied" : "applying")) || !action.operations.length)
@@ -612,12 +706,14 @@ export async function execute(restaurant: string, id: string, undo: boolean): Pr
     const selected = individual ? action.operations.filter(op => operationReviewStatus(action, op) === (undo ? "applied" : "pending")) : action.operations;
     const operations = undo ? [...selected].reverse().sort((a,b) => (b.review_order ?? 0) - (a.review_order ?? 0)) : selected;
     if (!operations.length) throw new SalesError("Nenhuma alteração disponível.", 409);
-    await mutateOperations(c, restaurant, operations, undo);
+    const trials = await mutateOperations(c, restaurant, operations, undo);
     if (individual) {
       if (undo) for (const op of operations) op.review_status = "undone";
       else markApplied(action, operations);
-      return saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, undo ? "undo" : "apply");
     }
-    return saveReview(c, restaurant, id, action, undo ? "undone" : "applied", baseline, undo ? "undo" : "apply");
+    const status = individual ? reviewResultStatus(action) : undo ? "undone" : "applied";
+    return { action: await saveReview(c, restaurant, id, action, status, baseline, undo ? "undo" : "apply"), trials };
   });
+  if (result.trials.length) await recordPlusFeatureTrials(restaurant, result.trials);
+  return result.action;
 }

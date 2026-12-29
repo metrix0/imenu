@@ -80,7 +80,8 @@ export default function CardapioDigitalQrCodeRestaurantePage() {
                 "aplicativo-para-garcom",
                 "controle-estoque-cardapio-digital",
             ]}
-            ctaTitle="Crie seu cardápio digital grátis e transforme cada mesa em um ponto de pedido"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "como-criar", label: "Ver como gerar o QR" } }}
+            ctaTitle="Receba pedidos pelo QR Code de cada mesa"
         >
             <figure className="overflow-hidden rounded-3xl border border-orange-100 bg-orange-50/40 shadow-sm">
                 <img
@@ -95,23 +96,19 @@ export default function CardapioDigitalQrCodeRestaurantePage() {
                 title="O que é um cardápio digital com QR Code para restaurante?"
             >
                 <p>
-                    Um <strong>cardápio digital com QR Code</strong> é um menu online que o
-                    cliente abre pelo celular ao escanear um código impresso na mesa, no
-                    balcão, na embalagem ou em qualquer outro ponto do restaurante. Em vez
-                    de depender de um cardápio físico, o cliente vê os produtos, preços,
-                    fotos, descrições e adicionais diretamente no navegador.
+                    O <strong>cardápio digital com QR Code</strong> abre no navegador do cliente.
+                    Para escolher qual código imprimir, decida quem vai registrar o pedido.
                 </p>
                 <p>
-                    Mas existem dois usos bem diferentes para o mesmo QR Code. O primeiro
-                    apenas abre o cardápio. O segundo transforma o celular em um ponto de
-                    pedido: o cliente escolhe os itens e envia o pedido para o restaurante
-                    sem precisar esperar alguém anotar.
+                    <strong>Se o garçom anota o pedido,</strong> use o QR Code do{" "}
+                    <Link href="/blog/cardapio-vitrine" className="font-semibold text-brand underline">Cardápio Vitrine</Link>. O cliente vê fotos e preços,
+                    sem carrinho. A equipe pode usar o <Link href="/blog/aplicativo-para-garcom" className="font-semibold text-brand underline">Painel Garçom</Link>.
                 </p>
-                <BlogCallout title="O QR Code é só a porta de entrada" variant="tip">
-                    O valor real está no que acontece depois do scan. Um bom sistema deve
-                    abrir rápido, funcionar bem no celular e levar o cliente da consulta ao
-                    pedido sem criar etapas desnecessárias.
-                </BlogCallout>
+                <p>
+                    <strong>Se o cliente envia o pedido,</strong> gere o QR Code em{" "}
+                    <Link href="/painel/mesas" className="font-semibold text-brand underline">Mesas</Link>.
+                    O código individual já identifica a mesa. O universal pede que o cliente escolha uma.
+                </p>
                 <p>
                     Se você ainda está começando, veja também como funciona um{" "}
                     <Link
@@ -342,10 +339,16 @@ export default function CardapioDigitalQrCodeRestaurantePage() {
                         },
                     ]}
                 />
+                <BlogCallout title="Teste a mesa 4 e a mesa 5 antes de imprimir o lote" variant="tip">
+                    Abra o código da mesa 4 em um celular e o da mesa 5 em outro.
+                    Confira o número exibido em cada aparelho. Se aparecer um campo de endereço
+                    de entrega, confira se você usou o link do delivery. Se os dois códigos individuais
+                    abrirem a mesma mesa, revise as etiquetas antes de imprimir.
+                </BlogCallout>
                 <BlogToolLink
                     href="/ferramentas/gerador-qr-code-cardapio"
-                    title="Gere o QR Code do seu cardápio"
-                    description="Crie gratuitamente um QR Code para seu link, personalize as cores e teste antes de imprimir."
+                    title="Já tem um link de cardápio? Gere um QR Code grátis"
+                    description="O gerador abre o endereço informado. Para identificar a mesa no pedido, use o link específico daquela mesa ou baixe o QR Code no painel Mesas."
                 />
                 <p>
                     Se você ainda não usa o iMenu, pode começar pelo guia com os{" "}

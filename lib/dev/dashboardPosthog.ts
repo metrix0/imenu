@@ -22,6 +22,7 @@ type PostHogMetrics = {
     registerClicks: number | null;
     beforeStartViews: number | null;
     blogViews: number | null;
+    uniqueBlogViews: number | null;
     publicContentPageViews: number | null;
     totalPageViews: number | null;
 };
@@ -77,6 +78,7 @@ export async function loadPostHogMetrics(
             registerClicks: null,
             beforeStartViews: null,
             blogViews: null,
+            uniqueBlogViews: null,
             publicContentPageViews: null,
             totalPageViews: null,
         };
@@ -162,6 +164,9 @@ export async function loadPostHogMetrics(
             )
         )
     ` : '';
+    const blogPageview = `event = '$pageview' AND (
+        properties.$pathname = '/blog' OR startsWith(toString(properties.$pathname), '/blog/')
+    )`;
     const hogql = `
         ${rollingVisitors}
         SELECT
@@ -179,13 +184,7 @@ export async function loadPostHogMetrics(
                 distinct_id,
                 event = 'qr_code_mesa_onboarding_viewed'
             ) AS before_start_views,
-            countIf(
-                event = '$pageview'
-                AND (
-                    properties.$pathname = '/blog'
-                    OR startsWith(toString(properties.$pathname), '/blog/')
-                )
-            ) AS blog_views,
+            countIf(${blogPageview}) AS blog_views,
             countIf(event = '$pageview') AS total_pageviews,
             ${useRollingVisitors ? "ifNull(any(rv.imenu_views), 0)" : "uniqIf(distinct_id, event = '$pageview' AND properties.$pathname = '/')"} AS landing_pageviews,
             ${useRollingVisitors
@@ -195,7 +194,8 @@ export async function loadPostHogMetrics(
             countIf(
                 event = '$pageview'
                 AND properties.$pathname IN (${publicContentPathList})
-            ) AS public_content_pageviews
+            ) AS public_content_pageviews,
+            uniqIf(distinct_id, ${blogPageview}) AS unique_blog_views
         FROM events
         ${useRollingVisitors ? "CROSS JOIN rolling_visitors AS rv" : ""}
         WHERE timestamp >= toDateTime('${start}', 'UTC')
@@ -239,6 +239,7 @@ export async function loadPostHogMetrics(
             registerClicks: Number(row[1]) || 0,
             beforeStartViews: Number(row[2]) || 0,
             blogViews: Number(row[3]) || 0,
+            uniqueBlogViews: Number(row[9]) || 0,
             publicContentPageViews: Number(row[8]) || 0,
             totalPageViews: Number(row[4]) || 0,
             productPageViews: {
@@ -256,6 +257,7 @@ export async function loadPostHogMetrics(
             registerClicks: null,
             beforeStartViews: null,
             blogViews: null,
+            uniqueBlogViews: null,
             publicContentPageViews: null,
             totalPageViews: null,
         };

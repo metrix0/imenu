@@ -35,13 +35,13 @@ import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import type { LoyaltyOffer } from "@/lib/types/types";
 import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import PromotionBanner from "@/components/costumer/PromotionBanner";
-import { evaluateAutomaticPromotions, parseAutomaticPromotions, promotionAvailable, promotionCartSubtotal } from "@/lib/promotions/automatic";
+import { evaluateAutomaticPromotions, FREE_DELIVERY_BENEFIT_LABEL, parseAutomaticPromotions, promotionAvailable, promotionCartSubtotal } from "@/lib/promotions/automatic";
 import { parseNeighborhoodDeliveryRules } from "@/lib/delivery/neighborhood";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { applyMenuOrder, type MenuOrder } from "@/lib/menu/automaticOrder";
-import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
+import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours, isWithinOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
 import { readServiceFeeSettings, serviceFeeBaseCents, serviceFeeCents, serviceFeeChannel, type ServiceFeeChannel } from "@/lib/menu/serviceFee";
 
@@ -79,23 +79,44 @@ function formatStoreWhatsapp(value: unknown) {
 function formatStoreReopening(opening: Date, now: Date): string {
     const days = Math.round((Date.parse(getOrderScheduleDate(opening)) - Date.parse(getOrderScheduleDate(now))) / 86_400_000);
     const time = opening.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-    if (days === 0) return `Abre hoje às ${time}`;
+    if (days === 0) return `Abre às ${time}`;
     if (days === 1) return `Abre amanhã às ${time}`;
     if (days >= 7) return `Abre em ${formatVacationDate(getOrderScheduleDate(opening))} às ${time}`;
     const weekday = opening.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long" });
-    const preposition = weekday === "sábado" || weekday === "domingo" ? "no" : "na";
-    return `Abre ${preposition} ${weekday} às ${time}`;
+    return `Abre ${weekday.replace(/-feira$/, "")} às ${time}`;
 }
 
-function ProductPrice({ item }: { item: Item }) {
+// Runs with the server HTML, before the menu's React handlers are attached.
+// Keep only the last selection and hand it to the normal item-opening path.
+const captureEarlyProduct = `
+    (() => {
+        const script = document.currentScript;
+        const menu = script.parentElement;
+        let product;
+        function remember(event) {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest("button[data-menu-product]");
+            if (!button || !menu.contains(button)) return;
+            product = button.dataset.menuProduct;
+            event.stopPropagation();
+        }
+        window.addEventListener("click", remember, true);
+        script.takeProduct = () => {
+            window.removeEventListener("click", remember, true);
+            return product;
+        };
+    })();
+`;
+
+function ProductPrice({ item, featured = false }: { item: Item; featured?: boolean }) {
     const discounted = item.promotion && item.promotion.value > 0;
     return (
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-sm font-semibold tabular-nums 2xl:text-lg">
-            <span className={discounted ? "text-[var(--im-menu-success-text,#15803d)]" : undefined}>
+        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-sm font-semibold tabular-nums 2xl:text-lg">
+            <span className={discounted ? "min-w-[4.15em] text-[var(--im-menu-success-text,#15803d)]" : undefined}>
                 <MenuDisplayPrice item={item} />
             </span>
             {discounted && (
-                <del className="text-xs font-normal text-[var(--im-menu-muted,#6b7280)] 2xl:text-sm">
+                <del className={`text-xs font-normal text-[var(--im-menu-muted,#6b7280)] 2xl:text-sm ${featured ? "max-[420px]:basis-full" : ""}`}>
                     <MenuDisplayPrice item={item} original />
                 </del>
             )}
@@ -110,6 +131,7 @@ export default function MenuClientPage({
                                            itemsByCategory: sourceItemsByCategory,
                                            initialMenuTime,
     menuOrder,
+    loyaltyOffer = null,
     visitToken,
     selectedCouponCode,
     openedProductId,
@@ -128,6 +150,7 @@ export default function MenuClientPage({
     itemsByCategory: ItemsByCategory;
     initialMenuTime?: string;
     menuOrder?: MenuOrder | null;
+    loyaltyOffer?: LoyaltyOffer | null;
     visitToken?: string | null;
     openedProductId?: string | null;
     selectedCouponCode?: string | null;
@@ -242,9 +265,6 @@ export default function MenuClientPage({
     }, [cartClosing, closeCart]);
     const [cartBackLayers, setCartBackLayers] = useState<MenuBackLayer[]>([]);
     const [flavorSearch, setFlavorSearch] = useState(false);
-    const [nextOpening, setNextOpening] = useState<Date | null>(null);
-    const [isOpenBySchedule, setIsOpenBySchedule] = useState(false);
-    const [availabilityChecked, setAvailabilityChecked] = useState(false);
     const [openedItem, setOpenedItem] = useState<{
         item: Item;
         subcategories: Subcategory[];
@@ -265,8 +285,6 @@ export default function MenuClientPage({
     const [orderId, setOrderId] = useState<string | null>(null);
     const [pendingPixPayment, setPendingPixPayment] = useState(false);
     const isTableOrder = Boolean(tableOrder);
-    const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
-    const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
     const savedPhone = useCheckoutStore(state => state.celular);
     const hasSavedPhone = /^(?:55)?\d{10,11}$/.test(savedPhone.replace(/\D/g, ""));
     const loyaltyBalanceReady = useHistoryStore(state =>
@@ -276,17 +294,7 @@ export default function MenuClientPage({
 
     useEffect(() => {
         if (readOnly || isTableOrder) return;
-        const controller = new AbortController();
-        void fetch(`/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurant.id)}`, { signal: controller.signal })
-            .then(async response => response.ok ? await response.json() as LoyaltyOffer | null : null)
-            .then(offer => {
-                if (!controller.signal.aborted) setLoyalty({ restaurantId: restaurant.id, offer });
-            })
-            .catch(() => undefined);
-        return () => {
-            controller.abort();
-            useHistoryStore.getState().reset();
-        };
+        return () => useHistoryStore.getState().reset();
     }, [restaurant.id, readOnly, isTableOrder]);
 
     // Start a retry before the cart can paint with the previous lookup error.
@@ -302,7 +310,7 @@ export default function MenuClientPage({
     const onVacation = isStoreOnVacation(vacation, now);
     const manuallyOpen = !onVacation && (isTableOrder || restaurant.preorder_only !== true) && isManualOpeningActive(restaurant.manual_open_until, now);
     const closedForToday = onVacation || (!manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now));
-    const isRestaurantOpen = !onVacation && (manuallyOpen || isOpenBySchedule);
+    const isRestaurantOpen = !onVacation && (manuallyOpen || isWithinOrderHours(restaurant.availability_json, now));
 
     useEffect(() => {
         const expiresIn = Date.parse(restaurant.manual_open_until ?? "") - Date.now();
@@ -340,19 +348,10 @@ export default function MenuClientPage({
     const promotionDeliveryFee = useCheckoutStore(s => s.delivery_fee_cents);
     const pickupSelected = useCheckoutStore(s => Boolean((s as any).is_pickup));
     const {isPickup: promotionIsPickup} = getCheckoutFulfillment(restaurant, isTableOrder, pickupSelected);
-    const [promotionNow, setPromotionNow] = useState<Date | null>(null);
     const automaticPromotions = parseAutomaticPromotions(restaurant.automatic_promotions);
     const promotionProducts = Object.values(itemsByCategory).flat();
-    useEffect(() => {
-        if (!restaurant.automatic_promotions?.length) return;
-        const update = () => setPromotionNow(new Date());
-        update();
-        const timer = window.setInterval(update, 60_000);
-        window.addEventListener("focus", update);
-        return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
-    }, [restaurant.automatic_promotions]);
-    const promotionDate = !isTableOrder && promotionScheduledFor ? new Date(promotionScheduledFor) : promotionNow;
-    const promotionResult = automaticPromotions.length && promotionDate ? evaluateAutomaticPromotions(automaticPromotions, {
+    const promotionDate = !isTableOrder && promotionScheduledFor ? new Date(promotionScheduledFor) : now;
+    const promotionResult = automaticPromotions.length ? evaluateAutomaticPromotions(automaticPromotions, {
         items: promotionCart, products: promotionProducts,
         subtotal_cents: promotionCartSubtotal(promotionCart),
         delivery_cents: promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0,
@@ -373,18 +372,23 @@ export default function MenuClientPage({
         : allowedServicePercentage ? requestedServicePercentage : serviceSettings.defaultPercentage;
     const deliveryCents = isTableOrder || promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0;
     const serviceCoupon = isTableOrder || (promotionIsPickup && coupon_type === "delivery") ? 0 : Number(coupon_discount_cents) || 0;
+    const deliveryDiscount = promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0;
+    const freeDelivery = !readOnly && !isTableOrder && !promotionIsPickup && promotionCart.length > 0 && (
+        Boolean(promotionResult?.promotion?.benefits.some(b => b.label === FREE_DELIVERY_BENEFIT_LABEL)) ||
+        (deliveryCents > 0 && deliveryDiscount >= deliveryCents)
+    );
     const serviceBase = serviceFeeBaseCents(
         promotionResult?.total_cents ?? promotionCartSubtotal(promotionCart) + deliveryCents - serviceCoupon,
         deliveryCents,
-        promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0,
+        deliveryDiscount,
     );
     const serviceAmount = serviceFeeCents(serviceBase, servicePercentage);
-    const visiblePromotions = promotionNow ? automaticPromotions.filter(p => p.show_on_menu &&
-        promotionAvailable(p, isTableOrder ? "mesa" : "delivery", promotionNow) &&
+    const visiblePromotions = automaticPromotions.filter(p => p.show_on_menu &&
+        promotionAvailable(p, isTableOrder ? "mesa" : "delivery", now) &&
         [...p.rules, ...p.benefits].every(r =>
             r.type === "product" ? promotionProducts.some(item => item.id === r.item_id && item.is_available)
             : r.type === "category" ? promotionProducts.some(item => item.category_id === r.category_id && item.is_available)
-            : true)) : [];
+            : true));
     const selectedTable = tableOrder?.tables.find(
         (table) => table.id === selectedTableId
     );
@@ -599,10 +603,15 @@ export default function MenuClientPage({
         }
     }, [activeTab, example]);
 
-    useEffect(() => {
-        if (openedProductId) {
+    const earlyTap = useRef<(HTMLScriptElement & { takeProduct?: () => string | undefined }) | null>(null);
+    const initialProductHandled = useRef(false);
+    useLayoutEffect(() => {
+        if (initialProductHandled.current) return;
+        initialProductHandled.current = true;
+        const productId = earlyTap.current?.takeProduct?.() ?? openedProductId;
+        if (productId) {
             const allItems = Object.values(itemsByCategory).flat();
-            const item = allItems.find(i => i.id === openedProductId);
+            const item = allItems.find(i => i.id === productId);
             if (item) {
                 handleItemClick(item);
             } else {
@@ -698,15 +707,6 @@ export default function MenuClientPage({
         setActiveTab(firstCategory);
         scrollToMenuStart();
     }, [mobileQuery, firstCategory, scrollToMenuStart]);
-    const taxText = () => {
-        if (!deliveryTax) return null;
-
-        if(deliveryTax.lowest === deliveryTax.highest){
-            return `R$ ${formatPriceNoRS(deliveryTax.lowest)}`
-        }
-        return `R$ ${formatPriceNoRS(deliveryTax.lowest)}-${formatPriceNoRS(deliveryTax.highest )}`
-    }
-
     useEffect(() => {
         const hScroll = document.querySelector('.scroll-wrapper');
         if (!hScroll) return;
@@ -734,6 +734,11 @@ export default function MenuClientPage({
 
         return { lowest, highest };
     })();
+
+    const feeText = !deliveryTax ? null : deliveryTax.lowest === deliveryTax.highest
+        ? formatPrice(deliveryTax.lowest)
+        : `R$ ${formatPriceNoRS(deliveryTax.lowest)}–${formatPriceNoRS(deliveryTax.highest)}`;
+    const originalFee = deliveryCents > 0 ? formatPrice(deliveryCents) : feeText;
 
     const deliveryTime = (() => {
         const times = deliveryRules
@@ -764,89 +769,6 @@ export default function MenuClientPage({
 
 
     const pickupStreet = [restaurant.address?.street, restaurant.address?.number].filter(Boolean).join(", ");
-
-    const checkRestaurantAvailability = () => {
-        setIsOpenBySchedule(false);
-
-        if (!restaurant.availability_json) {
-            setNextOpening(null);
-            return;
-        }
-
-
-        const availability = restaurant.availability_json;
-        const today = new Date().getDay();
-        const slots = availability[today] ?? [];
-
-        const now = new Date();
-
-        if (!Array.isArray(slots) || slots.length === 0) {
-
-            if (restaurant.allow_future_order_scheduling === true) {
-                for (let i = 1; i <= 7; i++) {
-                    const nextDay = (today + i) % 7;
-                    const nextSlots = availability[nextDay];
-
-                    if (Array.isArray(nextSlots) && nextSlots.length > 0) {
-                        const [openH, openM] = nextSlots[0].open.split(":").map(Number);
-                        const next = new Date();
-                        next.setDate(now.getDate() + i);
-                        next.setHours(openH, openM, 0, 0);
-                        setNextOpening(next);
-                        return;
-                    }
-                }
-            }
-
-            setNextOpening(null);
-            return;
-        }
-
-
-        for (let slot of slots) {
-            const [openH, openM] = slot.open.split(":").map(Number);
-            const [closeH, closeM] = slot.close.split(":").map(Number);
-
-            const openDate = new Date();
-            openDate.setHours(openH, openM, 0, 0);
-
-            const closeDate = new Date();
-            closeDate.setHours(closeH, closeM, 0, 0);
-
-            if (now >= openDate && now <= closeDate) {
-
-                setIsOpenBySchedule(true);
-                setNextOpening(null);
-                return;
-            }
-
-            if (now < openDate) {
-                setNextOpening(openDate);
-                return;
-            }
-        }
-
-        if (restaurant.allow_future_order_scheduling !== true) {
-            setNextOpening(null);
-            return;
-        }
-
-        for (let i = 1; i <= 7; i++) {
-            const nextDay = (today + i) % 7;
-            const nextSlots = availability[nextDay];
-
-            if (Array.isArray(nextSlots) && nextSlots.length > 0) {
-                const [openH, openM] = nextSlots[0].open.split(":").map(Number);
-                const next = new Date();
-                next.setDate(now.getDate() + i);
-                next.setHours(openH, openM, 0, 0);
-                setNextOpening(next);
-                return;
-            }
-        }
-
-        setNextOpening(null);
-    };
 
     const couponLabel = () => {
         if (!coupon_code || !coupon_type ) return null;
@@ -881,11 +803,6 @@ export default function MenuClientPage({
         window.addEventListener("scroll", onScroll, { passive: true });
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
-
-    useEffect(() => {
-        checkRestaurantAvailability();
-        setAvailabilityChecked(true);
-    }, [restaurant, menuTime]);
 
     useEffect(() => {
         if (!readOnly && restaurant?.id) {
@@ -965,20 +882,12 @@ export default function MenuClientPage({
         return () => observer.disconnect();
     }, [categories, matchingGroups, manualScrollLock]);
 
-    const canScheduleToday = (() => {
-        if (!nextOpening || closedForToday || manuallyOpen) return false;
-        const now = new Date();
-        return nextOpening.getTime() > now.getTime() &&
-            nextOpening.getFullYear() === now.getFullYear() &&
-            nextOpening.getMonth() === now.getMonth() &&
-            nextOpening.getDate() === now.getDate();
-    })();
-
     const nextStoreOpening = getNextStoreOpening(restaurant, now);
+    const canScheduleToday = !isRestaurantOpen && !closedForToday && nextStoreOpening !== null &&
+        getOrderScheduleDate(nextStoreOpening) === getOrderScheduleDate(now);
     const vacationReturn = onVacation && restaurant.preorder_only
         ? getNextStoreOpening({ ...restaurant, availability_json: restaurant.preorder_availability_json }, now)
         : nextStoreOpening;
-    const warningOpening = closedForToday ? nextStoreOpening : nextOpening ?? nextStoreOpening;
     const hasOpeningHours = hasOrderHours(restaurant.availability_json);
     const canScheduleFuture = vacation && vacation.endDate >= getOrderScheduleDate(now)
         ? (restaurant.preorder_only === true || restaurant.allow_future_order_scheduling === true) && hasOrderDateAfterVacation(
@@ -987,7 +896,7 @@ export default function MenuClientPage({
         )
         : restaurant.preorder_only === true
         ? hasOrderHours(restaurant.preorder_availability_json)
-        : restaurant.allow_future_order_scheduling === true && (warningOpening !== null || isRestaurantOpen);
+        : restaurant.allow_future_order_scheduling === true && (nextStoreOpening !== null || isRestaurantOpen);
     const requiresSchedule = !isTableOrder && (
         restaurant.preorder_only === true || !isRestaurantOpen || closedForToday
     );
@@ -1035,13 +944,18 @@ export default function MenuClientPage({
         }
     }
 
-    const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
+    const closed = !isRestaurantOpen || closedForToday;
+    const showClosedStatus = !readOnly && (onVacation || (restaurant.preorder_only !== true && closed));
+    const reopening = nextStoreOpening ? formatStoreReopening(nextStoreOpening, now) : null;
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : onVacation
         ? (canScheduleFuture ? "Agende seu pedido para quando voltarmos." : null)
         : canScheduleToday
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
+    const vacationReturnLabel = showClosedStatus && onVacation && schedulingMessage && vacationReturn
+        ? vacationReturn.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })
+        : null;
 
     const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }, index) => (
             <div key={cat.id}>
@@ -1049,7 +963,7 @@ export default function MenuClientPage({
                 ?
                 <div key={cat.id}>
 
-                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
+                    <h2 className={`text-lg leading-[1.3] 2xl:text-2xl font-semibold mb-2.5 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
@@ -1057,6 +971,7 @@ export default function MenuClientPage({
                         {items.map((item) => (
                             <button
                                 key={item.id}
+                                data-menu-product={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
                                 onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
@@ -1067,7 +982,7 @@ export default function MenuClientPage({
                                 <p className="mt-2 line-clamp-2 text-sm font-medium leading-snug break-words 2xl:text-lg">
                                     {item.name}
                                 </p>
-                                <ProductPrice item={item} />
+                                <ProductPrice item={item} featured />
                             </button>
                         ))}
                     </div>
@@ -1075,7 +990,7 @@ export default function MenuClientPage({
                 :
                 <div key={cat.id}>
 
-                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
+                    <h2 className={`text-lg leading-[1.3] 2xl:text-2xl font-semibold mb-2.5 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
@@ -1084,6 +999,7 @@ export default function MenuClientPage({
                         {items.map((item) => (
                             <button
                                 key={item.id}
+                                data-menu-product={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
                                 onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
@@ -1094,7 +1010,7 @@ export default function MenuClientPage({
                                         {item.name}
                                     </p>
 
-                                    <p className="text-sm 2xl:text-lg text-[var(--im-menu-muted,#4b5563)] line-clamp-2 mt-1 leading-tight">
+                                    <p className="text-sm 2xl:text-lg text-[var(--im-menu-muted,#4b5563)] line-clamp-2 mt-1 leading-tight max-md:[&:not(:empty)]:min-h-[2lh]">
                                         {(item.description ?? "").slice(0, 60)}{item.description && item.description.length > 60 ? "…" : ""}
                                     </p>
 
@@ -1130,7 +1046,7 @@ export default function MenuClientPage({
 
     return (
         <div className="imenu-menu-canvas min-h-screen bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)] pb-10">
-            <div className="relative w-full h-[21vh] overflow-hidden">
+            <div className="relative w-full h-[max(110px,17.8vh)] md:h-[max(110px,16vh)] overflow-hidden">
                 {restaurant.banner_url && (
                     <>
                         <Image
@@ -1146,6 +1062,7 @@ export default function MenuClientPage({
                 )}
             </div>
 
+            <script ref={earlyTap} dangerouslySetInnerHTML={{ __html: captureEarlyProduct }} />
             <div className="relative -mt-8 md:[--menu-logo-size:5.75rem] 2xl:[--menu-logo-size:7.5rem]">
                 {restaurant.logo_url && (
                     <div className="absolute left-1/2 -translate-x-1/2 -top-10 md:-top-8 z-20">
@@ -1181,16 +1098,14 @@ export default function MenuClientPage({
                     </div>
 
                     <p className="text-[var(--im-menu-muted,#4b5563)] text-sm 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
-                        {onVacation ? "Em férias" : (isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
+                        {onVacation ? "Em férias" : closed ? "Fechado" : "Aberto"}
+                        {vacationReturnLabel && ` • Volta dia ${vacationReturnLabel}`}
+                        {showClosedStatus && !onVacation && reopening && ` • ${reopening}`}
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
-                        ) : (
-                            <> • Min{" "}
-                                {restaurant.min_order_cents
-                                    ? formatPrice(restaurant.min_order_cents)
-                                    : "R$ 0,00"}
-                            </>
-                        )}
+                        ) : !closed && restaurant.min_order_cents > 0 ? (
+                            <> • Min {formatPrice(restaurant.min_order_cents)}</>
+                        ) : null}
                     </p>
 
                     <div className={"flex flex-wrap items-center justify-between gap-2 mt-3"}>
@@ -1209,19 +1124,34 @@ export default function MenuClientPage({
                                     </>
                                 )}
                             </div>
-                        ) : (deliveryText() || taxText()) ? (
-                            <div className="flex items-center flex-wrap gap-2 text-sm 2xl:text-[1rem] font-medium">
-                                <span>Entrega</span>
-                                {deliveryText() && (
+                        ) : (deliveryText() || feeText) ? (
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm 2xl:text-[1rem] font-medium">
+                                {/* Reserve text widths so the fee stays put during the font swap. */}
+                                <span className="min-w-[3.8em]">Entrega</span>
+                                {deliveryTime && (
                                     <>
-                                        <span>•</span>
-                                        <span>{deliveryText()}</span>
+                                        <span className="w-[.36em] shrink-0 text-center">•</span>
+                                        <span className={`whitespace-nowrap tabular-nums ${deliveryTime.lowest === deliveryTime.highest ? "min-w-[3.4em]" : "min-w-[5em]"}`}>
+                                            {deliveryText()}
+                                        </span>
                                     </>
                                 )}
-                                {taxText() && (
+                                {feeText && (
                                     <>
-                                        <span>•</span>
-                                        <span className={"text-[var(--im-menu-success-text,#15803d)]"}>{taxText()}</span>
+                                        <span className="w-[.36em] shrink-0 text-center">•</span>
+                                        <span className="@container/fee grid min-w-0 flex-1 items-center text-[var(--im-menu-success-text,#15803d)]">
+                                            <span aria-hidden={freeDelivery} className={`col-start-1 row-start-1 motion-safe:transition-opacity motion-safe:duration-200 ${freeDelivery ? "opacity-0" : ""}`}>
+                                                {feeText}
+                                            </span>
+                                            <span aria-hidden={!freeDelivery} className={`col-start-1 row-start-1 flex items-center gap-1.5 whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 ${freeDelivery ? "" : "opacity-0"}`}>
+                                                {deliveryTax && deliveryTax.highest > 0 && (
+                                                    <del className={`hidden text-xs font-normal leading-none text-[var(--im-menu-muted,#6b7280)] ${originalFee && originalFee.length > 9 ? "@min-[11rem]/fee:inline" : "@min-[6.75rem]/fee:inline"}`}>
+                                                        {originalFee}
+                                                    </del>
+                                                )}
+                                                <span className="font-semibold">Grátis</span>
+                                            </span>
+                                        </span>
                                     </>
                                 )}
                             </div>
@@ -1237,7 +1167,7 @@ export default function MenuClientPage({
                 </div>
             </div>
             {!readOnly && !isTableOrder && (!promotionResult?.promotion || promotionResult.coupon_discount_cents > 0) && coupon_code && (
-            <div className={"mt-6 -mb-4 mx-5 flex md:hidden justify-center"}>
+            <div className={`mt-6 mx-5 flex md:hidden justify-center ${showClosedStatus || (!query && visiblePromotions.length > 0) ? "-mb-4" : ""}`}>
                     <div className="px-2.5 py-1.5 rounded-lg bg-[var(--im-menu-accent-soft,#f144001a)] text-[var(--im-menu-link,#f14400)] text-xs 2xl:text-sm font-normal">
                         <FontAwesomeIcon icon={icons.faTicket} /> CUPOM {coupon_code} APLICADO - <b>{couponLabel()}</b>
                     </div>
@@ -1249,15 +1179,14 @@ export default function MenuClientPage({
                     <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--im-menu-muted,#6b7280)]" />
                     <div className="min-w-0 space-y-0.5 text-sm 2xl:text-base leading-snug">
                         <p className="font-semibold text-[var(--im-menu-text,#111827)]">
-                            {onVacation ? "Atendimento em recesso" : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
+                            {onVacation
+                                ? (schedulingMessage ? "Estamos de férias" : "Atendimento em recesso")
+                                : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
                         </p>
-                        {onVacation && vacation && (
+                        {onVacation && vacation && !vacationReturnLabel && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">{vacationReturn
                                 ? `Voltaremos a atender em ${formatVacationDate(getOrderScheduleDate(vacationReturn))}.`
                                 : `Atendimento suspenso até ${formatVacationDate(vacation.endDate)}.`}</p>
-                        )}
-                        {!onVacation && nextStoreOpening && (
-                            <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>
                         )}
                         {!onVacation && !hasOpeningHours && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">Horário de funcionamento não informado.</p>
@@ -1270,9 +1199,9 @@ export default function MenuClientPage({
             <div
                 inert={mobileSearchVisible}
                 className={`
-        top-7 right-5 absolute flex gap-4 md:hidden
+        top-7 right-5 max-[320px]:right-3 absolute flex gap-4 max-[340px]:gap-2 md:hidden
         transition-all duration-300 ease-out
-        ${restaurant.logo_url && !readOnly && !isTableOrder && loyaltyOffer ? "[@media(max-width:450px)_and_(max-height:700px)]:left-5 [@media(max-width:450px)_and_(max-height:700px)]:gap-2" : ""}
+        ${restaurant.logo_url && !readOnly && !isTableOrder && loyaltyOffer ? "[@media(max-width:450px)_and_(max-height:820px)]:left-5 [@media(max-width:450px)_and_(max-height:820px)]:gap-2" : ""}
         ${mobileSearchVisible
                     ? "opacity-0 translate-y-2 pointer-events-none"
                     : "opacity-100 translate-y-0"}
@@ -1281,7 +1210,7 @@ export default function MenuClientPage({
                 {!readOnly && !isTableOrder && loyaltyOffer && (
                     <button type="button" aria-label="Fidelidade"
                         onClick={() => openHistory("loyalty")}
-                        className={`cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center ${restaurant.logo_url ? "[@media(max-width:450px)_and_(max-height:700px)]:mr-auto" : ""}`}>
+                        className={`cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center ${restaurant.logo_url ? "[@media(max-width:450px)_and_(max-height:820px)]:mr-auto" : ""}`}>
                         <FontAwesomeIcon icon={faGift} />
                     </button>
                 )}
@@ -1368,7 +1297,7 @@ export default function MenuClientPage({
                 </div>
             )}
 
-            <div ref={menuCards} className={`mt-8 mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl space-y-10 pb-28 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
+            <div ref={menuCards} className={`mt-[18px] mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl space-y-10 pb-28 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
                 <div className="absolute top-0 right-0 hidden md:flex justify-end gap-2">
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
@@ -1572,7 +1501,7 @@ export default function MenuClientPage({
                 restaurant={restaurant}
                 now={now}
                 isOpen={isRestaurantOpen && !closedForToday}
-                nextOpening={nextStoreOpening ? formatStoreReopening(nextStoreOpening, now) : null}
+                nextOpening={reopening}
                 whatsapp={restaurantWhatsapp}
                 tableOrder={isTableOrder}
                 showOrders={!readOnly && !isTableOrder}

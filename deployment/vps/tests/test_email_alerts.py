@@ -37,17 +37,72 @@ class DeliveryTests(unittest.TestCase):
             requests = {EMAIL: user()}
         monitor.assess_delivery(self.state, requests, messages, now, self.retry, self.persist)
 
-    def test_grace_period_is_two_minutes_for_delay_and_missing(self):
+    def test_sent_waits_two_minutes_and_alarms_only_after_the_retry_times_out(self):
         self.assess([mail("sent", age=119)], {EMAIL: user(age=119)})
+        self.retry.assert_not_called()
         self.assertFalse(self.state["alerts"])
         self.assess([mail("sent", age=120)], {EMAIL: user(age=120)})
-        self.assertIn("delayed:first", self.state["alerts"])
-        self.state = state()
+        self.retry.assert_called_once_with(EMAIL)
+        self.assertFalse(self.state["alerts"])
+
+        messages = [mail("sent", age=120), mail("sent", age=-10, identifier="second")]
+        requests = {EMAIL: user(age=-10)}
+        self.assess(messages, requests, NOW + 129)
+        self.assertFalse(self.state["alerts"])
+        self.assess(messages, requests, NOW + 130)
+        self.assertIn("TRIGGER ALARM", self.state["alerts"]["retry:first"]["title"])
+        self.assess(messages, requests, NOW + 180)
+        self.assertEqual(list(self.state["alerts"]), ["retry:first"])
+        self.retry.assert_called_once_with(EMAIL)
+
+    def test_missing_request_alerts_after_two_minutes(self):
         self.assess([], {EMAIL: user(age=119)})
         self.assertFalse(self.state["alerts"])
         self.assess([], {EMAIL: user(age=120)})
         self.assertEqual(len(self.state["alerts"]), 1)
         self.assertTrue(next(iter(self.state["alerts"])).startswith("missing:"))
+
+    def test_sent_then_automatic_retry_delivered_or_rejected(self):
+        for status in ("delivered", "failed", "bounced"):
+            with self.subTest(status=status):
+                self.state = state()
+                self.retry.reset_mock()
+                self.assess([mail("sent", age=120)])
+                self.assess([mail("sent"), mail(status, identifier="retry", age=-5)],
+                            {EMAIL: user(age=-5)}, NOW + 10)
+                self.retry.assert_called_once_with(EMAIL)
+                if status == "delivered":
+                    self.assertFalse(self.state["alerts"])
+                    self.assertFalse(self.state["retries"])
+                else:
+                    self.assertIn("TRIGGER ALARM", self.state["alerts"]["retry:first"]["title"])
+
+    def test_manual_resend_gets_its_own_grace_period(self):
+        original = mail("sent")
+        self.assess([original], {EMAIL: user(age=30)})
+        self.assertFalse(self.state["alerts"])
+        newer = mail("sent", age=30, identifier="manual")
+        self.assess([original, newer], {EMAIL: user(age=30)})
+        self.retry.assert_not_called()
+        self.assertFalse(self.state["alerts"])
+        self.assess([original, {**newer, "status": "delivered"}], {EMAIL: user(age=30)})
+        self.retry.assert_not_called()
+        self.assertFalse(self.state["alerts"])
+
+    def test_sent_with_newer_unmatched_request_retries_after_its_own_timeout(self):
+        self.assess([mail("sent")], {EMAIL: user(age=119)})
+        self.retry.assert_not_called()
+        self.assertFalse(self.state["alerts"])
+        self.assess([mail("sent")], {EMAIL: user(age=120)})
+        self.retry.assert_called_once_with(EMAIL)
+        self.assertFalse(self.state["alerts"])
+
+    def test_sent_requires_a_pending_account_to_retry(self):
+        self.assess([mail("sent")], {EMAIL: user(confirmed=True)})
+        self.assess([mail("sent")], {})
+        monitor.assess_delivery(self.state, None, [mail("sent")], NOW, self.retry, self.persist)
+        self.retry.assert_not_called()
+        self.assertFalse(self.state["alerts"])
 
     def test_single_bounce_or_suppression_is_recorded_without_notification_or_retry(self):
         for status, prefix in (("bounced", "bounce"), ("suppressed", "suppressed")):
@@ -146,7 +201,7 @@ class DeliveryTests(unittest.TestCase):
         send.assert_not_called()
 
     def test_recovery_and_clock_skew(self):
-        self.assess([mail("sent", age=185)])
+        self.assess([mail("delivery_delayed", age=185)])
         self.assess([mail("delivered", age=185)], now=NOW + 60)
         self.assertIn("recovered:delayed:first", self.state["alerts"])
         self.assertFalse(self.state["active"])

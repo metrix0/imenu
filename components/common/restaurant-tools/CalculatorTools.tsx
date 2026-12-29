@@ -64,6 +64,46 @@ const IFOOD_PLANS: Record<
     entrega: { commission: 23, paymentFee: 3.2, monthlyFee: 150 },
 };
 
+export function IfoodOrderCommission({ children }: { children: React.ReactNode }) {
+    const [amount, setAmount] = useState("50");
+    const valid = /^\d{1,6}([,.]\d{1,2})?$/.test(amount.trim());
+    const cents = Math.round(Number(amount.replace(",", ".")) * 100);
+    const fee = (percent: number) => valid
+        ? formatCurrency(Math.round(cents * percent / 100) / 100)
+        : "—";
+
+    return (
+        <ToolPanel title="Comissão por pedido">
+            <Input
+                label="Valor do pedido"
+                icon="R$"
+                inputMode="decimal"
+                value={amount}
+                aria-invalid={Boolean(amount) && !valid}
+                onChange={event => setAmount(event.currentTarget.value)}
+            />
+            <dl aria-live="polite" aria-atomic="true" className="mt-4 divide-y divide-gray-200 text-sm tabular-nums">
+                {(["basico", "entrega"] as const).map(plan => (
+                    <div key={plan} className="flex min-h-14 items-center justify-between gap-2 py-2">
+                        <dt className="text-gray-700">
+                            {plan === "basico" ? "Básico" : "Entrega"} · {IFOOD_PLANS[plan].commission}%
+                        </dt>
+                        <dd className="whitespace-nowrap font-bold text-gray-950">{fee(IFOOD_PLANS[plan].commission)}</dd>
+                    </div>
+                ))}
+                <div className="flex min-h-14 items-center justify-between gap-2 font-bold text-[#b63500]">
+                    <dt>iMenu · Pedido direto</dt>
+                    <dd className="whitespace-nowrap">{formatCurrency(0)}</dd>
+                </div>
+            </dl>
+            <p className="mb-5 text-sm leading-5 text-gray-600">
+                Pedidos ilimitados e sem mensalidade no iMenu grátis. Pagamento e entrega à parte.
+            </p>
+            {children}
+        </ToolPanel>
+    );
+}
+
 function calculatePriceForDesiredNet(
     desiredNet: number,
     percentageRate: number,

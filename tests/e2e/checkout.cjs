@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Browser E2E against the real production build, with isolated network fixtures.
+// Browser E2E against the real production build, with isolated fixtures.
 // No real Supabase data, orders, payments, or customer notifications.
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { spawn } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
+const { Client } = require("pg");
 const puppeteer = require("puppeteer");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -301,7 +303,7 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
             await page.waitForFunction(() => {
                 const pickup = document.querySelector('[data-ui="checkout-pickup"]')?.querySelector("input");
                 const next = Array.from(document.querySelectorAll("button"))
-                    .find(button => button.textContent.trim() === "Continuar");
+                    .find(button => button.offsetWidth > 0 && button.innerText.trim() === "Continuar");
                 return pickup && !pickup.checked && !pickup.disabled && next?.disabled &&
                     document.querySelector('input[autocomplete="postal-code"]')?.matches(":disabled");
             });
@@ -310,7 +312,7 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
             await page.waitForFunction(() => {
                 const pickup = document.querySelector('[data-ui="checkout-pickup"]')?.querySelector("input");
                 const next = Array.from(document.querySelectorAll("button"))
-                    .find(button => button.textContent.trim() === "Continuar");
+                    .find(button => button.offsetWidth > 0 && button.innerText.trim() === "Continuar");
                 return pickup?.checked && next && !next.disabled;
             });
         }
@@ -412,8 +414,11 @@ async function cachedPanelSession(browser) {
             await page.goto(BASE + "/painel/configuracoes", { waitUntil: "networkidle2" });
             assert.ok(await page.evaluate(key => localStorage.getItem(key) !== null, authStorageKey),
                 "The valid fixture session must still exist before logout");
-            await click(page, "Sair da conta");
-            await page.waitForFunction(path => location.pathname === path, {}, loginPath);
+            await Promise.all([
+                page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+                click(page, "Sair da conta"),
+            ]);
+            assert.equal(new URL(page.url()).pathname, loginPath);
             assert.ok(logoutRequests > 0, "Logout must attempt to revoke the session");
             const cachedKeys = await page.evaluate(key =>
                 [key, key + "-code-verifier", key + "-user", "imenu:landing-panel-auto-redirect"]
@@ -708,12 +713,75 @@ async function runParallel(...lanes) {
     if (failures.length) throw new AggregateError(failures.map(result => result.reason), "Browser E2E failed");
 }
 
+async function seedMenuDatabase(databaseUrl) {
+    const client = new Client({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 });
+    try {
+        await client.connect();
+        // The other menu data comes from the mock Supabase server. These queries use PostgreSQL directly.
+        await client.query(`
+            CREATE TABLE public.items (id uuid PRIMARY KEY, restaurant_id uuid, price_cents integer, is_available boolean);
+            CREATE TABLE public.item_subcategories (
+                id uuid PRIMARY KEY, item_id uuid, min_select integer, max_select integer,
+                allow_multiple_units boolean, max_per_option integer
+            );
+            CREATE TABLE public.subitems (id uuid PRIMARY KEY, item_subcategory_id uuid, price_cents integer, is_available boolean);
+            CREATE TABLE public.loyalty_programs (
+                restaurant_id uuid, active boolean, closing boolean, goal_count integer, min_order_value_cents integer,
+                reward_item_id uuid, reward_subitem_ids uuid[], completion_expiry_days integer, reward_expiry_days integer
+            );
+            CREATE TABLE public.loyalty_balances (id uuid PRIMARY KEY, restaurant_id uuid, current_count integer, expiry_managed boolean);
+            CREATE TABLE public.loyalty_cycles (
+                id uuid PRIMARY KEY, balance_id uuid, stamp_count integer, redeemed_count integer,
+                started_at timestamptz, earned_at timestamptz, progress_expires_at timestamptz, reward_expires_at timestamptz
+            );
+            CREATE SCHEMA imenu_private;
+            CREATE TABLE imenu_private.menu_order_settings (restaurant_id uuid, pinned text[], revision text, enabled boolean);
+            CREATE TABLE public.restaurant_addons (restaurant_id uuid, product_key text);
+            CREATE FUNCTION public.imenu_plus_has_access(public.restaurant_addons, timestamptz)
+                RETURNS boolean LANGUAGE sql AS 'SELECT false';
+        `);
+        const item = data.items[0];
+        await client.query("INSERT INTO public.items VALUES ($1,$2,$3,$4)",
+            [item.id, restaurantId, item.price_cents, item.is_available]);
+    } finally {
+        await client.end();
+    }
+}
+
 async function run() {
+    const databaseUrl = new URL(process.env.CHECKOUT_TEST_DATABASE_URL);
+    if (databaseUrl.protocol !== "postgresql:" ||
+        !["127.0.0.1", "localhost"].includes(databaseUrl.hostname) || databaseUrl.pathname !== "/ci") {
+        throw new Error("Browser E2E requires the local disposable 'ci' database.");
+    }
+    const admin = new Client({ connectionString: databaseUrl.href, connectionTimeoutMillis: 5000 });
+    const databaseName = "checkout_e2e_" + randomUUID().replaceAll("-", "");
+    let created = false;
+    try {
+        await admin.connect();
+        await admin.query(`CREATE DATABASE ${databaseName}`);
+        created = true;
+        databaseUrl.pathname = "/" + databaseName;
+        await seedMenuDatabase(databaseUrl.href);
+        await runBrowser(databaseUrl.href);
+    } finally {
+        try {
+            if (created) await admin.query(`DROP DATABASE ${databaseName} WITH (FORCE)`);
+        } finally {
+            await admin.end();
+        }
+    }
+}
+
+async function runBrowser(databaseUrl) {
     const mock = server();
     await new Promise((resolve, reject) => mock.once("error", reject)
         .listen(SUPABASE_PORT, "127.0.0.1", resolve));
     const next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start",
-        "-H", "127.0.0.1", "-p", "39202"], { stdio: ["ignore", "pipe", "pipe"] });
+        "-H", "127.0.0.1", "-p", "39202"], {
+        env: { ...process.env, DATABASE_URL: databaseUrl, DATABASE_SSL: "false" },
+        stdio: ["ignore", "pipe", "pipe"]
+    });
     let lastLogs = "";
     next.stdout.on("data", chunk => { lastLogs = (lastLogs + chunk).slice(-4000); });
     next.stderr.on("data", chunk => { lastLogs = (lastLogs + chunk).slice(-4000); });

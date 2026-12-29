@@ -10,24 +10,20 @@ import { useDevProfile } from "./DevProfileProvider";
 import styles from "./dashboard.module.css";
 
 
-const measures: Record<Feature, string> = {
+const measures: Partial<Record<Feature, string>> = {
     marketing: "Mensagens de marketing enviadas",
     nfce: "NFC-e autorizadas em produção (emissor identificado)",
     assistant: "Mensagens do restaurante no Assistente",
-    sales: "Análises visualizadas, mensagens ou melhorias aplicadas",
+    sales: "Análises visualizadas, mensagens no Vendas IA ou melhorias aplicadas",
     whatsapp_ai: "Respostas IA enviadas nas últimas 48h",
     menu_media: "Produtos disponíveis com mídia adicional",
-    exclusive_support: "Uso exclusivo não mensurável",
     automatic_upsell: "Ativado na configuração",
     order_notifications: "Notificações de pedidos enviadas",
-    menu_pdf: "Downloads não registrados",
-    dark_menu: "Tema escuro ativado (cores não mensuradas)",
-    conversas: "Uso não mensurado",
-    menu_watermark: "Uso não mensurado",
-    orders_export: "Downloads não registrados",
-    menu_ordering: "Uso não mensurado",
+    dark_menu: "Tema escuro ativado ou cor personalizada",
+    conversas: "Mensagens manuais enviadas pelo Inbox",
+    menu_watermark: "Marca d’água removida na configuração",
+    menu_ordering: "Visitas registradas com ordenação automática",
 };
-const untracked = new Set<Feature>(["exclusive_support", "conversas", "menu_pdf", "menu_watermark", "orders_export", "menu_ordering"]);
 
 export default function PlusUsageSection() {
     const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null);
@@ -75,7 +71,7 @@ export default function PlusUsageSection() {
         </dl>
         <h3 className="mt-5 mb-3 text-sm font-medium">Adoção por recurso</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {features.filter(feature => !untracked.has(feature.id)).map(feature => {
+            {features.filter(feature => measures[feature.id] !== undefined).map(feature => {
                 const measured = scored.filter(row => row.usage[feature.id] != null);
                 const used = measured.filter(row => (row.usage[feature.id] ?? 0) > 0).length;
                 const rate = measured.length ? used / measured.length * 100 : null;
@@ -99,9 +95,9 @@ export default function PlusUsageSection() {
             columns={[
                 { key: "restaurant", label: "Restaurante", render: row => <span className="font-medium">{row.name}</span> },
                 { key: "usage", label: "Adoção", sortable: true, render: row => <PlusAdoptionBadge restaurant={row} /> },
-                { key: "features", label: "Recursos", render: row => row.used + " / " + row.total },
                 { key: "gmv", label: "GMV 30d", sortable: true, className: "whitespace-nowrap", render: row => formatCurrencyFromCents(row.gmvCents) },
-                { key: "activated", label: "Ativado há", className: "whitespace-nowrap", render: row => <span title={row.activatedAt ? formatDateTime(row.activatedAt) : undefined}>{formatCompactAge(row.activatedAt)}</span> },
+                { key: "activated", label: "Ativado há", className: "whitespace-nowrap", render: row => <span title={row.onboardingCompletedAt ? formatDateTime(row.onboardingCompletedAt) : undefined}>{formatCompactAge(row.onboardingCompletedAt)}</span> },
+                { key: "plus", label: "Plus há", className: "whitespace-nowrap", render: row => <span title={row.activatedAt ? formatDateTime(row.activatedAt) : undefined}>{formatCompactAge(row.activatedAt)}</span> },
                 { key: "blast", label: "Blast enviado", render: row => row.activationBlast ? <span title={formatDateTime(row.activationBlast.sentAt)}>{row.activationBlast.label}</span> : "—" },
             ]} />
         </div>

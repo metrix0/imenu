@@ -11,11 +11,12 @@ import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
 import TextButton from "@/components/ui/TextButton";
+import ModalCloseButton from "@/components/ui/ModalCloseButton";
 import Input from "@/components/ui/Input";
 import { useCollapsible } from "@/components/ui/CollapsibleSection";
 import { FilterButton, FilterPanel, StatusFilter } from "@/components/ui/FilterControls";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Search, X as LucideX } from "lucide-react";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
 
@@ -363,7 +364,7 @@ export default function PainelPedidosAtivosPage() {
         <Input
             ref={mobile ? undefined : searchInputRef}
             aria-label="Buscar pedido por nome, telefone, mesa ou número"
-            placeholder="Nome, telefone, mesa ou nº"
+            placeholder={mobile ? "Nome, telefone, mesa ou nº" : "Buscar pedido"}
             title="Nome, telefone, mesa ou número do pedido"
             icon={mobile ? <PanelIcon icon={Search} /> : <span className="hidden @min-[900px]/orders:flex"><PanelIcon icon={Search} /></span>}
             type="search"
@@ -376,7 +377,7 @@ export default function PainelPedidosAtivosPage() {
                 else setSearchTerm("");
             }}
             onKeyDown={mobile ? undefined : event => { if (event.key === "Escape") { event.preventDefault(); closeSearch(); } }}
-            className={mobile ? "" : "!h-10 !min-h-10 !py-[9px] !pr-9 !pl-3 @min-[900px]/orders:!pl-10 [&::-webkit-search-cancel-button]:hidden"}
+            className={mobile ? "" : "!h-10 !min-h-10 !py-[9px] !pr-10 !pl-3 @min-[900px]/orders:!pl-10 [&::-webkit-search-cancel-button]:hidden"}
         />
     );
 
@@ -413,7 +414,7 @@ export default function PainelPedidosAtivosPage() {
                             </span>
                         </button>
                     </div>
-                    <div ref={searchToggleRef} className={`relative hidden h-10 shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none @min-[700px]/orders:block ${searchOpen ? "w-[236px] @min-[900px]/orders:w-[270px]" : "w-10"} @min-[1080px]/orders:w-auto`}>
+                    <div ref={searchToggleRef} className="relative hidden h-10 min-w-[156px] max-w-[236px] flex-1 @min-[700px]/orders:block @min-[900px]/orders:max-w-[270px] @min-[1080px]/orders:max-w-none @min-[1080px]/orders:flex-none">
                         <div
                             role="group"
                             aria-label="Filtrar por situação"
@@ -433,15 +434,15 @@ export default function PainelPedidosAtivosPage() {
                                 {searchField()}
                             </div>
                             {searchOpen ? (
-                                <TextButton
-                                    iconOnly
-                                    className="absolute right-1 top-1 !size-8"
-                                    aria-label="Fechar busca"
-                                    aria-expanded={true}
-                                    aria-controls="desktop-order-search"
-                                    onClick={closeSearch}
-                                    leftIcon={<PanelIcon icon={LucideX} iconSize={16} />}
-                                />
+                                <div className="absolute right-0 top-0 flex [&>button]:border [&>button]:border-transparent [&>button]:bg-clip-padding">
+                                    <ModalCloseButton
+                                        inline
+                                        label="Fechar busca"
+                                        aria-expanded={true}
+                                        aria-controls="desktop-order-search"
+                                        onClose={closeSearch}
+                                    />
+                                </div>
                             ) : (
                                 <Button
                                     type="button"
@@ -499,7 +500,7 @@ export default function PainelPedidosAtivosPage() {
                         disclosure={mobileFilters}
                         count={orderFilters.length}
                         onClear={clearOrderFilters}
-                        className={searchOpen ? "@min-[700px]/orders:hidden" : "@min-[1080px]/orders:hidden"}
+                        className={`@min-[1080px]/orders:hidden ${searchOpen ? "@min-[700px]/orders:invisible" : ""}`}
                         iconOnly
                         label="Filtrar pedidos"
                     />

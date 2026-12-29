@@ -1360,7 +1360,7 @@ export default function CreatePanelOrderModal({
             height={0.96}
             xPadding={false}
             contentClassName="!overflow-hidden !pb-0"
-            className={`md:!h-[88dvh] md:!max-h-[900px] md:!max-w-7xl md:!overflow-hidden ${configuringItem ? "" : "max-md:!bg-[var(--panel-background,#fff)] max-md:[&>[data-ui=modal-close]]:bg-transparent"}`}
+            className={`md:!h-[88dvh] md:!max-h-[900px] md:!max-w-7xl md:!overflow-hidden md:[&>[data-ui=modal-close]]:top-3 [&>[data-ui=modal-close]]:transition-[color] ${configuringItem ? "" : "max-md:!bg-[var(--panel-background,#fff)] [&>[data-ui=modal-close]]:not-hover:bg-transparent"}`}
         >
             {content}
         </HybridModal>

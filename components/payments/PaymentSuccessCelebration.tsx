@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
+import type { SetupExit } from "@/lib/analytics/plusSetup";
 import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCheck,
@@ -40,7 +41,8 @@ type PaymentSuccessCelebrationProps = {
     | {
         renderSetup: (props: {
             restaurantId: string | null;
-            onClose: () => void;
+            onClose: (outcome: SetupExit) => void;
+            exitRef: RefObject<((outcome: SetupExit) => void) | null>;
             onSavingChange: (saving: boolean) => void;
             onLayoutChange: (layout: "default" | "marketing" | "personalize" | "explore") => void;
         }) => ReactNode;
@@ -171,6 +173,7 @@ export default function PaymentSuccessCelebration({
     const [setupLayout, setSetupLayout] = useState<"default" | "marketing" | "personalize" | "explore">("default");
     const [reloadPending, setReloadPending] = useState(false);
     const savingSetupRef = useRef(false);
+    const exitRef = useRef<((outcome: SetupExit) => void) | null>(null);
     const setupHandoffKey = renderSetup ? `payment-success:${successEventName}` : null;
     const changeSetupSaving = useCallback((saving: boolean) => {
         savingSetupRef.current = saving;
@@ -314,8 +317,9 @@ export default function PaymentSuccessCelebration({
         };
     }, [popup.open]);
 
-    const closeCelebration = () => {
+    const closeCelebration = (outcome: SetupExit = "closed") => {
         if (savingSetupRef.current) return;
+        exitRef.current?.(outcome);
         if (setupHandoffKey) {
             try {
                 sessionStorage.removeItem(setupHandoffKey);
@@ -348,6 +352,7 @@ export default function PaymentSuccessCelebration({
             {renderSetup ? displayedSetup.present && renderSetup({
                 restaurantId: displayedSetup.restaurantId,
                 onClose: closeCelebration,
+                exitRef,
                 onSavingChange: changeSetupSaving,
                 onLayoutChange: setSetupLayout,
             }) : <div className="px-6 pb-6 pt-7 text-center sm:px-8 sm:pb-8 sm:pt-8">

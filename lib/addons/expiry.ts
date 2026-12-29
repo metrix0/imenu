@@ -1,4 +1,12 @@
 export type ManualRenewalKind = "pix" | "card";
+export type RenewalNoticeKind = ManualRenewalKind | "card_renewal";
+export const PLUS_RENEWAL_NOTICE_HOURS = 72;
+
+export type PlusRenewalNotice = {
+    action: "renew" | "regularize";
+    detail: string;
+    href: string;
+};
 
 // Use the same verified payment eligibility for renewal, billing and reminders.
 // Both queries refer to public.restaurant_addons without an alias.
@@ -75,4 +83,29 @@ export function getRenewalDays(periodEndsAt: string | null | undefined, now: Dat
 
     const days = (Date.parse(saoPauloDate.format(end)) - Date.parse(saoPauloDate.format(now))) / 86_400_000;
     return days >= 0 && days <= 3 ? days : null;
+}
+
+export function getPlusRenewalNotice(
+    periodEndsAt: string | null | undefined,
+    active: boolean,
+    kind: RenewalNoticeKind | null | undefined,
+    now: Date,
+): PlusRenewalNotice | null {
+    if (!kind || !periodEndsAt) return null;
+
+    const renewHref = "/painel/planos?checkout=renew";
+    if (active) {
+        if (kind === "card_renewal") return null;
+        const days = getRenewalDays(periodEndsAt, now);
+        if (days === null) return null;
+        const detail = days === 0 ? "Vence hoje" : `Vence em ${days} ${days === 1 ? "dia" : "dias"}`;
+        return { action: "renew", detail, href: renewHref };
+    }
+
+    const elapsed = now.getTime() - Date.parse(periodEndsAt);
+    if (!(elapsed >= 0 && elapsed < PLUS_RENEWAL_NOTICE_HOURS * 60 * 60 * 1000)) return null;
+
+    return kind === "card_renewal"
+        ? { action: "regularize", detail: "Pagamento pendente", href: "/painel/planos" }
+        : { action: "renew", detail: "Plus vencido", href: renewHref };
 }

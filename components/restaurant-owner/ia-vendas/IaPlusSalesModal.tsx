@@ -147,7 +147,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
     onClose={onClose}
     fixedHeight
     height={step ? 760 : 800}
-    className={`${step ? "max-w-4xl" : "max-w-5xl"} !border-0 [&>[data-ui=modal-close]]:!rounded-full`}
+    className={`${step ? "max-w-4xl" : "max-w-5xl"} !border-0`}
     bodyClassName="flex flex-1 flex-col !overflow-hidden"
     showCloseButton
   >

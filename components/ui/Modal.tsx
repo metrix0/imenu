@@ -2,11 +2,8 @@
 
 import { ReactNode, isValidElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
 import { usePanelAppearance } from "./PanelAppearance";
-import ModalCloseButton from "./ModalCloseButton";
-import { X as LucideX } from "lucide-react";
+import ModalCloseButton, { MenuModalButton } from "./ModalCloseButton";
 
 let activeScrollLocks = 0;
 let originalBodyOverflow = "";
@@ -96,7 +93,62 @@ export function useModalExitSnapshot<T>(open: boolean, value: T): T {
 
 export type ModalHeight = number | `${number}dvh`;
 
-interface ModalProps {
+export type DialogFocusProps = {
+    /** Opt in to keyboard containment and restore focus to the opener on close. */
+    dialogLabel?: string;
+    /** Fixed actions rendered outside the dialog, e.g. the cart bar. */
+    dialogFooter?: React.RefObject<HTMLElement | null>;
+};
+
+export function useDialogFocus(
+    ref: React.RefObject<HTMLElement | null>,
+    enabled: boolean,
+    onClose: () => void,
+    footer?: DialogFocusProps["dialogFooter"],
+) {
+    const close = useRef(onClose);
+    useLayoutEffect(() => { close.current = onClose; }, [onClose]);
+
+    useLayoutEffect(() => {
+        const dialog = ref.current;
+        if (!enabled || !dialog) return;
+        const opener = document.activeElement;
+        const controls = () => [dialog, footer?.current].flatMap(root => root
+            ? Array.from(root.querySelectorAll<HTMLElement>(
+                'button, a[href], input, textarea, select, [tabindex], [contenteditable="true"]',
+            )).filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest('[inert], [aria-hidden="true"]')
+                && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+            : []);
+
+        (controls()[0] ?? dialog).focus({ preventScroll: true });
+        const handleKey = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.isComposing || (event.key !== "Tab" && event.key !== "Escape")) return;
+            // A nested sheet owns its own keyboard interaction.
+            const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]:not([inert])');
+            if (dialogs[dialogs.length - 1] !== dialog) return;
+            event.preventDefault();
+            if (event.key === "Escape") {
+                close.current();
+                return;
+            }
+            const items = controls();
+            const index = items.findIndex(el => el === document.activeElement);
+            const next = event.shiftKey
+                ? (index <= 0 ? items.length - 1 : index - 1)
+                : (index + 1 < items.length ? index + 1 : 0);
+            (items[next] ?? dialog).focus();
+        };
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("keydown", handleKey);
+            if (opener instanceof HTMLElement && opener.isConnected && !opener.closest("[inert]")) {
+                opener.focus({ preventScroll: true });
+            }
+        };
+    }, [enabled, ref, footer]);
+}
+
+interface ModalProps extends DialogFocusProps {
     open: boolean;
     onClose: () => void;
     children: ReactNode;
@@ -116,7 +168,9 @@ export default function Modal({
     children,
     className = "",
     bodyClassName = "",
-    showCloseButton = false,
+    dialogLabel,
+    dialogFooter,
+    showCloseButton,
     fixedHeight = false,
     keepMounted = false,
     height,
@@ -128,6 +182,7 @@ export default function Modal({
     const releaseScrollLock = useRef<(() => void) | null>(null);
     const backdropRef = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
+    useDialogFocus(dialogRef, Boolean(dialogLabel && open && presence === "present"), onClose, dialogFooter);
     const layout = { children, className, bodyClassName, showCloseButton, fixedHeight, height };
     const lastOpenLayout = useRef(layout);
     useLayoutEffect(() => {
@@ -204,7 +259,7 @@ export default function Modal({
     }, [open, presence, keepMounted]);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || dialogLabel) return;
 
         const handleEsc = (event: KeyboardEvent) => {
             if (event.key === "Escape") onClose();
@@ -212,7 +267,7 @@ export default function Modal({
 
         window.addEventListener("keydown", handleEsc);
         return () => window.removeEventListener("keydown", handleEsc);
-    }, [open, onClose]);
+    }, [open, onClose, dialogLabel]);
 
     useEffect(
         () => () => {
@@ -245,6 +300,8 @@ export default function Modal({
             <div
                 ref={dialogRef}
                 role="dialog"
+                aria-label={dialogLabel}
+                tabIndex={dialogLabel ? -1 : undefined}
                 style={
                     panel
                         ? ({
@@ -268,19 +325,9 @@ export default function Modal({
                         : "translate-y-3 scale-95 opacity-0"
                 } ${className}`}
             >
-                {panel && <ModalCloseButton onClose={onClose} />}
-                {!panel && showCloseButton && (
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Fechar"
-                        className="sticky top-3 z-30 -mb-12 ml-auto mr-3 mt-3 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] hover:text-[var(--im-menu-muted,#4b5563)]"
-                    >
-                        <PanelIcon
-                            icon={iconVariants(LucideX, icons.faTimes)}
-                            className="text-xl panel-type-xl"
-                        />
-                    </button>
+                {(showCloseButton ?? panel) && (panel
+                    ? <ModalCloseButton onClose={onClose} />
+                    : <MenuModalButton onClick={onClose} />
                 )}
                 {panel ? <div className={`panel-modal-body [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 ${bodyClassName}`}>{children}</div> : children}
             </div>

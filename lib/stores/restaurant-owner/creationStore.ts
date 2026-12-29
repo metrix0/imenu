@@ -5,9 +5,9 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { FiscalChannels } from '@/lib/nfce/channels';
 import type { MobilePrintSettings } from '@/lib/printer/mobileReceipt';
 import type { PanelHours } from './panelHoursCache';
-import type { ManualRenewalKind } from '@/lib/addons/expiry';
+import type { RenewalNoticeKind } from '@/lib/addons/expiry';
 
-type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; periodEndsAt?: string | null; periodCheckedAt?: number; renewalKind?: ManualRenewalKind | null };
+type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; periodEndsAt?: string | null; periodCheckedAt?: number; renewalKind?: RenewalNoticeKind | null };
 export type FiscalSnapshot = { restaurantId: string; available: boolean; archive: boolean; configured: boolean; enabled: boolean; channels: FiscalChannels; checkedAt: number };
 
 type MobilePrintSnapshot = { restaurantId: string; settings: MobilePrintSettings; checkedAt: number };
@@ -33,7 +33,7 @@ type CreationState = {
     storeLogoSnapshot: StoreLogoSnapshot | null;
     rememberStoreLogo: (snapshot: StoreLogoSnapshot) => void;
     rememberMobilePrint: (snapshot: MobilePrintSnapshot) => void;
-    rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null, renewalKind?: ManualRenewalKind | null) => void;
+    rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null, renewalKind?: RenewalNoticeKind | null) => void;
     rememberFiscal: (snapshot: FiscalSnapshot) => void;
     onboardingCompletion: OnboardingCompletion | null;
     completeOnboarding: (restaurantId: string, slug: string, completedAt: string | null) => void;

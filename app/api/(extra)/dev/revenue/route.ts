@@ -76,9 +76,12 @@ type PurchaseRow = {
     churn_status: string | null;
     feedback_status: string | null;
     feedback_at: string | null;
+    feedback_error: string | null;
     expiry_at: string | null;
+    expiry_error: string | null;
     renewal_status: string | null;
     renewal_at: string | null;
+    renewal_error: string | null;
     renewal_expected: boolean;
 };
 
@@ -201,9 +204,10 @@ export async function GET(request: Request) {
                         FROM public.whatsapp_outbound_messages outbound
                         WHERE outbound.dedupe_key = 'support:addon-purchase:' || p.addon_id::text
                     ) END AS notification_status,
-                    expiry.status AS churn_status, expiry.updated_at AS expiry_at,
+                    expiry.status AS churn_status, expiry.updated_at AS expiry_at, expiry.last_error AS expiry_error,
                     feedback_blast.status AS feedback_status, feedback_blast.event_at AS feedback_at,
-                    renewal.status AS renewal_status, renewal.updated_at AS renewal_at,
+                    feedback_blast.error AS feedback_error,
+                    renewal.status AS renewal_status, renewal.updated_at AS renewal_at, renewal.last_error AS renewal_error,
                     (addon.asaas_subscription_id IS NOT NULL AND addon.canceled_at IS NULL
                         AND p.method = 'Cartão') AS renewal_expected
                 FROM page_rows p
@@ -260,9 +264,9 @@ export async function GET(request: Request) {
                     isCancellation: row.is_cancellation,
                     churnNotificationSent: row.churn_status === "sent",
                     feedbackNotificationSent: row.feedback_status === "sent",
-                    feedback: { status: row.feedback_status, at: row.feedback_at },
-                    expiry: { status: row.churn_status, at: row.expiry_at },
-                    renewal: { status: row.renewal_status, at: row.renewal_at },
+                    feedback: { status: row.feedback_status, at: row.feedback_at, error: row.feedback_error },
+                    expiry: { status: row.churn_status, at: row.expiry_at, error: row.expiry_error },
+                    renewal: { status: row.renewal_status, at: row.renewal_at, error: row.renewal_error },
                     expectsRenewalNotice: Boolean(row.renewal_expected || row.renewal_status),
                 })),
                 purchaseTotal: Number(purchasesResult.rows[0]?.purchase_total || 0),

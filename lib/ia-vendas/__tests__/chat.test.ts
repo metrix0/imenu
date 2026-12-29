@@ -20,7 +20,7 @@ import { DIMENSIONS } from "../report";
 import { PRODUCT_DIMENSIONS } from "../products";
 import { potential } from "../peers";
 import { LIMITS } from "../config";
-import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, type Data } from "../types";
+import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, NoProposalChanges, SalesError, type Data } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { context, measure, readData } from "../data";
 import { beginRun, recordTokens, finishRun } from "../runs";
@@ -1818,6 +1818,28 @@ test.each([false, true])("assistant proposal recovery makes one attempt and reco
   expect(cycles.map(cycle => cycle.status)).toEqual(retryFails
     ? ["retry_pending", "retry_failed"] : ["retry_pending", "completed", "completed", "completed"]);
   expect(applyProposal).not.toHaveBeenCalled();
+});
+
+test("an unchanged request gets a reply without a card, retry or application", async () => {
+  mockAssistantHistory("");
+  (propose as jest.Mock).mockRejectedValueOnce(new NoProposalChanges());
+  const reply = "O CEP opcional já está ativado na sua loja.";
+  create.mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "propose_action", call_id: "cep", arguments: JSON.stringify({
+      title: "CEP opcional", reason: "Pedido", operations: [{ entity: "restaurants", kind: "update", id: "owner", values: { small_city_mode_enabled: true } }],
+    }) }], usage: { input_tokens: 1000, output_tokens: 100 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply, summary: "" }),
+    usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+  await runChat({ ...args, deep: false, text: "Ative o CEP opcional." });
+  const output = create.mock.calls[1][0].input.find((entry: any) => entry.type === "function_call_output" && entry.call_id === "cep");
+  expect(JSON.parse(output.output)).toMatchObject({ status: "unchanged" });
+  expect(propose).toHaveBeenCalledTimes(1);
+  expect(applyProposal).not.toHaveBeenCalled();
+  const [, , finished, , client] = (finishRun as jest.Mock).mock.calls.at(-1);
+  expect(client.query).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.ia_vendas_messages"),
+    [finished.message_id, "owner", "conversation", reply, "[]"]);
 });
 
 test("assistant displays all split proposals from one oversized tool call without a retry", async () => {

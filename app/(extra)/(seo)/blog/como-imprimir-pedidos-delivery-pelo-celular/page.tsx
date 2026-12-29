@@ -52,22 +52,20 @@ export default function ImprimirPedidosPeloCelularPage() {
             article={article}
             icon={faPrint}
             takeaways={[
-                "Imprima comandas em PDF pelo celular sem precisar de computador",
-                "Confira se seu aplicativo de impressão aceita PDFs e é compatível com a impressora",
-                "Baixe a comanda diretamente no cartão do pedido",
-                "Entenda por que a impressão automática pelo Windows continua recomendada",
+                "Um teste de impressão sem pedido real",
+                "O formato de papel certo para sua impressora",
+                "Um diagnóstico para PDFs cortados ou que não imprimem",
             ]}
             sections={sections}
             faq={faq}
             relatedSlugs={["como-vender-delivery-pelo-whatsapp", "integracao-ifood-imenu", "aplicativo-para-garcom"]}
-            ctaTitle="Receba e organize os pedidos do seu delivery com o iMenu"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "passo-a-passo", label: "Ver passo a passo" } }}
+            ctaTitle="Receba pedidos e imprima comandas pelo celular"
         >
             <BlogSection id="como-funciona" title="Como funciona a impressão de pedidos pelo celular?">
                 <p>
-                    Se você administra um delivery, uma lanchonete ou uma pequena cozinha sem
-                    computador, pode usar o celular para receber pedidos e imprimir as comandas.
-                    A comanda impressa ajuda a equipe a conferir os produtos, quantidades e
-                    observações durante o preparo.
+                    Antes de abrir o delivery, confira se o app da impressora consegue imprimir um
+                    PDF do seu celular. O pareamento Bluetooth sozinho não confirma isso.
                 </p>
                 <p>
                     No iMenu, o <strong>Modo Impressão pelo Celular</strong> transforma a
@@ -101,6 +99,10 @@ export default function ImprimirPedidosPeloCelularPage() {
                     {
                         title: "Ative a impressão pelo celular",
                         description: "No painel do iMenu, acesse Impressora e ative o Modo Impressão pelo Celular.",
+                    },
+                    {
+                        title: "Imprima uma comanda de teste",
+                        description: "Em Largura do papel, escolha 58 mm, 80 mm ou A4. Toque em Baixar comanda de teste e abra o PDF no app da impressora. Confira as duas margens e o valor total.",
                     },
                     {
                         title: "Abra a página Pedidos",
@@ -161,11 +163,15 @@ export default function ImprimirPedidosPeloCelularPage() {
             </BlogSection>
 
             <BlogSection id="problemas" title="O que fazer se a comanda não imprimir pelo celular?">
+                <p>
+                    Abra o PDF no celular e compare com o papel. Se faltam observações já no arquivo,
+                    revise a opção Observações em Conteúdo da comanda. Se o arquivo está completo e
+                    apenas o papel sai cortado, confira a largura e a escala no app da impressora.
+                </p>
                 <BlogChecklist items={[
                     "Se o ícone de impressora não aparecer, confira se o Modo Impressão pelo Celular está ativo na página Impressora.",
                     "Se o PDF foi baixado mas não saiu no papel, confira a conexão da impressora no aplicativo usado para imprimir.",
                     "Se o aplicativo não abrir o PDF, consulte o fabricante sobre um aplicativo compatível com seu modelo.",
-                    "Se a comanda sair cortada, revise a largura de papel selecionada e as opções de escala do aplicativo.",
                     "Teste novamente com a comanda de teste antes de imprimir novos pedidos.",
                 ]} />
                 <p>

@@ -35,7 +35,7 @@ export function buildExpiryMessage(products: ReminderProducts, usedFeatures: rea
         "👑 Lembre-se: com o atendimento exclusivo, você pode solicitar melhorias, integrações e novas funcionalidades!",
         "",
         "🧡 Continue aproveitando seus benefícios:",
-        "https://imenuapp.com.br/painel/planos",
+        pix ? "https://imenuapp.com.br/painel/planos?checkout=renew" : "https://imenuapp.com.br/painel/planos",
         "",
         "Estamos à disposição!",
     ].join("\n");

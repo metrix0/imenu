@@ -9,7 +9,6 @@ import Footer from "@/components/common/Footer";
 import SupportButton from "@/components/common/SupportButton";
 import Button from "@/components/ui/Button";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
-import { PageLoader } from "@/components/ui/Loader";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
 import LandingPlans from "./LandingPlans";
@@ -18,8 +17,7 @@ import styles from "./LandingRevamp.module.css";
 import BestSellers from "./BestSellers";
 import LandingAiShowcase from "./LandingAiShowcase";
 import LandingPhoneAnimation from "./LandingPhoneAnimation";
-import LandingDemoFailure from "./LandingDemoFailure";
-import DemoSurface, { WhatsAppDemoSurface } from "./DemoSurface";
+import { MenuDemoSurface, WhatsAppDemoSurface } from "./DemoSurface";
 import useLandingPanel from "./useLandingPanel";
 
 const container = "mx-auto w-full max-w-[1376px] px-5 sm:px-8 lg:px-14";
@@ -115,48 +113,7 @@ function Hero() {
     </section>;
 }
 
-type MenuStatus = "loading" | "ready" | "failed";
-
-function MenuDemo({ src, status, setStatus }: { src: string; status: MenuStatus; setStatus: (status: MenuStatus) => void }) {
-    const frame = useRef<HTMLIFrameElement>(null);
-    useEffect(() => {
-        if (status !== "loading") return;
-        // Images and third-party scripts can delay iframe load long after the menu is usable.
-        const check = window.setInterval(() => {
-            const doc = frame.current?.contentDocument;
-            if (!doc || doc.readyState === "loading" || doc.URL === "about:blank") return;
-            if (!doc.querySelector("[data-loyalty-history-enabled]")) {
-                setStatus("failed");
-                return;
-            }
-            // The item modal locks scrolling. Keep the embedded menu the same width in both states.
-            const style = doc.createElement("style");
-            style.textContent = "html { scrollbar-width: none } html::-webkit-scrollbar { display: none }";
-            doc.head.appendChild(style);
-            setStatus("ready");
-        }, 200);
-        const timer = window.setTimeout(() => setStatus("failed"), 15000);
-        return () => { window.clearInterval(check); window.clearTimeout(timer); };
-    }, [status, setStatus]);
-    return (
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-[var(--panel-border)]">
-            {status === "failed" ? <LandingDemoFailure message="Não foi possível abrir o cardápio aqui." onRetry={() => setStatus("loading")}>
-                <a href={src} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded text-sm font-medium text-brand hover:text-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                    Abrir em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
-                </a>
-            </LandingDemoFailure> : <>
-                {status === "loading" && <PageLoader />}
-                <iframe ref={frame} src={src} title="Cardápio da Pizzaria La Grucia"
-                    className={"absolute inset-0 h-full w-full " + (status === "loading" ? "invisible" : "")}
-                    onError={() => setStatus("failed")}
-                    onLoad={event => { if (!event.currentTarget.contentDocument) setStatus("failed"); }} />
-            </>}
-        </div>
-    );
-}
-
 function MenuDemoArticle({ src }: { src: string }) {
-    const [status, setStatus] = useState<MenuStatus>("loading");
     return <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
         <div className={styles.demoTitle}>
             <h3 className="flex items-center gap-2"><PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />Cardápio digital</h3>
@@ -164,7 +121,7 @@ function MenuDemoArticle({ src }: { src: string }) {
                 Ver em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
             </a>
         </div>
-        <DemoSurface><MenuDemo src={src} status={status} setStatus={setStatus} /></DemoSurface>
+        <MenuDemoSurface src={src} />
     </article>;
 }
 

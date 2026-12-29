@@ -17,6 +17,7 @@ import {
 } from "@/lib/services/supportAgent";
 import {
     extractWahaPhone,
+    findWahaSentTextSince,
     getWahaMessageMedia,
     type WahaDownloadedMedia,
     getWahaQrCode,
@@ -691,6 +692,9 @@ function getPersonName(value: string | null): string | null {
     return firstName.charAt(0).toLocaleUpperCase("pt-BR") + firstName.slice(1).toLocaleLowerCase("pt-BR");
 }
 
+const GREETING_RETRY_DUE = "[Saudação: primeira tentativa] ";
+const GREETING_RETRY_FAILED = "[Saudação: segunda tentativa] ";
+
 export async function sendTrackedSupportText(input: {
     conversationId: string;
     sessionName: string;
@@ -698,6 +702,7 @@ export async function sendTrackedSupportText(input: {
     text: string;
     dedupeKey: string;
     replaceUnsentText?: boolean;
+    greetingAttempt?: "initial" | "retry";
     model?: string | null;
     inputTokens?: number | null;
     outputTokens?: number | null;
@@ -735,13 +740,19 @@ export async function sendTrackedSupportText(input: {
     if (input.replaceUnsentText && existing.rows[0] && existing.rows[0].send_status !== "sent") {
         await query("UPDATE support_messages SET body=$2 WHERE id=$1 AND send_status <> 'sent'",[messageId,body]);
     }
+    let sendConfirmed = false;
     try {
         // Close the window where this contact could be blacklisted mid-reply.
         if (await isSupportConversationBlacklisted(input.conversationId)) {
             await query("DELETE FROM support_messages WHERE id = $1 AND send_status = 'pending'", [messageId]);
             return false;
         }
-        await sendWahaText(input.sessionName, input.chatId, body);
+        if (input.greetingAttempt) {
+            await sendWahaText(input.sessionName, input.chatId, body, { reportFailure: false });
+        } else {
+            await sendWahaText(input.sessionName, input.chatId, body);
+        }
+        sendConfirmed = true;
         await query(
             "UPDATE support_messages SET send_status = 'sent', error = NULL WHERE id = $1",
             [messageId]
@@ -759,16 +770,131 @@ export async function sendTrackedSupportText(input: {
         );
         return true;
     } catch (error) {
+        // A database failure after WAHA acknowledged the send must never queue a resend.
+        if (input.greetingAttempt && sendConfirmed) throw error;
+        const detail = error instanceof Error ? error.message : "WAHA send failed";
+        const prefix = input.greetingAttempt === "initial" ? GREETING_RETRY_DUE
+            : input.greetingAttempt === "retry" ? GREETING_RETRY_FAILED : "";
         await query(
             "UPDATE support_messages SET send_status = 'failed', error = $2 WHERE id = $1",
-            [
-                messageId,
-                error instanceof Error
-                    ? error.message.slice(0, 500)
-                    : "WAHA send failed",
-            ]
+            [messageId, (prefix + detail).slice(0, 500)]
         );
+        if (input.greetingAttempt) return false;
         throw error;
+    }
+}
+
+type FailedSupportGreeting = {
+    id: string;
+    conversation_id: string;
+    chat_id: string;
+    body: string;
+    dedupe_key: string;
+    created_at: string;
+    inbound_at: string;
+    error: string;
+    eligible: boolean;
+};
+
+async function hasSubsequentSupportReply(greeting: FailedSupportGreeting): Promise<boolean> {
+    const { rows } = await query<{ replied: boolean }>(
+        `SELECT EXISTS (
+            SELECT 1 FROM support_messages reply
+            WHERE reply.conversation_id = $1 AND reply.direction = 'outbound'
+              AND reply.send_status = 'sent' AND reply.created_at > $2
+              AND (reply.dedupe_key IS NULL OR reply.dedupe_key LIKE 'support:human:%'
+                   OR reply.dedupe_key LIKE 'support:draft:%' OR EXISTS (
+                       SELECT 1 FROM support_messages incoming
+                       WHERE incoming.conversation_id = reply.conversation_id AND incoming.direction = 'inbound'
+                         AND incoming.created_at > $3
+                         AND starts_with(reply.dedupe_key, incoming.provider_message_id || ':')
+                   ))
+        ) AS replied`, [greeting.conversation_id, greeting.created_at, greeting.inbound_at]
+    );
+    return rows[0]?.replied === true;
+}
+
+export async function recoverFailedSupportGreetings(): Promise<void> {
+    const { rows } = await query<FailedSupportGreeting>(
+        `SELECT g.id, g.conversation_id, c.chat_id, g.body, g.dedupe_key, g.created_at, g.error,
+                incoming.created_at AS inbound_at,
+                (c.mode = 'ai' AND w.desired_state = 'connected' AND w.bot_enabled) AS eligible
+         FROM support_messages g
+         JOIN support_conversations c ON c.id = g.conversation_id
+         JOIN support_messages incoming ON incoming.provider_message_id = left(g.dedupe_key, -9)
+              AND incoming.conversation_id = g.conversation_id AND incoming.direction = 'inbound'
+         JOIN support_whatsapp_connection w ON w.session_name = $1
+         WHERE g.direction = 'outbound' AND g.send_status = 'failed' AND right(g.dedupe_key, 9) = ':greeting'
+           AND g.created_at BETWEEN NOW() - INTERVAL '5 minutes' AND NOW() - INTERVAL '30 seconds'
+           AND (starts_with(g.error, $2) OR starts_with(g.error, $3))
+         ORDER BY g.created_at LIMIT 3`, [SUPPORT_WAHA_SESSION_NAME, GREETING_RETRY_DUE, GREETING_RETRY_FAILED]
+    );
+
+    for (const greeting of rows) {
+        try {
+            await withAdvisoryLock("support-reply:" + greeting.chat_id, async () => {
+                const retryFailed = greeting.error.startsWith(GREETING_RETRY_FAILED);
+                const detail = greeting.error.slice((retryFailed ? GREETING_RETRY_FAILED : GREETING_RETRY_DUE).length);
+                const clearRecovery = () => query(
+                    "UPDATE support_messages SET error = $3 WHERE id = $1 AND send_status = 'failed' AND error = $2",
+                    [greeting.id, greeting.error, detail]
+                );
+                if (!greeting.eligible || await hasSubsequentSupportReply(greeting)) {
+                    await clearRecovery();
+                    return;
+                }
+
+                // A timed-out request can still have sent the message. If WAHA cannot
+                // read its history, leave the failure for the next recovery run.
+                const sent = await findWahaSentTextSince(
+                    SUPPORT_WAHA_SESSION_NAME, greeting.chat_id, greeting.body, new Date(greeting.created_at).getTime()
+                );
+                if (sent) {
+                    await query(
+                        `WITH confirmed AS (
+                             UPDATE support_messages SET send_status = 'sent', error = NULL
+                             WHERE id = $1 AND send_status = 'failed' AND error = $2 RETURNING conversation_id
+                         )
+                         UPDATE support_conversations c SET last_outbound_at = GREATEST(last_outbound_at, to_timestamp($3)),
+                             updated_at = NOW() FROM confirmed WHERE c.id = confirmed.conversation_id`,
+                        [greeting.id, greeting.error, sent.timestamp]
+                    );
+                    return;
+                }
+                if (await hasSubsequentSupportReply(greeting) || await isSupportConversationBlacklisted(greeting.conversation_id)) {
+                    await clearRecovery();
+                    return;
+                }
+
+                if (retryFailed) {
+                    const alert = await recordDevAlert({
+                        source: "waha", severity: "critical", trigger: "alarm", repeatAlarm: false,
+                        title: "ALARM TRIGGER · WhatsApp Suporte: falha no envio da saudação",
+                        message: "A saudação automática falhou duas vezes e a conversa segue sem resposta.",
+                        operation: "Envio WhatsApp Suporte", deliveryKey: "waha:support-greeting:" + greeting.id,
+                    });
+                    if (!alert.deliveryError) await clearRecovery();
+                    return;
+                }
+
+                // Claim the one retry before calling WAHA. A concurrent job must not send it again.
+                const claimed = await query(
+                    `UPDATE support_messages g SET error = $3
+                     WHERE g.id = $1 AND g.send_status = 'failed' AND g.error = $2
+                       AND EXISTS (SELECT 1 FROM support_conversations c, support_whatsapp_connection w
+                                   WHERE c.id = g.conversation_id AND c.mode = 'ai' AND w.session_name = $4
+                                     AND w.desired_state = 'connected' AND w.bot_enabled)`,
+                    [greeting.id, greeting.error, detail, SUPPORT_WAHA_SESSION_NAME]
+                );
+                if (!claimed.rowCount) return;
+                await sendTrackedSupportText({
+                    conversationId: greeting.conversation_id, sessionName: SUPPORT_WAHA_SESSION_NAME,
+                    chatId: greeting.chat_id, text: greeting.body, dedupeKey: greeting.dedupe_key, greetingAttempt: "retry",
+                });
+            });
+        } catch (error) {
+            console.warn("[SUPPORT_WHATSAPP] greeting recovery failed:", error);
+        }
     }
 }
 
@@ -1018,7 +1144,9 @@ export async function processSupportIncomingWhatsAppMessage(input: {
             const pendingImage = !!retainedMedia?.mimetype.startsWith("image/") && !mediaProcessingFailed;
             if (automatic && !pendingImage) {
                 await sendTrackedSupportText({conversationId:conversation.id,sessionName:input.sessionName,chatId:input.chatId,
-                    text:automatic.text,dedupeKey:storageMessageId+":"+automatic.kind});
+                    text:automatic.text,dedupeKey:storageMessageId+":"+automatic.kind,
+                    greetingAttempt: input.sessionName === SUPPORT_WAHA_SESSION_NAME && automatic.kind === "greeting" ? "initial" : undefined,
+                });
                 return;
             }
 

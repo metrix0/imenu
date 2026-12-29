@@ -28,12 +28,16 @@ beforeEach(() => {
     jest.clearAllMocks();
     (authorize as jest.Mock).mockResolvedValue(null);
     (query as jest.Mock).mockImplementation(async (sql: string) => {
-        if (sql.includes("WITH clock AS")) return { rows: [{ start_at: "2026-11-28T03:00:00Z", end_at: "2026-12-01T03:00:00Z" }] };
+        if (sql.includes("WITH clock AS")) return { rows: [{
+            start_at: "2026-11-28T03:00:00Z",
+            end_at: "2026-12-01T03:00:00Z",
+            churn_30d_start_at: "2026-11-20T03:00:00Z",
+        }] };
         if (sql.includes("ORDER BY o.created_at ASC")) return { rows: orders };
         if (sql.includes("WITH paid_addons AS")) return { rows: [{ product_key: "ia_plus", buyers: 1, churn_base: 2, churned_users: 1 }] };
         return { rows: [] };
     });
-    (loadPostHogMetrics as jest.Mock).mockResolvedValue({ available: true, productPageViews: { imenu: 20, ia_plus: 10, qr_code_mesa: null }, landingViews: 20, registerClicks: 4 });
+    (loadPostHogMetrics as jest.Mock).mockResolvedValue({ available: true, productPageViews: { imenu: 20, ia_plus: 10, qr_code_mesa: null }, landingViews: 15, uniqueBlogViews: 8, registerClicks: 4 });
     (loadPostHogPanelTabUsage as jest.Mock).mockResolvedValue({ available: true, totalOpens: 0, tabs: [] });
     (loadPostHogConsumerMetrics as jest.Mock).mockResolvedValue({ available: false, menuViews: null, itemViews: null, addedToCart: null, averageCartCents: null, informationStarted: null, addressStarted: null, paymentStarted: null });
     (loadPostHogConsumerTimeline as jest.Mock).mockResolvedValue({ menuViews: [], cartAdds: [], averageCartCents: [] });
@@ -64,6 +68,7 @@ test("Analytics skips legacy-only queries, while preserving its displayed metric
     for (const key of ["activatedUsersPerDay", "activeUsers", "activeCustomerUsers", "moneyHandledCents", "onlineMoneyHandledCents"]) {
         expect(data.series[key]).toEqual(full.series[key]);
     }
+    expect(data.traffic).toEqual({ landing: 15, blog: 8, previousLanding: 15 });
     expect(data.previousProductOverview.ia_plus).toBeDefined();
     expect(data.acquisitions).toBeDefined();
     expect(data.consumerPipeline).toBeUndefined();
@@ -76,4 +81,46 @@ test("Analytics skips legacy-only queries, while preserving its displayed metric
     }
     const statements = (query as jest.Mock).mock.calls.map(([sql]) => sql).join("\n");
     expect(statements).not.toMatch(/registration_cohort|sessions_by_user|AS total_orders|string_agg/);
+});
+
+test("The headline Plus churn uses the latest two 30-day windows regardless of the selected period", async () => {
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-19T15:00:00Z"));
+    try {
+        const mockQuery = query as jest.Mock;
+        const defaultQuery = mockQuery.getMockImplementation()!;
+        mockQuery.mockImplementation((sql: string, params?: string[]) => {
+            if (sql.includes("WITH paid_addons AS")) {
+                if (params?.[1] === "2026-12-19T15:00:00.000Z") {
+                    return { rows: [{ product_key: "ia_plus", buyers: 3, churn_base: "25", churned_users: "5" }] };
+                }
+                if (params?.[0] === "2026-10-21T03:00:00.000Z" && params?.[1] === "2026-11-20T03:00:00.000Z") {
+                    return { rows: [{ product_key: "ia_plus", buyers: 2, churn_base: 20, churned_users: 2 }] };
+                }
+            }
+            return defaultQuery(sql, params);
+        });
+
+        const selected = [request(true), new Request("https://example.com/api/dev/dashboard?startDate=2026-11-05&endDate=2026-11-08&compact=1")];
+        for (const input of selected) {
+            const response = await GET(input);
+            expect(response.status).toBe(200);
+            const data = await response.json();
+            expect(data.plusChurn30d).toEqual({
+                current: { churnBase: 25, churnedUsers: 5, churn: 20 },
+                previous: { churnBase: 20, churnedUsers: 2, churn: 10 },
+            });
+            expect(data.productOverview.ia_plus.churn).toBe(50);
+        }
+        const presetResponse = await GET(new Request("https://example.com/api/dev/dashboard?startDate=2026-11-20&endDate=2026-12-19&compact=1"));
+        expect(presetResponse.status).toBe(200);
+        const presetData = await presetResponse.json();
+        expect(presetData.productOverview.ia_plus).toMatchObject(presetData.plusChurn30d.current);
+        const bounds = mockQuery.mock.calls.filter(([sql]) => sql.includes("WITH paid_addons AS")).map(([, params]) => params);
+        expect(bounds).toEqual(expect.arrayContaining([
+            ["2026-11-20T03:00:00.000Z", "2026-12-19T15:00:00.000Z"],
+            ["2026-10-21T03:00:00.000Z", "2026-11-20T03:00:00.000Z"],
+        ]));
+    } finally {
+        clock.mockRestore();
+    }
 });

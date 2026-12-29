@@ -9,9 +9,11 @@ import {
 export default function RestaurantToolsCta({
     title,
     href = "/",
+    action,
 }: {
     title: string;
     href?: string;
+    action?: React.ReactNode;
 }) {
     return (
         <section className="relative overflow-hidden rounded-[2rem] border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-orange-100/70 shadow-[0_24px_70px_-36px_rgba(234,88,12,0.55)]">
@@ -43,14 +45,16 @@ export default function RestaurantToolsCta({
                         </span>
                     </div>
 
-                    <Link
-                        href={href}
-                        data-seo-home-link
-                        className="mt-7 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 font-semibold text-white shadow-lg shadow-brand/20 transition hover:-translate-y-0.5 hover:bg-brand/90 hover:shadow-xl"
-                    >
-                        Conhecer o iMenu
-                        <FontAwesomeIcon icon={faArrowRight} className="h-4 w-4" />
-                    </Link>
+                    {action ?? (
+                        <Link
+                            href={href}
+                            data-seo-home-link
+                            className="mt-7 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 font-semibold text-white shadow-lg shadow-brand/20 transition hover:-translate-y-0.5 hover:bg-brand/90 hover:shadow-xl"
+                        >
+                            Conhecer o iMenu
+                            <FontAwesomeIcon icon={faArrowRight} className="h-4 w-4" />
+                        </Link>
+                    )}
                 </div>
 
                 <div className="relative min-h-[350px] overflow-hidden bg-white md:min-h-full">

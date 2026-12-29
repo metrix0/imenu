@@ -66,7 +66,7 @@ export default function ComoCriarComboDeliveryPage() {
             relatedSlugs={[
                 "como-aumentar-ticket-medio-restaurante",
                 "como-montar-cardapio-delivery",
-                "quanto-ifood-cobra",
+                "comissao-ifood",
             ]}
             ctaTitle="Monte combos e adicionais no seu cardápio"
         >

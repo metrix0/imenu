@@ -153,9 +153,9 @@ async function getDashboardData(params = new URLSearchParams()) {
     const possiblePage = devPage(params, "possible_page");
     // Match sent historical offers, even after the temporary handoff flag expires.
     const contactKey = (alias: "c" | "h") => `COALESCE(CASE WHEN ${alias}.phone ~ '^55[0-9]{2}[6-9][0-9]{7}$' THEN substr(${alias}.phone,1,4) || '9' || substr(${alias}.phone,5) ELSE NULLIF(${alias}.phone,'') END, regexp_replace(regexp_replace(lower(${alias}.chat_id), '^imenu-blast:', ''), '@s[.]whatsapp[.]net$', '@c.us'))`;
-    const handoffSelect = `SELECT c.id, c.phone, c.customer_name, c.restaurant_id, r.name AS restaurant_name, COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),r.phone) AS owner_phone, r.store_whatsapp AS store_phone, EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.id AND a.product_key='ia_plus' AND public.imenu_plus_has_access(a, NOW())) AS plus, c.mode, c.updated_at,
+    const handoffSelect = (possible = false) => `SELECT c.id, c.phone, c.customer_name, c.restaurant_id, r.name AS restaurant_name, COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),r.phone) AS owner_phone, r.store_whatsapp AS store_phone, EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.id AND a.product_key='ia_plus' AND public.imenu_plus_has_access(a, NOW())) AS plus, c.mode, c.updated_at,
                     CASE WHEN starts_with(c.chat_id, $1) THEN 'blast' ELSE 'support' END AS origin,
-                    c.human_started_at, c.last_human_reply_at, c.ai_paused_until, COALESCE(last_msg.direction='outbound' AND last_msg.model IS NULL AND (last_msg.dedupe_key IS NULL OR last_msg.dedupe_key LIKE 'support:human:%' OR last_msg.dedupe_key LIKE 'support:draft:%'),false) AS attended, last_msg.body AS last_message FROM support_conversations c LEFT JOIN restaurants r ON r.id = c.restaurant_id LEFT JOIN auth.users u ON u.id=r.user_id LEFT JOIN LATERAL (SELECT body,direction,model,dedupe_key FROM support_messages sm WHERE sm.conversation_id=c.id AND (sm.direction='inbound' OR sm.send_status='sent') ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1) last_msg ON TRUE`;
+                    c.human_started_at, c.last_human_reply_at, c.ai_paused_until, COALESCE(last_msg.direction='outbound' AND last_msg.model IS NULL AND (last_msg.dedupe_key IS NULL OR last_msg.dedupe_key LIKE 'support:human:%' OR last_msg.dedupe_key LIKE 'support:draft:%'),false) AS attended, last_msg.body AS last_message${possible ? ", EXTRACT(EPOCH FROM p.prompted_at)::text AS possible_handoff_offer" : ""} FROM support_conversations c LEFT JOIN restaurants r ON r.id = c.restaurant_id LEFT JOIN auth.users u ON u.id=r.user_id LEFT JOIN LATERAL (SELECT body,direction,model,dedupe_key FROM support_messages sm WHERE sm.conversation_id=c.id AND (sm.direction='inbound' OR sm.send_status='sent') ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1) last_msg ON TRUE`;
     const possibleHandoffCte = `WITH offered AS (
                 SELECT conversation_id, MAX(created_at) AS prompted_at FROM support_messages
                 WHERE direction='outbound' AND send_status='sent' AND body=ANY($2::text[]) GROUP BY conversation_id
@@ -169,7 +169,8 @@ async function getDashboardData(params = new URLSearchParams()) {
             ), candidates AS (
                 SELECT p.id, p.prompted_at FROM latest_candidates p
                 JOIN support_conversations c ON c.id=p.id
-                WHERE NOT EXISTS (
+                WHERE (c.possible_handoff_dismissed_at IS NULL OR p.prompted_at > c.possible_handoff_dismissed_at)
+                  AND NOT EXISTS (
                     SELECT 1 FROM support_conversations h
                     JOIN support_messages reply ON reply.conversation_id=h.id
                     WHERE ${contactKey("h")} = ${contactKey("c")}
@@ -232,14 +233,14 @@ async function getDashboardData(params = new URLSearchParams()) {
             ai_paused_until: string | null;
             last_message: string | null;
         }>(
-            `${handoffSelect} WHERE c.mode = 'human' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL} ORDER BY plus DESC, attended ASC, COALESCE(c.last_human_reply_at, c.human_started_at, c.updated_at) DESC, c.id DESC LIMIT 25 OFFSET ${handoffPage * 25}`,
+            `${handoffSelect()} WHERE c.mode = 'human' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL} ORDER BY plus DESC, attended ASC, COALESCE(c.last_human_reply_at, c.human_started_at, c.updated_at) DESC, c.id DESC LIMIT 25 OFFSET ${handoffPage * 25}`,
             [BLAST_WAHA_SESSION_NAME + ":"]
         ),
         query<{ total: number; rows: import("@/lib/dev/supportTypes").DashboardData["handedOff"] }>(
             `${possibleHandoffCte}
             SELECT (SELECT COUNT(*)::int FROM candidates) AS total,
                 COALESCE((SELECT json_agg(page) FROM (
-                    ${handoffSelect} JOIN candidates p ON p.id=c.id
+                    ${handoffSelect(true)} JOIN candidates p ON p.id=c.id
                     ORDER BY plus DESC, p.prompted_at DESC, c.id DESC
                     LIMIT 25 OFFSET ${possiblePage * 25}
                 ) page), '[]'::json) AS rows`,
@@ -689,6 +690,28 @@ export async function POST(request: Request) {
                 [String(body.id || "")]
             );
             return NextResponse.json(await getDashboardData());
+        }
+
+        if (action === "dismiss_possible_handoff") {
+            const { id, offer } = body;
+            if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) || typeof offer !== "string") {
+                return NextResponse.json({ error: "Atendimento inválido." }, { status: 400 });
+            }
+
+            const result = await query(
+                `WITH offered AS (
+                    SELECT MAX(created_at) AS prompted_at FROM support_messages
+                    WHERE conversation_id = $1 AND direction = 'outbound' AND send_status = 'sent' AND body = ANY($2::text[])
+                 )
+                 UPDATE support_conversations c SET possible_handoff_dismissed_at = GREATEST(c.possible_handoff_dismissed_at, offered.prompted_at)
+                 FROM offered
+                 WHERE c.id = $1 AND c.mode = 'ai' AND EXTRACT(EPOCH FROM offered.prompted_at)::text = $3`,
+                [id, SUPPORT_HANDOFF_PROMPT_MESSAGES, offer]
+            );
+            if (!result.rowCount) {
+                return NextResponse.json({ error: "O atendimento mudou. Atualize a lista." }, { status: 409 });
+            }
+            return NextResponse.json({ ok: true });
         }
 
         if (action === "set_conversation_mode") {

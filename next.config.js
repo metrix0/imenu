@@ -30,6 +30,11 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // This page's metadata can stream after </head>. Also declare the canonical in HTTP.
+        source: '/cardapio-digital',
+        headers: [{ key: 'Link', value: '<https://www.imenuapp.com.br/cardapio-digital>; rel="canonical"' }]
+      },
+      {
         source: '/afiliados/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
       }

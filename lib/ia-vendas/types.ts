@@ -22,6 +22,7 @@ export type Operation = {
   before: Data | null;
   after?: Data | null;
   label: string;
+  addressPoint?: { latitude: number; longitude: number };
   review_status?: "applied" | "rejected" | "undone";
   review_attempts?: number;
   review_error?: string;
@@ -82,6 +83,11 @@ export class SalesError extends Error {
     public status = 400,
   ) {
     super(message);
+  }
+}
+export class NoProposalChanges extends SalesError {
+  constructor() {
+    super("A configuração solicitada já está em vigor. Nenhuma alteração necessária.", 409);
   }
 }
 export function object(value: unknown): Data {

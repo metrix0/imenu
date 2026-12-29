@@ -2,6 +2,7 @@
 
 import {
     type ChangeEvent,
+    type ReactNode,
     type DragEvent,
     useCallback,
     useEffect,
@@ -11,7 +12,11 @@ import {
     useState,
 } from "react";
 import { usePathname } from "next/navigation";
+import PanelAppearance from "@/components/ui/PanelAppearance";
+import { uploadMenuImage } from "@/lib/database/uploadMenuImage";
+import { clearGuestMenu, getBlockedMenuLinkProvider, guestMaxBytes, guestMenuDraft, saveGuestMenu, type GuestDraft } from "@/lib/menu/guestMenuDraft";
 import Badge from "@/components/ui/Badge";
+import { PanelBackButton } from "@/components/ui/ModalCloseButton";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
@@ -33,7 +38,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
+import { Images as LucideImages, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -41,6 +46,7 @@ type ScannedItem = {
     price_cents: number | null;
     image_path: string | null;
     category_name?: string;
+    preview_photo?: string;
     product_photo?: true;
     category_id?: string | null;
     is_pizza_flavor?: boolean;
@@ -113,28 +119,7 @@ const normalizeItemName = (name: string) =>
 const MAX_MENU_FILES = 8;
 const SLOW_SCAN_NOTICE_MS = 120_000;
 
-function getBlockedMenuLinkProvider(value: string): "iFood" | "Claude" | "ChatGPT" | "Google Maps" | null {
-    const url = value.trim();
-    if (!url) return null;
-
-    try {
-        const parsedUrl = new URL(/^https?:/i.test(url) ? url : `https://${url}`);
-        const hostname = parsedUrl.hostname.replace(/\.$/, "");
-        const matchesDomain = (domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
-        if (matchesDomain("ifood.com.br")) return "iFood";
-        if (hostname.startsWith("maps.google.") || hostname === "maps.app.goo.gl" ||
-            (hostname === "goo.gl" && /^\/maps(?:\/|$)/i.test(parsedUrl.pathname)) ||
-            (/^(?:www\.)?google\.(?:com(?:\.[a-z]{2})?|co\.[a-z]{2}|[a-z]{2,3})$/.test(hostname) &&
-                /^\/maps(?:\/|$)/i.test(parsedUrl.pathname))) return "Google Maps";
-        if (matchesDomain("claude.ai")) return "Claude";
-        if (matchesDomain("chatgpt.com") || matchesDomain("chat.openai.com")) return "ChatGPT";
-    } catch {
-        return null;
-    }
-    return null;
-}
-
-export type ScanMenuSource = { files?: File[]; menuUrl?: string };
+export type ScanMenuSource = { files?: File[]; menuUrl?: string; draft?: GuestDraft };
 
 function ReviewTextField({
     value,
@@ -230,7 +215,16 @@ export default function ScanMenuModal({
     );
 }
 
+export function GuestMenuScanner({ children }: { children: ReactNode }) {
+    return (
+        <PanelAppearance>
+            <ScanModal open guestSignup={children} restaurantId="" existingCategories={[]} onClose={() => {}} onRefresh={() => {}} />
+        </PanelAppearance>
+    );
+}
+
 function ScanModal({
+    guestSignup,
     open,
     onClose,
     restaurantId,
@@ -246,13 +240,16 @@ function ScanModal({
     onRefresh: () => void;
     initialSource?: ScanMenuSource;
     onReviewChange?: (ready: boolean) => void;
+    guestSignup?: ReactNode;
 }) {
+    const guest = guestSignup !== undefined;
     const retainReview = Boolean(onReviewChange);
     const pathname = usePathname();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
     const scanAttempt = useRef<ScanAttempt | null>(null);
     const initialSourceStarted = useRef(false);
+    const [readingDraft, setReadingDraft] = useState(Boolean(initialSource?.draft));
 
     const [uploads, setUploads] = useState<SelectedUpload[]>([]);
     const [menuUrl, setMenuUrl] = useState("");
@@ -377,7 +374,7 @@ function ScanModal({
     }
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || guest) return;
         let active = true;
         if (!retainReview || !scanResult) {
             setScanResult(null);
@@ -392,7 +389,7 @@ function ScanModal({
             if (active) setAccessError(error instanceof Error ? error.message : String(error));
         });
         return () => { active = false; };
-    }, [open, restaurantId]);
+    }, [open, restaurantId, guest]);
 
     async function loadExistingItems(attempt: ScanAttempt) {
         const { data, error } = await supabase.from("items")
@@ -485,6 +482,12 @@ function ScanModal({
             return;
         }
 
+        if (guest && [...selected, ...uploads.map(upload => upload.file)].reduce((sum, file) => sum + file.size, 0) > guestMaxBytes) {
+            showScanError("Envie até 8 MB no total.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+
         const newUploads: SelectedUpload[] = selected.map((selectedFile) => {
             const file = !selectedFile.type || selectedFile.type === "application/octet-stream"
                 ? new File([selectedFile], selectedFile.name, { type: menuScanMimeTypeFromName(selectedFile.name), lastModified: selectedFile.lastModified })
@@ -497,11 +500,12 @@ function ScanModal({
                 file,
                 previewUrl,
                 publicUrl: null,
-                status: "uploading",
+                status: guest ? "done" : "uploading",
             };
         });
 
         setUploads((current) => [...current, ...newUploads]);
+        if (guest) return; // File previews stay in this tab until the visitor requests a scan.
 
         const urls: string[] = [];
         for (const upload of newUploads) {
@@ -596,6 +600,15 @@ function ScanModal({
         }
     }
 
+    async function requestGuestScan(pastedMenuUrl?: string) {
+        const body = new FormData();
+        if (pastedMenuUrl) body.set("link", pastedMenuUrl.trim());
+        else uploads.forEach(upload => body.append("files", upload.file));
+        return fetch("/api/scan-menu", {
+            method: "POST", headers: { "x-imenu-scan": "preview" }, body, signal: AbortSignal.timeout(150_000),
+        });
+    }
+
     async function runScan(urls: string[], pastedMenuUrl?: string) {
         if (isScanning || isSaving) return;
         interruptScan("retry");
@@ -608,26 +621,31 @@ function ScanModal({
             stage: "analysis",
         };
         scanAttempt.current = attempt;
-        setScanDurationSeconds(40 + Math.max(0, urls.length - 1) * 10);
+        setScanDurationSeconds(40 + Math.max(0, (guest ? uploads.length : urls.length) - 1) * 10);
         setShowSlowScanNotice(false);
         setIsScanning(true);
 
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (scanAttempt.current !== attempt) return;
-            if (!session?.access_token) throw new Error("Entre na sua conta para usar o scanner.");
-            attempt.headers = {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${session.access_token}`,
-            };
-            const response = await fetch("/api/scan-menu", {
-                method: "POST",
-                headers: attempt.headers,
-                body: JSON.stringify({
-                    restaurantId, urls, attemptId: attempt.id, menuUrl: pastedMenuUrl, deferMenuPhotos: true,
-                    ...(pathname === "/restaurante/criar/cardapio" ? { extractRestaurantName: true } : {}),
-                }),
-            });
+            let response: Response;
+            if (guest) {
+                response = await requestGuestScan(pastedMenuUrl);
+            } else {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (scanAttempt.current !== attempt) return;
+                if (!session?.access_token) throw new Error("Entre na sua conta para usar o scanner.");
+                attempt.headers = {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${session.access_token}`,
+                };
+                response = await fetch("/api/scan-menu", {
+                    method: "POST",
+                    headers: attempt.headers,
+                    body: JSON.stringify({
+                        restaurantId, urls, attemptId: attempt.id, menuUrl: pastedMenuUrl, deferMenuPhotos: true,
+                        ...(pathname === "/restaurante/criar/cardapio" ? { extractRestaurantName: true } : {}),
+                    }),
+                });
+            }
             const json = await response.json();
             if (scanAttempt.current !== attempt) return;
 
@@ -649,8 +667,10 @@ function ScanModal({
                 return;
             }
 
-            setToast({ message: "Scan com IA realizado", type: "success" });
-            scheduleToastClear();
+            if (!guest) {
+                setToast({ message: "Scan com IA realizado", type: "success" });
+                scheduleToastClear();
+            }
             await showScanResult(json as ScannedResult, attempt);
         } catch (error: unknown) {
             if (scanAttempt.current !== attempt) return;
@@ -675,7 +695,13 @@ function ScanModal({
         initialSourceStarted.current = true;
         let active = true;
         const start = async () => {
-            if (initialSource.menuUrl) {
+            if (initialSource.draft) {
+                // The owner access check above must finish before opening the draft for review.
+                const attempt: ScanAttempt = { id: crypto.randomUUID(), restaurantId, inputType: "files", stage: "review" };
+                scanAttempt.current = attempt;
+                await showScanResult(initialSource.draft, attempt);
+                setReadingDraft(false);
+            } else if (initialSource.menuUrl) {
                 setMenuUrl(initialSource.menuUrl);
                 setShowLinkField(true);
                 if (!getBlockedMenuLinkProvider(initialSource.menuUrl)) await runScan([], initialSource.menuUrl);
@@ -749,7 +775,7 @@ function ScanModal({
 
     async function showScanResult(aiResult: ScannedResult, attempt: ScanAttempt) {
         try {
-            await loadExistingItems(attempt);
+            if (!guest) await loadExistingItems(attempt);
         } catch (error) {
             if (scanAttempt.current !== attempt) return;
             setToast({
@@ -768,7 +794,7 @@ function ScanModal({
         setScanResult(aiResult);
         if (aiResult.photo_job?.indices.length) attempt.photoPromise = loadDeferredPhotos(aiResult.photo_job, attempt);
         onReviewChange?.(true);
-        const newMap: Record<string, CategoryMapping> = {};
+        const newMap: Record<string, CategoryMapping> = Object.create(null);
         (aiResult.categories || []).forEach((category) => {
             const match = existingCategories.find(existing =>
                 existing.name.trim().localeCompare(category.name.trim(), "pt-BR", { sensitivity: "base" }) === 0
@@ -812,6 +838,7 @@ function ScanModal({
             return;
         }
 
+        if (guest) return runScan([]);
         if (uploads.some((upload) => upload.status === "uploading")) {
             setToast({
                 message: "Aguarde: imagens ainda estão sendo enviadas.",
@@ -855,7 +882,30 @@ function ScanModal({
         await runScan(publicUrls);
     }
 
+    function prepareSignup(event: React.MouseEvent) {
+        if (!scanResult) return;
+        const selected = scanResult.items.flatMap((item, index) => {
+            if (selectedAction(item, item.category_name ?? "") === "skip") return [];
+            return [{
+                ...editedItem(item), price_cents: reviewPrice(item, index), category_name: item.category_name ?? "Outros",
+                is_pizza_flavor: Boolean(item.is_pizza_flavor), pizza_sizes: item.pizza_sizes ?? [], pizza_crusts: item.pizza_crusts ?? [],
+            }];
+        });
+        if (invalidName || !selected.length) {
+            event.preventDefault();
+            showScanError(invalidName ? "Confira os nomes dos produtos." : "Selecione pelo menos um produto.");
+            return;
+        }
+        try {
+            saveGuestMenu(guestMenuDraft(selected));
+        } catch {
+            event.preventDefault();
+            showScanError("Permita o armazenamento nesta aba para continuar com a prévia.");
+        }
+    }
+
     async function handleSaveAll() {
+        if (guest) return;
         const attempt = scanAttempt.current;
         if (!scanResult || !attempt || isSaving || invalidName) return;
         attempt.stage = "saving";
@@ -899,8 +949,17 @@ function ScanModal({
             // Editing and category preparation can proceed while photos arrive. Wait only
             // before creating selected products so a late crop is never silently lost.
             const completedPhotos = attempt.photoPromise && selectedIndices.some(index => pendingPhotoIndices.has(index))
-                ? await attempt.photoPromise : photoPaths;
+                ? await attempt.photoPromise : { ...photoPaths };
             if (scanAttempt.current !== attempt) return;
+            // Only confirmed items in the authenticated owner review may upload a local preview.
+            if (initialSource?.draft) {
+                for (const [index, item] of itemsToAdd.entries()) {
+                    if (!item.preview_photo) continue;
+                    const photo = await fetch(item.preview_photo).then(response => response.blob());
+                    const file = new File([photo], "produto.webp", { type: "image/webp" });
+                    completedPhotos[selectedIndices[index]] = await uploadMenuImage(file, restaurantId);
+                }
+            }
             const imported = await Promise.all(itemsToAdd.map(async (item, index) => {
                 const categoryId = resolvedCategoryIds.get(item.category_name ?? "");
                 if (!categoryId) throw new Error(`Categoria não encontrada para ${item.name}.`);
@@ -1004,6 +1063,7 @@ function ScanModal({
             }
 
             if (scanAttempt.current !== attempt) return;
+            if (initialSource?.draft) clearGuestMenu();
             const firstCreatedItem = imported[0];
             if (firstCreatedItem) trackScanProgress(attempt, { event: "saved", itemId: firstCreatedItem.itemId });
             scanAttempt.current = null;
@@ -1043,7 +1103,7 @@ function ScanModal({
     );
 
     const itemsGrouped = useMemo(() => {
-        const grouped: Record<string, ScannedItem[]> = {};
+        const grouped: Record<string, ScannedItem[]> = Object.create(null);
 
         (scanResult?.items || []).forEach((item) => {
             const category = item.category_name ?? "_uncategorized";
@@ -1087,11 +1147,235 @@ function ScanModal({
         input.click();
     }
 
+    function closeGuestReview() {
+        interruptScan("back");
+        setScanResult(null);
+        setEditingField(null);
+    }
+
+    const uploadPanel = (
+        <div className={guest ? "ph-no-capture flex min-h-[19rem] flex-col justify-between gap-3" : "space-y-4"}>
+            <div inert={guest && isScanning}>
+                {showLinkField ? (
+                    <div>
+                        <PanelBackButton label="Usar fotos ou PDF" className="mb-5" onBack={() => {
+                            setMenuUrl("");
+                            setLinkError(null);
+                            setShowLinkField(false);
+                        }} />
+                        <Input
+                            type="url"
+                            label="Link público do cardápio"
+                            placeholder="https://exemplo.com/cardapio"
+                            value={menuUrl}
+                            onChange={(event) => {
+                                setMenuUrl(event.target.value);
+                                setLinkError(null);
+                            }}
+                            maxLength={2048}
+                            autoFocus
+                            aria-describedby={blockedLinkProvider || showLinkError ? linkWarningId : undefined}
+                        />
+                        <div
+                            key="link-warning"
+                            aria-hidden={!blockedLinkProvider && !showLinkError}
+                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
+                                blockedLinkProvider || showLinkError ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                            }`}
+                        >
+                            <div className="min-h-0 overflow-hidden">
+                                {showLinkError && linkError && (
+                                    <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
+                                        <strong className="block">{linkError.title}</strong>
+                                        <p className="mt-1">{linkError.message}</p>
+                                    </WarningBox>
+                                )}
+                                {blockedLinkProvider && (
+                                    <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
+                                        {blockedLinkProvider === "iFood" ? (
+                                            <>
+                                                <strong>O iFood bloqueia a leitura automática.</strong>{" "}
+                                                Use fotos ou PDF do cardápio.
+                                            </>
+                                        ) : blockedLinkProvider === "Google Maps" ? (
+                                            <>
+                                                <strong>Esse link abre um local no Google Maps, não um cardápio.</strong>{" "}
+                                                Cole o link direto do cardápio ou envie fotos ou PDF.
+                                            </>
+                                        ) : (
+                                            <>
+                                                <strong>O {blockedLinkProvider} pode bloquear a leitura automática.</strong>{" "}
+                                                Baixe o cardápio como imagem ou PDF e envie por aqui!
+                                            </>
+                                        )}
+                                    </WarningBox>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                <div className={guest ? "space-y-3" : "space-y-4"}>
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*,.pdf"
+                        multiple
+                        className="hidden"
+                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            void handleFilesSelected(event.target.files);
+                        }}
+                    />
+                    <div>
+                        <div className={guest && uploads.length
+                            ? "flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] [&>div]:!h-28 [&>div>button:not(.absolute)]:!px-0 [&>div]:!w-[min(7rem,calc((100%-1rem)/3))]"
+                            : "flex gap-3 overflow-x-auto pb-1"}>
+                            {uploads.map((upload) => (
+                                <div
+                                    key={upload.id}
+                                    className="relative w-28 h-28 2xl:w-36 2xl:h-36 rounded-lg panel-radius-card overflow-hidden bg-gray-100 panel-bg-soft flex-shrink-0"
+                                >
+                                    {upload.status === "uploading" && (
+                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
+                                            <Loader />
+                                        </div>
+                                    )}
+                                    {upload.file.type === "application/pdf" ? (
+                                        <span className="flex size-full flex-col items-center justify-center gap-1 px-2 text-xs">
+                                            <strong className="text-brand">PDF</strong>
+                                            <span className="w-full truncate text-center">{upload.file.name}</span>
+                                        </span>
+                                    ) : (
+                                        <img
+                                            src={upload.previewUrl}
+                                            className="w-full h-full object-cover"
+                                            alt={upload.file.name}
+                                        />
+                                    )}
+                                    <button
+                                        type="button"
+                                        aria-label={`Remover ${upload.file.name}`}
+                                        onClick={() =>
+                                            removeUpload(upload.id)
+                                        }
+                                        className="cursor-pointer absolute top-1 right-1 2xl:top-2 2xl:right-2 bg-black/50 text-white rounded-full w-6 h-6 2xl:w-8 2xl:h-8 text-xs panel-type-xs 2xl:text-sm flex items-center justify-center z-20"
+                                    >
+                                        ✕
+                                    </button>
+
+                                    <div className="absolute left-1 bottom-1 text-xs panel-type-xs bg-white/80 px-1 rounded 2xl:text-base z-20">
+                                        {upload.status === "uploading"
+                                            ? "..."
+                                            : upload.status === "error"
+                                              ? "ERRO"
+                                              : <PanelIcon icon={LucideCheck} />}
+                                    </div>
+                                </div>
+                            ))}
+
+                            {uploads.length < MAX_MENU_FILES && (
+                                <div
+                                    onDragOver={(event: DragEvent<HTMLDivElement>) => {
+                                        event.preventDefault();
+                                        setIsDraggingImage(true);
+                                    }}
+                                    onDragLeave={(event: DragEvent<HTMLDivElement>) => {
+                                        event.preventDefault();
+                                        setIsDraggingImage(false);
+                                    }}
+                                    onDrop={(event: DragEvent<HTMLDivElement>) => {
+                                        event.preventDefault();
+                                        setIsDraggingImage(false);
+                                        void handleFilesSelected(
+                                            event.dataTransfer.files
+                                        );
+                                    }}
+                                    className={`rounded-lg panel-radius-card border-dashed border flex items-center justify-center flex-shrink-0 transition-colors
+                                        ${uploads.length === 0 ? "w-full h-36" : "w-28 h-28 2xl:w-36 2xl:h-36"}
+                                        ${isDraggingImage ? "border-brand text-brand panel-accent bg-orange-50" : "border-gray-300 panel-border-standard text-gray-500 panel-text-secondary hover:border-brand hover:bg-gray-50"}`}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={openFilePicker}
+                                        className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg px-3 text-sm panel-type-sm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand"
+                                    >
+                                        <PanelIcon icon={iconVariants(LucideImages, faImages)} className="h-6 w-6" aria-hidden="true" />
+                                        {uploads.length === 0 ? (
+                                            <>
+                                                <span className="font-medium text-gray-900 panel-text-primary">Clique ou arraste seus arquivos aqui</span>
+                                                <span className="text-xs panel-type-xs">{guest ? "Fotos ou PDF · Até 8 páginas e 8 MB" : `JPG, PNG ou PDF · Até ${MAX_MENU_FILES} arquivos`}</span>
+                                            </>
+                                        ) : guest ? "Adicionar" : "Adicionar arquivos"}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    {showFileWarning && (
+                        <WarningBox role="alert" icon={LucideTriangleAlert}>
+                            {invalidMenuScanFileMessage}
+                        </WarningBox>
+                    )}
+                    <div className={guest ? "flex flex-wrap justify-center gap-2 [&>button]:grow [&>button]:!px-2" : "flex flex-wrap justify-center gap-2"}>
+                        <Button variant="secondary" onClick={openCamera} leftIcon={<PanelIcon icon={LucideCamera} />}>
+                            Usar câmera
+                        </Button>
+                        {uploads.length === 0 && (
+                            <Button variant="secondary" onClick={() => setShowLinkField(true)} leftIcon={<PanelIcon icon={LucideLink} />}>
+                                Importar por um link
+                            </Button>
+                        )}
+                    </div>
+                </div>
+                )}
+
+            </div>
+            <div className={isScanning ? "space-y-2" : "sr-only"} aria-live="polite">
+                {isScanning && showSlowScanNotice && (
+                    <p className="text-xs panel-type-xs leading-tight text-gray-600 panel-text-secondary">
+                        Essa análise está levando mais tempo que o normal, por favor aguarde alguns minutos
+                    </p>
+                )}
+                {isScanning && (
+                    <LoadingBar
+                        key={String(isScanning)}
+                        durationSeconds={scanDurationSeconds}
+                        label="Analisando cardápio"
+                        targetProgress={95}
+                        showLabel={true}
+                    />
+                )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+                {!guest && <Button variant="secondary" onClick={handleClose}>
+                    Cancelar
+                </Button>}
+                <Button
+                    variant="primary"
+                    onClick={handleContinue}
+                    className={guest ? "w-full !min-h-11 !text-sm !transition-none" : undefined}
+                    loading={isScanning}
+                    disabled={isScanning || Boolean(blockedLinkProvider)}
+                >
+                    {guest ? "Escanear grátis com IA" : "Continuar"}
+                </Button>
+            </div>
+        </div>
+    );
+
     return (
         <>
-            <Modal height={scanResult ? 700 : 420} className={scanResult ? "!overflow-hidden" : "!max-w-lg"} bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
+            {guest && uploadPanel}
+            <Modal
+                height={scanResult ? 700 : 420}
+                className={scanResult ? "!overflow-hidden" : "!max-w-lg"}
+                bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined}
+                open={guest ? Boolean(scanResult) : open && ((access?.allowed === true && !readingDraft) || Boolean(accessError))}
+                onClose={guest ? closeGuestReview : handleClose}
+                showCloseButton
+            >
                 <div className={`p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto ${scanResult ? "min-h-0 flex-1" : ""}`}>
-                    {!access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
+                    {!guest && !access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
                     {accessError && <div className="space-y-4">
                         <p role="alert" className="text-sm panel-type-sm text-red-700">{accessError}</p>
                         <Button variant="secondary" onClick={() => void fetchScanAccess().then(value => {
@@ -1099,212 +1383,11 @@ function ScanModal({
                             setAccess(value);
                         }).catch(error => setAccessError(error instanceof Error ? error.message : String(error)))}>Tentar novamente</Button>
                     </div>}
-                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">{scanResult ? "Cardápio scaneado" : "Scanear Cardápio"}</h2>}
-                    {access?.allowed && !scanResult && (
-                        <div className="space-y-4">
-                            {showLinkField ? (
-                                <div>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setMenuUrl("");
-                                            setLinkError(null);
-                                            setShowLinkField(false);
-                                        }}
-                                        className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent hover:underline"
-                                    >
-                                        <PanelIcon icon={LucideArrowLeft} aria-hidden="true" />
-                                        Usar fotos ou PDF
-                                    </button>
-                                    <Input
-                                        type="url"
-                                        label="Link público do cardápio"
-                                        placeholder="https://exemplo.com/cardapio"
-                                        value={menuUrl}
-                                        onChange={(event) => {
-                                            setMenuUrl(event.target.value);
-                                            setLinkError(null);
-                                        }}
-                                        maxLength={2048}
-                                        autoFocus
-                                        aria-describedby={blockedLinkProvider || showLinkError ? linkWarningId : undefined}
-                                    />
-                                    <div
-                                        key="link-warning"
-                                        aria-hidden={!blockedLinkProvider && !showLinkError}
-                                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
-                                            blockedLinkProvider || showLinkError ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                        }`}
-                                    >
-                                        <div className="min-h-0 overflow-hidden">
-                                            {showLinkError && linkError && (
-                                                <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
-                                                    <strong className="block">{linkError.title}</strong>
-                                                    <p className="mt-1">{linkError.message}</p>
-                                                </WarningBox>
-                                            )}
-                                            {blockedLinkProvider && (
-                                                <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
-                                                    {blockedLinkProvider === "iFood" ? (
-                                                        <>
-                                                            <strong>O iFood bloqueia a leitura automática.</strong>{" "}
-                                                            Use fotos ou PDF do cardápio.
-                                                        </>
-                                                    ) : blockedLinkProvider === "Google Maps" ? (
-                                                        <>
-                                                            <strong>Esse link abre um local no Google Maps, não um cardápio.</strong>{" "}
-                                                            Cole o link direto do cardápio ou envie fotos ou PDF.
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <strong>O {blockedLinkProvider} pode bloquear a leitura automática.</strong>{" "}
-                                                            Baixe o cardápio como imagem ou PDF e envie por aqui!
-                                                        </>
-                                                    )}
-                                                </WarningBox>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            ) : (
-                            <div className="space-y-4">
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept="image/*,.pdf"
-                                    multiple
-                                    className="hidden"
-                                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                                        void handleFilesSelected(event.target.files);
-                                    }}
-                                />
-                                <div>
-                                    <div className="flex gap-3 overflow-x-auto pb-1">
-                                        {uploads.map((upload) => (
-                                            <div
-                                                key={upload.id}
-                                                className="relative w-28 h-28 2xl:w-36 2xl:h-36 rounded-lg panel-radius-card overflow-hidden bg-gray-100 panel-bg-soft flex-shrink-0"
-                                            >
-                                                {upload.status === "uploading" && (
-                                                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
-                                                        <Loader />
-                                                    </div>
-                                                )}
-                                                <img
-                                                    src={upload.previewUrl}
-                                                    className="w-full h-full object-cover"
-                                                    alt={upload.file.name}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        removeUpload(upload.id)
-                                                    }
-                                                    className="cursor-pointer absolute top-1 right-1 2xl:top-2 2xl:right-2 bg-black/50 text-white rounded-full w-6 h-6 2xl:w-8 2xl:h-8 text-xs panel-type-xs 2xl:text-sm flex items-center justify-center z-20"
-                                                >
-                                                    ✕
-                                                </button>
+                    {(guest || access?.allowed) && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">{scanResult ? "Cardápio scaneado" : "Scanear Cardápio"}</h2>}
+                    {!guest && access?.allowed && !scanResult && uploadPanel}
 
-                                                <div className="absolute left-1 bottom-1 text-xs panel-type-xs bg-white/80 px-1 rounded 2xl:text-base z-20">
-                                                    {upload.status === "uploading"
-                                                        ? "..."
-                                                        : upload.status === "error"
-                                                          ? "ERRO"
-                                                          : <PanelIcon icon={LucideCheck} />}
-                                                </div>
-                                            </div>
-                                        ))}
-
-                                        {uploads.length < MAX_MENU_FILES && (
-                                            <div
-                                                onDragOver={(event: DragEvent<HTMLDivElement>) => {
-                                                    event.preventDefault();
-                                                    setIsDraggingImage(true);
-                                                }}
-                                                onDragLeave={(event: DragEvent<HTMLDivElement>) => {
-                                                    event.preventDefault();
-                                                    setIsDraggingImage(false);
-                                                }}
-                                                onDrop={(event: DragEvent<HTMLDivElement>) => {
-                                                    event.preventDefault();
-                                                    setIsDraggingImage(false);
-                                                    void handleFilesSelected(
-                                                        event.dataTransfer.files
-                                                    );
-                                                }}
-                                                className={`rounded-lg panel-radius-card border-dashed border flex items-center justify-center flex-shrink-0 transition-colors
-                                                    ${uploads.length === 0 ? "w-full h-36" : "w-28 h-28 2xl:w-36 2xl:h-36"}
-                                                    ${isDraggingImage ? "border-brand text-brand panel-accent bg-orange-50" : "border-gray-300 panel-border-standard text-gray-500 panel-text-secondary hover:border-brand hover:bg-gray-50"}`}
-                                            >
-                                                <button
-                                                    type="button"
-                                                    onClick={openFilePicker}
-                                                    className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg px-3 text-sm panel-type-sm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand"
-                                                >
-                                                    <PanelIcon icon={iconVariants(LucideImages, faImages)} className="h-6 w-6" aria-hidden="true" />
-                                                    {uploads.length === 0 ? (
-                                                        <>
-                                                            <span className="font-medium text-gray-900 panel-text-primary">Clique ou arraste seus arquivos aqui</span>
-                                                            <span className="text-xs panel-type-xs">JPG, PNG ou PDF · Até {MAX_MENU_FILES} arquivos</span>
-                                                        </>
-                                                    ) : "Adicionar arquivos"}
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                                {showFileWarning && (
-                                    <WarningBox role="alert" icon={LucideTriangleAlert}>
-                                        {invalidMenuScanFileMessage}
-                                    </WarningBox>
-                                )}
-                                <div className="flex flex-wrap justify-center gap-2">
-                                    <Button variant="secondary" onClick={openCamera} leftIcon={<PanelIcon icon={LucideCamera} />}>
-                                        Usar câmera
-                                    </Button>
-                                    {uploads.length === 0 && (
-                                        <Button variant="secondary" onClick={() => setShowLinkField(true)} leftIcon={<PanelIcon icon={LucideLink} />}>
-                                            Importar por um link
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
-                            )}
-
-                            <div className={isScanning ? "space-y-2" : "sr-only"} aria-live="polite">
-                                {isScanning && showSlowScanNotice && (
-                                    <p className="text-xs panel-type-xs leading-tight text-gray-600 panel-text-secondary">
-                                        Essa análise está levando mais tempo que o normal, por favor aguarde alguns minutos
-                                    </p>
-                                )}
-                                {isScanning && (
-                                    <LoadingBar
-                                        key={String(isScanning)}
-                                        durationSeconds={scanDurationSeconds}
-                                        targetProgress={95}
-                                        showLabel={true}
-                                    />
-                                )}
-                            </div>
-
-                            <div className="flex justify-end gap-2">
-                                <Button variant="secondary" onClick={handleClose}>
-                                    Cancelar
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    onClick={handleContinue}
-                                    loading={isScanning}
-                                    disabled={isScanning || Boolean(blockedLinkProvider)}
-                                >
-                                    Continuar
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-
-                    {access?.allowed && scanResult && (
-                        <div className="space-y-4">
+                    {(guest || access?.allowed) && scanResult && (
+                        <div className={guest || initialSource?.draft ? "ph-no-capture space-y-4" : "space-y-4"}>
                             {scanResult.items.some(item => findExistingItem(item, item.category_name ?? "")) && (
                                 <p className="text-sm panel-type-sm panel-text-secondary">
                                     Itens já cadastrados são ignorados por padrão.
@@ -1317,7 +1400,7 @@ function ScanModal({
                                     <Card key={categoryName} className="!p-0 overflow-hidden">
                                         <div className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-soft p-3 sm:px-4">
                                             <div className="w-full sm:max-w-xs">
-                                                <Dropdown
+                                                {guest ? <h3 className="font-semibold text-gray-900">{categoryName}</h3> : <Dropdown
                                                     label="Categoria"
                                                     value={mapping?.mappedId ?? "__create_new__"}
                                                     disabled={isSaving}
@@ -1329,7 +1412,7 @@ function ScanModal({
                                                         const value = event.target.value;
                                                         handleMapCategory(categoryName, value === "__create_new__" ? null : value, value === "__create_new__");
                                                     }}
-                                                />
+                                                />}
                                             </div>
                                         </div>
                                         <div className="divide-y divide-gray-200">
@@ -1351,7 +1434,7 @@ function ScanModal({
                                                 const chooseAction = (next: "add" | "skip") =>
                                                     setItemActions(previous => ({ ...previous, [index]: next }));
                                                 return (
-                                                    <div key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 p-3 text-sm panel-type-sm sm:grid-cols-[5rem_minmax(0,1fr)_8.5rem] sm:gap-x-4 sm:gap-y-0 sm:p-4" data-scan-review-item={index}>
+                                                    <div key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-3 p-3 text-sm panel-type-sm sm:grid-cols-[5rem_minmax(0,1fr)_8.5rem] sm:gap-x-4 sm:p-4" data-scan-review-item={index}>
                                                         <div className={`col-start-1 row-start-1 size-16 sm:row-span-2 sm:size-20 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
                                                             {photoPending ? (
                                                                 <div className="flex size-full items-center justify-center" role="status" aria-label="Carregando foto">
@@ -1359,7 +1442,7 @@ function ScanModal({
                                                                 </div>
                                                             ) : (
                                                                 <img
-                                                                    src={imagePath ? getMenuItemImageUrl(supabase, imagePath) ?? "/placeholders/item.png" : "/placeholders/item.png"}
+                                                                    src={item.preview_photo ?? (imagePath ? getMenuItemImageUrl(supabase, imagePath) : null) ?? "/placeholders/item.png"}
                                                                     loading="lazy"
                                                                     className={`size-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
                                                                     alt=""
@@ -1371,7 +1454,7 @@ function ScanModal({
                                                                 {duplicate && <Badge variant="warning">Produto duplicado</Badge>}
                                                                 {item.is_pizza_flavor && <Badge variant="neutral">Sabor de pizza</Badge>}
                                                             </div>
-                                                            <div className="min-w-0 space-y-1 sm:col-start-2 sm:row-start-1 sm:row-span-2">
+                                                            <div className="min-w-0 space-y-1 sm:col-start-2 sm:row-start-1">
                                                                 <ReviewTextField
                                                                     value={edit?.name ?? item.name}
                                                                     placeholder="Sem nome"
@@ -1411,44 +1494,46 @@ function ScanModal({
                                                                         )}
                                                                     </div>
                                                                 )}
-                                                                <div className="w-36 max-w-full pt-1">
-                                                                    <Input
-                                                                        aria-label={`Preço de ${item.name}`}
-                                                                        icon="R$"
-                                                                        inputMode="decimal"
-                                                                        placeholder="Sem preço"
-                                                                        value={edit?.price ?? priceLabel}
-                                                                        disabled={isSaving}
-                                                                        className="!min-h-9 !py-[7px]"
-                                                                        onFocus={event => {
-                                                                            setEditingField(null);
-                                                                            event.currentTarget.select();
-                                                                        }}
-                                                                        onChange={event => {
-                                                                            const value = event.target.value.replace(".", ",");
-                                                                            if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
-                                                                                setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
-                                                                            }
-                                                                        }}
-                                                                        onBlur={() => {
-                                                                            if (edit?.price !== undefined) {
-                                                                                setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: priceLabel } }));
-                                                                            }
-                                                                        }}
-                                                                    />
-                                                                </div>
                                                             </div>
                                                         </div>
-                                                        <div className={`col-span-2 row-start-2 flex items-center justify-end sm:col-span-1 sm:col-start-3 sm:self-center ${duplicate && item.is_pizza_flavor ? "" : "sm:row-start-1 sm:row-span-2"}`}>
+                                                        <div className="col-[2/-1] row-start-2 flex min-w-0 items-center justify-between gap-2 pt-2 max-[359px]:col-span-full">
+                                                            <div className="w-36 min-w-0">
+                                                                <Input
+                                                                    aria-label={`Preço de ${item.name}`}
+                                                                    icon="R$"
+                                                                    inputMode="decimal"
+                                                                    placeholder="Sem preço"
+                                                                    value={edit?.price ?? priceLabel}
+                                                                    disabled={isSaving}
+                                                                    className="!min-h-9 !py-[7px]"
+                                                                    onFocus={event => {
+                                                                        setEditingField(null);
+                                                                        event.currentTarget.select();
+                                                                    }}
+                                                                    onChange={event => {
+                                                                        const value = event.target.value.replace(".", ",");
+                                                                        if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
+                                                                            setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
+                                                                        }
+                                                                    }}
+                                                                    onBlur={() => {
+                                                                        if (edit?.price !== undefined) {
+                                                                            setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: priceLabel } }));
+                                                                        }
+                                                                    }}
+                                                                />
+                                                            </div>
                                                             <TextButton
-                                                                className="min-h-8 shrink-0 whitespace-nowrap text-sm panel-type-sm"
+                                                                className={`min-h-7 shrink-0 whitespace-nowrap text-xs panel-type-xs ${ignored ? "!text-green-700 enabled:hover:!text-green-800" : ""}`}
                                                                 disabled={isSaving}
                                                                 onClick={() => chooseAction(ignored ? "add" : "skip")}
-                                                                leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
                                                             >
-                                                                <span className="grid justify-items-start">
-                                                                    <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
-                                                                    <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
+                                                                <span className="grid justify-items-end">
+                                                                    <span className="invisible col-start-1 row-start-1 pl-4" aria-hidden="true">Não adicionar</span>
+                                                                    <span className="col-start-1 row-start-1 inline-flex items-center gap-1">
+                                                                        <PanelIcon icon={ignored ? LucideCheck : LucideX} iconSize={12} />
+                                                                        {ignored ? "Adicionar" : "Não adicionar"}
+                                                                    </span>
                                                                 </span>
                                                             </TextButton>
                                                         </div>
@@ -1463,7 +1548,12 @@ function ScanModal({
                     )}
 
                 </div>
-                {access?.allowed && scanResult && (
+                {guest && scanResult ? (
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-200 px-4 py-3" data-seo-signup="scanner">
+                        <Button variant="secondary" onClick={closeGuestReview}>Voltar</Button>
+                        <div className="grow sm:grow-0 sm:min-w-44" onClickCapture={prepareSignup}>{guestSignup}</div>
+                    </div>
+                ) : access?.allowed && scanResult && (
                     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-200 panel-border-standard px-6 py-4">
                         <span className="text-sm panel-type-sm panel-text-secondary">{scanResult.items.length} {scanResult.items.length === 1 ? "item scaneado" : "itens scaneados"}</span>
                         <div className="ml-auto flex flex-wrap justify-end gap-2">

@@ -1,6 +1,16 @@
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
+
+export async function confirmPlusFeatureTrial(
+    restaurantId: string,
+    evidence: { feature: "automatic_upsell" } | { feature: "menu_media"; itemId: string },
+) {
+    await crmRequest("/api/ia-plus/feature-trial", restaurantId, {
+        method: "POST",
+        body: JSON.stringify(evidence),
+    }).catch(error => console.error("[PLUS_FEATURE_TRIALS] Confirmation failed", error));
+}
 export async function crmRequest(
   path: string,
   restaurantId: string,

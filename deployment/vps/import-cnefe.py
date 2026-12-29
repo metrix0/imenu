@@ -2,6 +2,7 @@
 """Build read-only municipal address indexes from the IBGE CNEFE 2022 CSVs."""
 import argparse
 import concurrent.futures
+from contextlib import closing
 import csv
 import io
 import json
@@ -53,17 +54,28 @@ def download(url, file):
             time.sleep(2 ** attempt)
 
 
-def build_state(root, uf, code):
-    target = root / f"{uf}.sqlite"
-    if target.is_file():
-        return
-    print(f"{uf}: baixando e indexando", flush=True)
-    with tempfile.TemporaryDirectory(prefix=f".{uf}-", dir=root) as tmp:
-        tmp = Path(tmp)
-        archive = tmp / "state.zip"
-        database = tmp / "state.sqlite"
-        download(f"{SOURCE}/UF/{code}_{uf}.zip", archive)
-        with sqlite3.connect(database) as db, zipfile.ZipFile(archive) as zipped:
+def build_lookups(db):
+    # Keep each lookup independent of the number of houses in the municipality.
+    db.executescript("""
+        PRAGMA temp_store=FILE;
+        CREATE TABLE streets (
+            city INTEGER, street TEXT, PRIMARY KEY (city, street)
+        ) WITHOUT ROWID;
+        INSERT INTO streets SELECT DISTINCT city, street FROM points;
+        CREATE TABLE postal (
+            city INTEGER, cep INTEGER, street TEXT, bairro TEXT, n INTEGER NOT NULL,
+            PRIMARY KEY (city, cep, street, bairro)
+        ) WITHOUT ROWID;
+        INSERT INTO postal
+            SELECT city, cep, street, bairro, COUNT(*) FROM points
+            GROUP BY city, cep, street, bairro;
+        PRAGMA user_version=2;
+    """)
+
+
+def import_points(database, archive):
+    with closing(sqlite3.connect(database)) as db, db:
+        with zipfile.ZipFile(archive) as zipped:
             db.executescript("""
                 PRAGMA journal_mode=OFF;
                 PRAGMA synchronous=OFF;
@@ -73,7 +85,6 @@ def build_state(root, uf, code):
                     number TEXT NOT NULL, cep INTEGER NOT NULL, lat INTEGER NOT NULL, lon INTEGER NOT NULL,
                     PRIMARY KEY (city, street, bairro, number, cep, lat, lon)
                 ) WITHOUT ROWID;
-                PRAGMA user_version=1;
             """)
             insert = "INSERT OR IGNORE INTO points VALUES (?, ?, ?, ?, ?, ?, ?)"
             batch = []
@@ -105,8 +116,34 @@ def build_state(root, uf, code):
                             db.executemany(insert, sorted(batch))
                             batch.clear()
             db.executemany(insert, sorted(batch))
+
+
+def build_state(root, uf, code):
+    target = root / f"{uf}.sqlite"
+    upgrade = target.is_file()
+    if upgrade:
+        with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) as existing:
+            version = existing.execute("PRAGMA user_version").fetchone()[0]
+        if version == 2:
+            return
+        if version != 1:
+            raise ValueError(f"{uf}: versão desconhecida {version}")
+
+    # Publish the points and their lookup tables together. An interrupted
+    # upgrade leaves the original state file available to active readers.
+    with tempfile.TemporaryDirectory(prefix=f".{uf}-", dir=root) as tmp:
+        database = Path(tmp) / "state.sqlite"
+        if upgrade:
+            shutil.copyfile(target, database)
+        else:
+            print(f"{uf}: baixando e indexando", flush=True)
+            archive = Path(tmp) / "state.zip"
+            download(f"{SOURCE}/UF/{code}_{uf}.zip", archive)
+            import_points(database, archive)
+        with closing(sqlite3.connect(database)) as db:
             if db.execute("SELECT 1 FROM points LIMIT 1").fetchone() is None:
                 raise ValueError(f"{uf}: nenhuma coordenada importada")
+            build_lookups(db)
         database.chmod(0o644)
         database.replace(target)
         print(f"{uf}: {target.stat().st_size:,} bytes", flush=True)

@@ -2,8 +2,8 @@ import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { classifySupportFollowup, generateSupportReply } from "@/lib/services/supportAgent";
 import { query } from "@/lib/database/sql";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
-import { resolveWahaChatPhone, sendWahaText, getWahaQrCode, getWahaMessageMedia } from "@/lib/services/wahaClient";
-import { handleSupportSessionStatus, isSecondaryBlastRecipient, markSupportHumanTakeover, releaseExpiredSupportHandoffs, sendTrackedSupportText, type SupportConnectionRow } from "./supportWhatsApp";
+import { findWahaSentTextSince, resolveWahaChatPhone, sendWahaText, getWahaQrCode, getWahaMessageMedia } from "@/lib/services/wahaClient";
+import { handleSupportSessionStatus, isSecondaryBlastRecipient, markSupportHumanTakeover, recoverFailedSupportGreetings, releaseExpiredSupportHandoffs, sendTrackedSupportText, type SupportConnectionRow } from "./supportWhatsApp";
 
 jest.mock("@/lib/dev/health", () => ({ recordDevAlert: jest.fn(), resolveDevIncident: jest.fn() }));
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
@@ -18,6 +18,7 @@ jest.mock("@/lib/services/supportAgent", () => ({
     transcribeSupportAudio: jest.fn(),
 }));
 jest.mock("@/lib/services/wahaClient", () => ({
+    findWahaSentTextSince: jest.fn(),
     resolveWahaChatPhone: jest.fn(),
     getWahaQrCode: jest.fn().mockResolvedValue(null),
     getWahaMessageMedia: jest.fn(),
@@ -91,11 +92,117 @@ describe("deterministic initial support greeting", () => {
             sessionName: "imenu-support", chatId: conversation.chat_id, body, hasMedia: false,
             messageId, customerName: "Saborosas Massa", botEnabled: true,
         });
-        expect(sendWahaText).toHaveBeenCalledWith("imenu-support", conversation.chat_id, generic);
+        expect(sendWahaText).toHaveBeenCalledWith("imenu-support", conversation.chat_id, generic, { reportFailure: false });
         expect(generateSupportReply).not.toHaveBeenCalled();
         expect(classifySupportFollowup).not.toHaveBeenCalled();
         expect(query).toHaveBeenCalledWith(expect.stringContaining("'outbound'"),
             [conversation.id, generic, `${messageId}:greeting`, null, null, null]);
+    });
+});
+
+describe("failed WhatsApp Support greetings", () => {
+    const greeting = {
+        id: "greeting", conversation_id: "conversation", chat_id: "5511999999999@c.us",
+        body: "Hello!", dedupe_key: "message:greeting", eligible: true,
+        created_at: "2026-12-29T16:28:15Z", inbound_at: "2026-12-29T16:28:13Z",
+        error: "[Saudação: primeira tentativa] Timeout",
+    };
+
+    function useGreeting({ candidate = greeting, replied = false, claim = true } = {}) {
+        jest.mocked(query).mockImplementation(async (sql) => {
+            if (sql.includes("SELECT g.id, g.conversation_id")) return { rows: [candidate], rowCount: 1 };
+            if (sql.includes("AS replied")) return { rows: [{ replied }], rowCount: 1 };
+            if (sql.startsWith("SELECT phone, chat_id")) {
+                return { rows: [{ phone: "5511999999999", chat_id: candidate.chat_id }], rowCount: 1 };
+            }
+            if (sql.includes("SELECT id, body, send_status")) {
+                return { rows: [{ id: candidate.id, body: candidate.body, send_status: "failed" }], rowCount: 1 };
+            }
+            if (sql.includes("UPDATE support_messages g SET error")) return { rows: [], rowCount: Number(claim) };
+            return { rows: [], rowCount: 0 };
+        });
+    }
+
+    beforeEach(() => {
+        jest.mocked(findWahaSentTextSince).mockResolvedValue(null);
+        jest.mocked(sendWahaText).mockResolvedValue(undefined);
+        jest.mocked(recordDevAlert).mockResolvedValue({ phoneNotified: true, deliveryError: null });
+    });
+
+    test("records the first failed send for recovery without ringing", async () => {
+        useGreeting();
+        jest.mocked(sendWahaText).mockRejectedValueOnce(new Error("Timeout"));
+        await expect(sendTrackedSupportText({
+            conversationId: greeting.conversation_id, sessionName: "imenu-support", chatId: greeting.chat_id,
+            text: greeting.body, dedupeKey: greeting.dedupe_key, greetingAttempt: "initial",
+        })).resolves.toBe(false);
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("SET send_status = 'failed'"), [greeting.id, greeting.error]);
+        expect(sendWahaText).toHaveBeenCalledTimes(1);
+        expect(recordDevAlert).not.toHaveBeenCalled();
+    });
+
+    test("drops recovery when a newer reply was sent", async () => {
+        useGreeting({ replied: true });
+        await recoverFailedSupportGreetings();
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("SET error = $3"), [greeting.id, greeting.error, "Timeout"]);
+        expect(findWahaSentTextSince).not.toHaveBeenCalled();
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(recordDevAlert).not.toHaveBeenCalled();
+    });
+
+    test("does not resend a greeting confirmed by WAHA history", async () => {
+        useGreeting();
+        jest.mocked(findWahaSentTextSince).mockResolvedValueOnce({
+            id: "sent", timestamp: 1798561696, fromMe: true, body: greeting.body,
+        });
+        await recoverFailedSupportGreetings();
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("SET send_status = 'sent'"), [greeting.id, greeting.error, 1798561696]);
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(recordDevAlert).not.toHaveBeenCalled();
+    });
+
+    test("defers a retry when WAHA history is unavailable", async () => {
+        useGreeting();
+        jest.mocked(findWahaSentTextSince).mockRejectedValueOnce(new Error("History unavailable"));
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            await recoverFailedSupportGreetings();
+        } finally {
+            warn.mockRestore();
+        }
+        expect(query).not.toHaveBeenCalledWith(expect.stringContaining("SET error"), expect.anything());
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(recordDevAlert).not.toHaveBeenCalled();
+    });
+
+    test("claims one retry and stays quiet if the send succeeds", async () => {
+        useGreeting();
+        await recoverFailedSupportGreetings();
+        expect(sendWahaText).toHaveBeenCalledTimes(1);
+        expect(sendWahaText).toHaveBeenCalledWith("imenu-support", greeting.chat_id, greeting.body, { reportFailure: false });
+        expect(recordDevAlert).not.toHaveBeenCalled();
+    });
+
+    test("does not send while another worker owns the retry", async () => {
+        useGreeting({ claim: false });
+        await recoverFailedSupportGreetings();
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(recordDevAlert).not.toHaveBeenCalled();
+    });
+
+    test("rings after the retry fails and the conversation is still unanswered", async () => {
+        useGreeting();
+        jest.mocked(sendWahaText).mockRejectedValueOnce(new Error("Second timeout"));
+        await recoverFailedSupportGreetings();
+        const error = "[Saudação: segunda tentativa] Second timeout";
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("SET send_status = 'failed'"), [greeting.id, error]);
+        expect(recordDevAlert).not.toHaveBeenCalled();
+
+        useGreeting({ candidate: { ...greeting, error } });
+        await recoverFailedSupportGreetings();
+        expect(sendWahaText).toHaveBeenCalledTimes(1);
+        expect(recordDevAlert).toHaveBeenCalledTimes(1);
+        expect(recordDevAlert).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm", deliveryKey: "waha:support-greeting:greeting" }));
     });
 });
 

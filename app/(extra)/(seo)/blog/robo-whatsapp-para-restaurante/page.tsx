@@ -1,8 +1,7 @@
-import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
+import { IA_PLUS_PRICE_LABEL, IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
 import Link from "next/link";
 import { faRobot } from "@fortawesome/free-solid-svg-icons";
-import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
-import demoStyles from "@/components/landing/LandingRevamp.module.css";
+import { WhatsAppDemoSurface } from "@/components/landing/DemoSurface";
 
 import BlogArticle, {
     BlogCallout,
@@ -21,15 +20,15 @@ const article = getBlogArticle("robo-whatsapp-para-restaurante")!;
 export const metadata = createBlogArticleMetadata(article);
 
 const sections = [
-    { id: "o-que-e", label: "O que é" },
+    { id: "testar-robo", label: "Testar o robô" },
+    { id: "o-que-e", label: "Grátis ou com IA?" },
     { id: "o-que-automatizar", label: "O que automatizar" },
-    { id: "fluxo", label: "Fluxo ideal" },
+    { id: "fluxo", label: "Exemplo de pedido" },
     { id: "humano", label: "Bot + atendente" },
     { id: "ia-plus", label: "Robô com IA no iMenu Plus" },
     { id: "configurar", label: "Como configurar" },
     { id: "erros", label: "Erros comuns" },
     { id: "metricas", label: "O que medir" },
-    { id: "testar-robo", label: "Testar o robô" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
 
@@ -45,9 +44,9 @@ const faq = [
             "Não precisa substituir. O melhor uso é automatizar perguntas previsíveis e transferir exceções, reclamações e casos específicos para uma pessoa.",
     },
     {
-        question: "Preciso usar inteligência artificial no chatbot?",
+        question: "Quanto custa um chatbot de WhatsApp para restaurante?",
         answer:
-            "Não. O Robô WhatsApp básico do iMenu é gratuito e cobre cardápio, status, entrega e pagamentos. Com iMenu Plus, a IA pode responder dúvidas e finalizar pedidos na própria conversa.",
+            `O robô básico do iMenu é grátis. Ele envia o link do cardápio e informa status, entrega e formas de pagamento. Para receber pedidos completos na conversa, o Robô WhatsApp com IA faz parte do iMenu Plus, que custa ${IA_PLUS_PRICE_LABEL} por mês.`,
     },
     {
         question: "Como testar um robô de WhatsApp antes de conectar meu número?",
@@ -70,46 +69,50 @@ export default function RoboWhatsappParaRestaurantePage() {
         <BlogArticle
             article={article}
             icon={faRobot}
-            takeaways={[
-                "Um modelo de chatbot que automatiza as dúvidas que mais se repetem",
-                "Um fluxo claro para combinar robô e atendimento humano sem conflito",
-                "Um checklist para configurar o WhatsApp antes de divulgar o número",
-            ]}
+            guideLabel="Robô para delivery"
+            heroMedia={
+                <section id="testar-robo" aria-labelledby="titulo-teste" className="min-w-0 scroll-mt-24 max-[370px]:-mx-3">
+                    <h2 id="titulo-teste" className="mb-3 text-center text-lg font-bold text-gray-950">
+                        Teste a IA sem cadastro
+                    </h2>
+                    <WhatsAppDemoSurface />
+                </section>
+            }
             sections={sections}
             faq={faq}
             relatedSlugs={[
                 "como-vender-delivery-pelo-whatsapp",
-                "controle-estoque-cardapio-digital",
-                "programa-fidelidade-restaurante",
+                "automacao-marketing-whatsapp-restaurantes",
+                "pedido-whatsapp-celular-confirmacao",
             ]}
-            ctaTitle="Automatize o básico do WhatsApp e deixe a equipe cuidar das exceções"
+            signup={{ label: "Criar meu cardápio grátis", shortcut: { id: "fluxo", label: "Ver pedido de exemplo" } }}
+            ctaTitle="Comece com o cardápio e o robô grátis"
         >
-            <BlogSection id="o-que-e" title="Robô, chatbot ou atendimento automático no WhatsApp: qual é a diferença?">
+            <BlogSection id="o-que-e" title="Qual é a diferença entre o robô grátis e o chatbot com IA?">
                 <p>
-                    Na prática, esses nomes costumam apontar para a mesma ideia: um sistema
-                    que recebe a mensagem do cliente e responde automaticamente sem exigir
-                    que alguém da equipe digite tudo de novo. Para restaurante, o objetivo
-                    não é criar uma conversa infinita com um robô. É resolver rápido o que
-                    já tem resposta conhecida.
+                    Imagine que um cliente escreve <strong>“Quero uma pizza grande de calabresa para retirar”</strong>.
+                    O que muda é onde ele termina a compra.
                 </p>
                 <p>
-                    Perguntas como <strong>“qual é o cardápio?”</strong>, <strong>“vocês
-                    entregam aqui?”</strong>, <strong>“aceita Pix?”</strong> e <strong>“onde
-                    está meu pedido?”</strong> aparecem todos os dias. Quando cada uma exige
-                    atendimento manual, o WhatsApp vira uma fila de tarefas repetitivas.
+                    <strong>No plano grátis</strong>, o robô envia o link do{" "}
+                    <Link href="/cardapio-digital-gratuito" className="font-semibold text-brand underline">
+                        cardápio digital
+                    </Link>. O cliente escolhe a pizza, marca a retirada e confirma o pedido no cardápio.
                 </p>
-                <BlogCallout title="Automação boa é previsível" variant="tip">
-                    O cliente deve entender em poucos segundos o que o bot consegue fazer e
-                    como falar com uma pessoa quando precisar.
+                <p>
+                    <strong>Com o iMenu Plus ({IA_PLUS_PRICE_LABEL}/mês)</strong>, a IA consulta as opções
+                    disponíveis, pergunta o que falta e mostra o total no WhatsApp. O pedido só entra no
+                    painel depois que o cliente confirma.
+                </p>
+                <BlogCallout title="Como testar com seu próprio cardápio" variant="tip">
+                    No painel, abra{" "}
+                    <Link href="/painel/robo-whatsapp" className="font-semibold text-brand underline">Robô WhatsApp</Link>
+                    {" "}e escolha <strong>Testar meu robô</strong>. Envie o mesmo pedido com a IA ligada e desligada
+                    para comparar as respostas antes de conectar seu número.
                 </BlogCallout>
             </BlogSection>
 
-            <BlogSection id="o-que-automatizar" title="O que vale a pena automatizar primeiro">
-                <p>
-                    Comece pelas perguntas que têm resposta objetiva e mudam pouco ao longo
-                    da conversa. Elas entregam ganho imediato sem tentar transformar todo o
-                    atendimento em automação.
-                </p>
+            <BlogSection id="o-que-automatizar" title="O que o atendente virtual do restaurante pode responder?">
                 <div className="grid gap-4 md:grid-cols-2">
                     {[
                         ["Cardápio e pedido", "Enviar o link correto do cardápio digital para o cliente consultar preços, adicionais e finalizar o pedido."],
@@ -125,63 +128,36 @@ export default function RoboWhatsappParaRestaurantePage() {
                         </div>
                     ))}
                 </div>
-                <p>
-                    Esse é o tipo de fluxo que o <strong>robô de WhatsApp do iMenu</strong>{" "}
-                    usa: cardápio, status, entrega, pagamento e transferência para a equipe.
-                    O bot trabalha em cima das informações já configuradas no restaurante,
-                    em vez de inventar respostas.
-                </p>
             </BlogSection>
 
-            <BlogSection id="fluxo" title="Fluxo ideal de um chatbot para restaurante">
+            <BlogSection id="fluxo" title="Como receber um pedido pelo WhatsApp com IA">
+                <p>
+                    Na <a href="#testar-robo" className="font-semibold text-brand underline">demonstração</a>,
+                    experimente uma mudança de última hora. Confira se o resumo final reflete a última escolha do cliente.
+                </p>
                 <BlogSteps
                     items={[
                         {
-                            title: "Cliente manda a primeira mensagem",
-                            description: "O robô se apresenta, explica o que consegue resolver e mostra as opções principais.",
+                            title: "“Quero uma pizza de calabresa. Quais tamanhos vocês têm?”",
+                            description: "Confira se os tamanhos e preços oferecidos batem com o cardápio.",
                         },
                         {
-                            title: "Cliente escolhe uma ação",
-                            description: "Pode abrir o cardápio, consultar pedido, verificar entrega, conferir pagamentos ou pedir atendente.",
+                            title: "“Vou querer a grande. Quanto fica para entregar?”",
+                            description: "Informe o bairro se o robô pedir e confira se a taxa aparece no total.",
                         },
                         {
-                            title: "Bot busca a informação correta",
-                            description: "Em vez de responder com texto genérico, usa os dados configurados no restaurante ou o status real do pedido.",
-                        },
-                        {
-                            title: "Cliente recebe uma resposta curta",
-                            description: "A mensagem resolve a dúvida e, quando faz sentido, inclui o link do cardápio para continuar a compra.",
-                        },
-                        {
-                            title: "Menu principal aparece novamente",
-                            description: "O cliente pode fazer outra consulta sem precisar começar uma nova conversa.",
-                        },
-                        {
-                            title: "Caso específico vai para a equipe",
-                            description: "Quando o cliente pede atendimento humano, a automação deixa de disputar a conversa com o atendente.",
+                            title: "“Na verdade, vou retirar. Pode me mostrar o resumo?”",
+                            description: "Verifique se o pedido agora é para retirada, sem frete e com apenas uma pizza. Confira o valor antes de confirmar.",
                         },
                     ]}
                 />
-                <BlogCallout title="Não transforme o bot em um labirinto" variant="warning">
-                    Cinco ações úteis costumam ser melhores do que quinze menus. Quanto mais
-                    níveis o cliente precisa atravessar, maior a chance de abandonar e pedir
-                    “atendente”.
-                </BlogCallout>
             </BlogSection>
 
-            <BlogSection id="humano" title="O segredo é combinar robô e atendimento humano">
+            <BlogSection id="humano" title="Quando passar a conversa para um atendente?">
                 <p>
-                    O maior medo de quem instala um chatbot é o robô continuar respondendo
-                    enquanto uma pessoa tenta resolver o caso. Isso cria mensagens
-                    duplicadas, respostas fora de contexto e uma experiência pior do que o
-                    atendimento manual.
-                </p>
-                <p>
-                    Por isso, o fluxo precisa ter um estado claro de <strong>atendimento
-                    humano</strong>. No iMenu, quando a conversa passa para a equipe, o bot
-                    fica fora daquela interação durante o período de atendimento. Se o dono
-                    ou atendente assume a conversa, a automação também reconhece essa
-                    tomada de controle.
+                    Se o cliente quer mudar um pedido já confirmado ou relata uma cobrança errada, a equipe
+                    precisa conferir o caso. Quando um atendente assume a conversa no iMenu, o robô pausa
+                    as respostas naquele chat. Veja como <Link href="/blog/como-vender-delivery-pelo-whatsapp#caixa-de-entrada" className="font-semibold text-brand underline">assumir uma conversa e devolver o atendimento ao robô</Link>.
                 </p>
                 <BlogChecklist
                     items={[
@@ -195,34 +171,20 @@ export default function RoboWhatsappParaRestaurantePage() {
                 />
             </BlogSection>
 
-            <BlogSection id="ia-plus" title="Robô WhatsApp mais inteligente com IA: o que muda no iMenu Plus?">
+            <BlogSection id="ia-plus" title="Como ativar o robô com IA no iMenu Plus">
                 <p>
-                    O <strong>Robô WhatsApp básico</strong> continua gratuito: oferece cardápio,
-                    consulta de pedidos vinculados ao número da conversa, entrega, pagamentos e
-                    atendimento humano. Com o iMenu Plus, o recurso <strong>{IA_PLUS_WHATSAPP_ORDERING.title}</strong>
-                    também monta a sacola, apresenta o total e registra o pedido após a confirmação do cliente.
+                    Conecte o número do restaurante, abra{" "}
+                    <Link href="/painel/robo-whatsapp" className="font-semibold text-brand underline">Robô WhatsApp</Link>
+                    {" "}e ative <strong>{IA_PLUS_WHATSAPP_ORDERING.title}</strong> com o iMenu Plus ativo.
+                    As opções do menu e o atendimento humano continuam disponíveis.
                 </p>
                 <p>
-                    Quando o cliente pergunta sobre ingredientes cadastrados, produtos, descrição,
-                    disponibilidade ou preços, a IA pode consultar o cardápio do restaurante e
-                    responder com base nas informações encontradas. Ela também pode seguir os
-                    mesmos fluxos do robô ou transferir para atendimento humano.
-                    Não deve inventar informações ausentes ou prometer resposta a toda pergunta.
+                    A IA consulta os preços e as descrições do cardápio. Para responder se uma pizza leva
+                    cebola, por exemplo, ela precisa encontrar essa informação nos ingredientes cadastrados.
+                    Também pode interpretar áudios e imagens compatíveis e responder por texto.
                 </p>
-                <p>
-                    O Robô WhatsApp com IA também pode interpretar áudios e imagens compatíveis dos clientes e responder por texto. A leitura depende da mídia recebida estar disponível. Se o cliente enviar um comprovante, confira a confirmação do pagamento no sistema.
-                </p>
-                <p>
-                    Para ativar, conecte o número e abra
-                    {" "}<Link href="/painel/robo-whatsapp" className="font-semibold text-brand underline">Robô WhatsApp</Link>.
-                    Com iMenu Plus válido, habilite a opção de IA. Boas-vindas, ações
-                    predefinidas e atendimento humano continuam prioritários. Se a IA falhar,
-                    o fluxo tradicional permanece disponível.
-                </p>
-                <BlogCallout title="Quando chamar um atendente?" variant="tip">
-                    Problemas de pagamento, exceções e casos que exigem verificação devem
-                    continuar acessíveis à equipe. A qualidade das respostas depende das
-                    informações atualizadas no cardápio.
+                <BlogCallout title="Recebeu um comprovante por foto?" variant="warning">
+                    Confira se o pagamento foi confirmado no sistema antes de liberar o pedido.
                 </BlogCallout>
             </BlogSection>
 
@@ -255,11 +217,6 @@ export default function RoboWhatsappParaRestaurantePage() {
                         },
                     ]}
                 />
-                <p>
-                    Quer experimentar antes de configurar? Abra a {" "}
-                    <a href="#testar-robo" className="font-semibold text-brand underline">demonstração do robô</a>
-                    {" "}e use um cardápio de exemplo para simular o atendimento.
-                </p>
                 <p>
                     Se você ainda recebe pedidos inteiros pelo chat, vale combinar a
                     automação com um cardápio que coleta as escolhas do cliente. Veja também
@@ -299,11 +256,13 @@ export default function RoboWhatsappParaRestaurantePage() {
 
             <BlogSection id="metricas" title="Como saber se o robô de WhatsApp está ajudando">
                 <p>
-                    O objetivo não é aumentar o número de mensagens automáticas. É reduzir o
-                    esforço necessário para o cliente comprar e para a equipe atender.
+                    Compare dois turnos parecidos. Conte uma vez cada conversa em que o cliente tentou
+                    comprar e confira quantas viraram pedidos confirmados. Se 12 de 40 conversas geraram
+                    pedidos, a conversão foi de 30%. Anote onde as demais pararam, por exemplo, no frete,
+                    na escolha do tamanho ou na confirmação.
                 </p>
-                <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-                    <table className="w-full min-w-[680px] text-left text-sm">
+                <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white max-sm:[&_td]:p-3 max-sm:[&_th]:p-3">
+                    <table className="w-full text-left text-sm">
                         <thead className="bg-gray-50 text-gray-900">
                             <tr>
                                 <th className="px-5 py-4 font-bold">Métrica</th>
@@ -318,15 +277,6 @@ export default function RoboWhatsappParaRestaurantePage() {
                             <tr><td className="px-5 py-4 font-semibold text-gray-900">Tempo até o pedido</td><td className="px-5 py-4">Se o cliente consegue sair da dúvida e chegar ao checkout mais rápido.</td></tr>
                         </tbody>
                     </table>
-                </div>
-            </BlogSection>
-
-            <BlogSection id="testar-robo" title="Teste o robô de WhatsApp com IA">
-                <p>
-                    Simule um pedido com a Pizzaria La Grucia.
-                </p>
-                <div className={`${demoStyles.surface} leading-normal`}>
-                    <PublicWhatsAppDemo suggestMessages />
                 </div>
             </BlogSection>
         </BlogArticle>

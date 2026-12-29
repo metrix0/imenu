@@ -3,6 +3,7 @@ import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import sharp from "sharp";
+import { guestMenuScan } from "@/lib/menu/guestMenuScan";
 import { openAiAlertFetch } from "@/lib/services/openAiAlerts";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { readPublicMenuLink, MenuLinkError, type MenuPhoto, type MenuPage, type MenuClickCandidate } from "@/lib/menu/readPublicMenuLink";
@@ -1020,11 +1021,17 @@ async function scanWithOpenAI(
     pageText?: string,
     existingMenuContext?: string,
     extractRestaurantName = false,
-    allowClick = false
+    allowClick = false,
+    preview?: { files: OpenAI.Responses.ResponseInputContent[]; signal: AbortSignal },
 ): Promise<ParsedMenu> {
-    const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Importação de cardápio", "menuScan") });
+    const client = new OpenAI({
+        apiKey, fetch: openAiAlertFetch("Importação de cardápio", "menuScan"),
+        ...(preview ? { maxRetries: 0, timeout: 90000 } : {}),
+    });
 
-    const prepared = pageText
+    const prepared = preview
+        ? { files: preview.files, geometries: new Map<number, MenuGuideGeometry>() }
+        : pageText
         ? { files: [{ type: "input_text" as const, text: pageText }], geometries: new Map<number, MenuGuideGeometry>() }
         : await openAiMenuFiles(urls);
     const fileContent = prepared.files;
@@ -1104,7 +1111,7 @@ ${extractRestaurantName ? RESTAURANT_NAME_INSTRUCTION : ""}
         ],
         max_output_tokens: 16000,
         store: false,
-    });
+    }, ...(preview ? [{ signal: preview.signal }] as const : [] as const));
 
     const outputText = response.output_text?.trim();
 
@@ -1299,6 +1306,11 @@ function emptyMenuScanResponse(isLinkImport: boolean) {
 }
 
 export async function POST(req: Request) {
+    // A public preview only receives inline files or public menu text, never owner inputs.
+    if (req.headers.get("x-imenu-scan") === "preview") {
+        return guestMenuScan(req, (key, files, text) =>
+            scanWithOpenAI(key, [], text, undefined, false, false, { files, signal: req.signal }));
+    }
     const geminiApiKeys = [
         process.env.GEMINI_API_KEY,
         process.env.GEMINI_API_KEY_2,

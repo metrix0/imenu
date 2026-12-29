@@ -24,6 +24,7 @@ const sections = [
     { id: "fluxo", label: "Fluxo do pedido" },
     { id: "mensagens", label: "Mensagens prontas" },
     { id: "organizacao", label: "Organizar a equipe" },
+    { id: "caixa-de-entrada", label: "Atendimento centralizado" },
     { id: "vender-mais", label: "Vender mais sem spam" },
     { id: "metricas", label: "Métricas" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
@@ -66,7 +67,7 @@ export default function ComoVenderDeliveryPeloWhatsappPage() {
             faq={faq}
             relatedSlugs={[
                 "como-montar-cardapio-delivery",
-                "alternativa-ao-ifood",
+                "ifood-vale-a-pena-restaurante",
                 "como-aumentar-ticket-medio-restaurante",
             ]}
             ctaTitle="Receba pedidos sem depender de conversa manual"
@@ -98,7 +99,10 @@ export default function ComoVenderDeliveryPeloWhatsappPage() {
                 <BlogCallout title="Regra simples" variant="tip">
                     Toda informação repetida em várias conversas deve estar no cardápio ou
                     em uma resposta padronizada. Toda decisão específica daquele cliente
-                    continua na conversa.
+                    continua na conversa. Para ver como o cliente escolhe os itens e confirma o pedido,{" "}
+                    <Link href="/blog/robo-whatsapp-para-restaurante#testar-robo" className="font-semibold text-brand underline">
+                        teste o chatbot de WhatsApp para restaurante
+                    </Link>.
                 </BlogCallout>
             </BlogSection>
 
@@ -249,6 +253,19 @@ export default function ComoVenderDeliveryPeloWhatsappPage() {
                     reduz a dependência da caixa de entrada e dá uma fila comum para
                     atendimento e produção.
                 </p>
+            </BlogSection>
+
+            <BlogSection id="caixa-de-entrada" title="Como centralizar o atendimento do restaurante pelo WhatsApp">
+                <p>
+                    No iMenu Plus, abra <Link href="/painel/conversas" className="font-semibold text-brand underline">Conversas</Link>{" "}
+                    e conecte o WhatsApp da loja. A equipe pode buscar um cliente pelo nome ou telefone,
+                    consultar o histórico e identificar mensagens não lidas no mesmo painel.
+                </p>
+                <BlogSteps items={[
+                    { title: "Confira o pedido antes de responder", description: "Se alguém perguntar sobre um atraso, leia as últimas mensagens e confira o número e o status do pedido com a cozinha." },
+                    { title: "Assuma a conversa", description: "Se o robô estiver atendendo, assuma o atendimento antes de responder. Envie a atualização ou o anexo necessário e combine o próximo passo." },
+                    { title: "Conclua o atendimento", description: "Confirme que a dúvida foi resolvida antes de devolver a conversa ao robô. Na troca de turno, repasse as pendências a uma pessoa da equipe." },
+                ]} />
             </BlogSection>
 
             <BlogSection id="vender-mais" title="Como vender mais pelo WhatsApp sem virar spam">

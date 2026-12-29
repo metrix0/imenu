@@ -106,7 +106,7 @@ export default function OrderMilestonePlusPopup() {
     };
 
     return (
-        <Modal height={520} open={popup.open} onClose={close} showCloseButton className="max-w-[480px] [&>[data-ui=modal-close]]:!rounded-full">
+        <Modal height={520} open={popup.open} onClose={close} showCloseButton className="max-w-[480px]">
             <div className="bg-[linear-gradient(180deg,#fff1ea_0%,#ffffff_100%)] px-6 pt-6 text-center sm:px-7">
                 <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand/10 text-[#c43700]">
                     <PanelIcon icon={Trophy} iconSize={26} aria-hidden="true" />

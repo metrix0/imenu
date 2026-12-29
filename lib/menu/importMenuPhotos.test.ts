@@ -8,6 +8,8 @@ import { menuPhotoPdfParts } from "./menuPhotoPdf";
 jest.mock("@/lib/database/supabaseServerClient", () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock("@/lib/menu/readPublicMenuLink", () => ({ downloadPublicMenuPhoto: jest.fn() }));
 
+jest.mock("@/lib/api/openAiFeatureKeys", () => ({ openAiFeatureKey: () => "test-only" }));
+
 const upload = jest.fn();
 const photo = (filename: string, names: string[], area = 10_000) =>
     ({ url: "https://images.example.test/" + filename, names, area });
@@ -221,4 +223,48 @@ it("preserves the entire wide crop in a square and streams each saved photo from
         expect(pixels[i]).toBeGreaterThan(220);
         expect(pixels[i + 3]).toBe(255);
     }
+});
+
+it("shares crop, standalone and link previews without writing to restaurant storage", async () => {
+    const image = await sharp({ create: { width: 240, height: 200, channels: 3, background: "#ce540a" } }).png().toBuffer();
+    const write = jest.fn(async (webp: Buffer) => "data:image/webp;base64," + webp.toString("base64"));
+    const crop = { ...item("Açaí"), menu_photo_box: [1, 1, 100, 100, 800, 800] as MenuPhotoBox, product_photo_source_index: null };
+    await importScannedMenuPhotos(write, [crop], ["0"], async () => ({
+        bytes: new Uint8Array(image).buffer, mimeType: "image/png",
+    }));
+    expect(crop.image_path).toMatch(/^data:image\/webp;base64,UklGR/);
+    expect(await importScannedProductPhoto(write, image, "image/png")).toMatch(/^data:image\/webp;base64,UklGR/);
+    (downloadPublicMenuPhoto as jest.Mock).mockResolvedValue(image);
+    const drink = item("Suco");
+    await importMenuPhotos(write, [drink], [photo("suco.jpg", ["Suco"])]);
+    expect(drink.image_path).toMatch(/^data:image\/webp;base64,UklGR/);
+    expect(write).toHaveBeenCalledTimes(3);
+    expect(createSupabaseServerClient).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+});
+
+
+it("returns a real WebP crop for guest review and preserves it through the local draft", async () => {
+    const { guestMenuScan } = await import("./guestMenuScan");
+    const { guestMenuDraft } = await import("./guestMenuDraft");
+    const { openAiFeatureKey } = await import("@/lib/api/openAiFeatureKeys");
+    const source = await sharp({ create: { width: 240, height: 240, channels: 3, background: "#f14400" } }).png().toBuffer();
+    const body = new FormData();
+    body.set("files", new Blob([new Uint8Array(source)], { type: "image/png" }), "menu.png");
+    const request = new Request("https://example.test/api/scan-menu", { method: "POST", body,
+        headers: { "content-length": "2048", origin: "https://example.test", host: "example.test" } });
+    expect(openAiFeatureKey("menuScan")).toBeTruthy();
+    const response = await guestMenuScan(request, async () => ({ items: [{
+        name: "Açaí", price_cents: 1500, category_name: "Sobremesas", description: null,
+        image_path: null, menu_photo_box: [1, 1, 100, 100, 800, 800], product_photo_source_index: null,
+        is_pizza_flavor: false, pizza_sizes: [], pizza_crusts: [],
+    }] }));
+    expect(response.status).toBe(200);
+    const draft = await response.json();
+    const [product] = guestMenuDraft(draft.items).items;
+    expect(product.preview_photo).toMatch(/^data:image\/webp;base64,UklGR/);
+    expect(product.image_path).toBeNull();
+    expect(guestMenuDraft([{ ...product, preview_photo: "https://example.test/not-a-preview" }]).items[0].preview_photo).toBeUndefined();
+    expect(createSupabaseServerClient).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
 });

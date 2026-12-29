@@ -1,3 +1,4 @@
+import { dispatchableAnalysesSql } from "./automaticAnalysis";
 import {
   aiAccess,
   FREE_AI_MESSAGE_TOKENS,
@@ -80,6 +81,13 @@ export async function beginRun(
           [restaurant, inputAdjustment, outputAdjustment],
         );
       }
+    }
+    if (kind === "analysis" && initialResult?.automatic === true) {
+      // Recheck eligibility under the same restaurant lock as owner/API requests.
+      const due = await c.query(
+        `SELECT 1 FROM (${dispatchableAnalysesSql}) eligible WHERE restaurant_id=$1`, [restaurant],
+      );
+      if (!due.rowCount) return { id, status: "skipped" };
     }
     const ownerRequested = kind === "analysis" && initialResult?.owner_requested === true;
     if (ownerRequested) {

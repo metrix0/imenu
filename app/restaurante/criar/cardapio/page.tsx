@@ -14,7 +14,8 @@ import CardapioTab from "@/components/restaurant-owner/cardapio/tabs/CardapioTab
 import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCategoryModal";
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
-import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
+import { readGuestMenu } from "@/lib/menu/guestMenuDraft";
+import ScanMenuModal, { type ScanMenuSource } from "@/components/restaurant-owner/ScanMenuImageModal";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import Badge from "@/components/ui/Badge";
@@ -38,6 +39,16 @@ export default function CriarCardapioPage() {
     const [itemOpen, setItemOpen] = useState(false);
     const [itemEdit, setItemEdit] = useState<MenuItemType | null>(null);
     const [aiOpen, setAiOpen] = useState(false);
+    const [source, setSource] = useState<ScanMenuSource>();
+
+    useEffect(() => {
+        if (!restaurantId || loading) return;
+        const draft = readGuestMenu();
+        if (draft) {
+            setSource({ draft });
+            setAiOpen(true);
+        }
+    }, [loading, restaurantId]);
 
     const load = async () => {
         if (!restaurantId) return router.replace("/restaurante/login");
@@ -80,7 +91,10 @@ export default function CriarCardapioPage() {
         void load();
     }, [restaurantId]);
 
-    const openScanner = () => setAiOpen(true);
+    const openScanner = () => {
+        setSource(undefined);
+        setAiOpen(true);
+    };
 
     const continueOnboarding = async () => {
         if (!restaurantId) return;
@@ -261,6 +275,8 @@ export default function CriarCardapioPage() {
                 restaurantId={restaurantId}
             />
             <ScanMenuModal
+                key={source ? "draft" : "upload"}
+                initialSource={source}
                 open={aiOpen}
                 onClose={() => setAiOpen(false)}
                 restaurantId={restaurantId}

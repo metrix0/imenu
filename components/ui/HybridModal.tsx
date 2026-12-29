@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Modal, { acquireModalScrollLock, useModalExitSnapshot } from "./Modal";
+import Modal, { acquireModalScrollLock, useDialogFocus, useModalExitSnapshot, type DialogFocusProps } from "./Modal";
 import ModalCloseButton from "./ModalCloseButton";
 import { usePanelAppearance } from "./PanelAppearance";
 
@@ -12,7 +12,7 @@ function subscribeDesktop(callback: () => void) {
 const getDesktopSnapshot = () => window.matchMedia(desktopQuery).matches;
 const getServerDesktopSnapshot = () => false;
 
-type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
+type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & DialogFocusProps & {
     height?: number;
     handle?: boolean;
     dragRegionHeight?: number;
@@ -29,7 +29,9 @@ type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
 
 export default function DraggableModal({
     height = 0.82,
-                                           handle = true,
+    dialogLabel,
+    dialogFooter,
+    handle = true,
                                            dragRegionHeight,
                                            open,
                                            onClose,
@@ -56,6 +58,8 @@ export default function DraggableModal({
     const [translateY, setTranslateY] = useState(1000);
     const [animating, setAnimating] = useState(false);
     const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, getServerDesktopSnapshot);
+    const sheetRef = useRef<HTMLDivElement>(null);
+    useDialogFocus(sheetRef, Boolean(dialogLabel && open && !isDesktop), onClose, dialogFooter);
 
     useEffect(() => {
         pointerDrag.current = null;
@@ -199,7 +203,7 @@ export default function DraggableModal({
 
     return (
         <>{isDesktop ?
-                    <Modal fixedHeight showCloseButton={handle} keepMounted={keepMounted} open={open} onClose={onClose} height={`${height * 100}dvh`} className={props.className}>
+                    <Modal dialogLabel={dialogLabel} dialogFooter={dialogFooter} fixedHeight showCloseButton={panel || handle} keepMounted={keepMounted} open={open} onClose={onClose} height={`${height * 100}dvh`} className={props.className}>
                         {children}
                     </Modal>
             :
@@ -218,6 +222,9 @@ export default function DraggableModal({
         >
             <div
                 {...props}
+                ref={sheetRef}
+                aria-label={dialogLabel ?? props["aria-label"]}
+                tabIndex={dialogLabel ? -1 : props.tabIndex}
                 data-ui="sheet"
                 role="dialog"
                 aria-modal={open || undefined}

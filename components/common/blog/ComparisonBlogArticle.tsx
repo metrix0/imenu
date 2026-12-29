@@ -259,7 +259,7 @@ export default function ComparisonBlogArticle({
             sections={sections}
             faq={faq}
             relatedSlugs={[
-                "alternativa-ao-ifood",
+                "ifood-vale-a-pena-restaurante",
                 "como-vender-delivery-pelo-whatsapp",
                 "cardapio-digital-qr-code-restaurante",
             ]}

@@ -19,6 +19,7 @@ const empty = <T,>(): PageData<T> => ({ rows: [], page: 0, total: 0, pageCount: 
 const blastStatus = {
     sent: { label: "Enviado", variant: "success" },
     scheduled: { label: "Agendado", variant: "info" },
+    expected: { label: "Previsto", variant: "info" },
     predicted: { label: "Agendado", variant: "info", detail: "Envio previsto para hoje. A fila abre às 19h." },
     paused: { label: "Agendado", variant: "info", detail: "A campanha está pausada e o contato segue na fila." },
     processing: { label: "Agendado", variant: "info", detail: "Envio em andamento." },
@@ -29,6 +30,7 @@ const blastStatus = {
     skipped_reactivated: { label: "Ignorado", variant: "neutral", detail: "O contato deixou de atender aos critérios do disparo." },
 } as const;
 type CrmRow = Restaurant & {
+    churned_at?: string;
     blast_status?: keyof typeof blastStatus | null;
     blast_at?: string | null;
     blast_error?: string | null;
@@ -48,9 +50,9 @@ function BlastColumnHeader({ label, detail }: { label: string; detail: string })
     </span>;
 }
 
-function formatBlastDetail(status: CrmRow["blast_status"], timestamp: string | null | undefined, error: string | null | undefined, feedback = false) {
+function formatBlastDetail(status: CrmRow["blast_status"], timestamp: string | null | undefined, error: string | null | undefined) {
     const presentation = status && blastStatus[status];
-    if (!presentation) return feedback ? "Sem registro" : "Ignorado (sem registro)";
+    if (!presentation) return "Sem registro";
     const detail = error || ("detail" in presentation ? presentation.detail : null);
     const date = timestamp && status !== "paused" ? formatDateTime(timestamp) : null;
     return [presentation.label, detail, date].filter(Boolean).join(" · ");
@@ -123,17 +125,24 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
         return () => controller.abort();
     }, [search, plan, activity, page, sort, range, showBlast, onTotalChange]);
     const showFeedback = showBlast && activity === "churned_plus";
+    const showChurnDate = activity === "churned_imenu" || activity === "churned_plus";
     return <section className={styles.tableSection} aria-label={title}>
         {title && <h2>{title}</h2>}
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
-        <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""}`}>
+        <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""} ${showChurnDate ? styles.churnDateTable : ""}`}>
             <PagedTable pageSize={10} data={data} loading={loading} rowKey={r => r.id} onPage={setPage}
                 onRowClick={openProfile} sortKey={sort?.key} sortDirection={sort?.direction} onSort={onSort} columns={[
                 { key: "name", label: "Restaurante", sortable: true, render: r => <span className="block min-w-0 truncate whitespace-nowrap font-medium" title={r.name}>{r.name}</span> },
                 { key: "status", label: "Cliente", sortable: true, render: r => <CustomerBadge restaurant={r} /> },
-                { key: "store", label: "Celular loja", sortable: true, render: r => <PhoneLink phone={r.store_phone} /> },
-                { key: "owner", label: "Celular dono", sortable: true, render: r => <PhoneLink phone={r.owner_phone || r.phone} /> },
+                ...(!showChurnDate ? [
+                    { key: "store", label: "Celular loja", sortable: true, render: (r: CrmRow) => <PhoneLink phone={r.store_phone} /> },
+                    { key: "owner", label: "Celular dono", sortable: true, render: (r: CrmRow) => <PhoneLink phone={r.owner_phone || r.phone} /> },
+                ] : []),
                 { key: "created", label: "Conta há", sortable: true, className: styles.crmAgeColumn, render: r => <span className="whitespace-nowrap">{accountAge(r.created_at)}</span> },
+                ...(showChurnDate ? [{
+                    key: "churned_at", label: "Churned at", sortable: true, className: styles.dateCell,
+                    render: (r: CrmRow) => formatDateTime(r.churned_at ?? null),
+                }] : []),
                 { key: "gmv", label: "GMV", sortable: true, className: styles.numericCell, render: r => {
                     const value = formatCurrencyFromCents(Number(r.gmv_cents) || 0);
                     return showBlast ? <span className="block truncate" title={value}>{value}</span> : value;
@@ -150,7 +159,7 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
                     key: "blast", label: "Blast",
                     header: showFeedback ? <BlastColumnHeader label="Blast" detail="WhatsApp de feedback previsto para 7 dias antes do fim do primeiro mês pago do Plus e de recuperação 3 dias após o vencimento, se a conta continuar sem acesso." /> : undefined,
                     render: (row: CrmRow) => showFeedback ? <BlastSummaryBadge complete={row.blast_status === "sent" && row.feedback_blast_status === "sent"} details={<>
-                        <div>7d: {formatBlastDetail(row.feedback_blast_status, row.feedback_blast_at, row.feedback_blast_error, true)}</div>
+                        <div>7d: {formatBlastDetail(row.feedback_blast_status, row.feedback_blast_at, row.feedback_blast_error)}</div>
                         <div>Recuperação: {formatBlastDetail(row.blast_status, row.blast_at, row.blast_error)}</div>
                     </>} /> : <BlastStatusBadge status={row.blast_status} timestamp={row.blast_at} error={row.blast_error} />,
                 }] : []),

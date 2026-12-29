@@ -12,10 +12,6 @@ const sections = [
     { id: "o-que-e", label: "O que é iMenu Plus" },
     { id: "diferencas", label: "iMenu grátis vs. Plus" },
     { id: "marketing", label: "Automações de WhatsApp" },
-    { id: "carrinho", label: "Recuperação de carrinho" },
-    { id: "reativacao", label: "Reativação de clientes" },
-    { id: "habitos", label: "Hábitos de compra" },
-    { id: "fidelidade", label: "Lembrete de fidelidade" },
     { id: "assistente", label: "Assistente IA" },
     { id: "vendas", label: "Vendas IA" },
     { id: "bonus", label: "Bônus e recursos extras" },
@@ -97,7 +93,7 @@ export default function IMenuPlusPage() {
                         <span key={id}><strong>Plus — {title}:</strong> {description}</span>
                     )),
                 ]} />
-                <p>Aprofunde-se nos guias de <Link href="/blog/centralizar-atendimento-whatsapp-restaurante" className="font-semibold text-brand underline">atendimento centralizado pelo WhatsApp</Link> e de <Link href="/blog/como-personalizar-cores-cardapio-digital" className="font-semibold text-brand underline">personalização de cores do cardápio</Link>.</p>
+                <p>Aprofunde-se nos guias de <Link href="/blog/como-vender-delivery-pelo-whatsapp#caixa-de-entrada" className="font-semibold text-brand underline">atendimento centralizado pelo WhatsApp</Link> e de <Link href="/blog/como-personalizar-cores-cardapio-digital" className="font-semibold text-brand underline">personalização de cores do cardápio</Link>.</p>
                 <p>
                     Uma diferença importante: o <strong>CRM não é um bônus pago</strong>. O histórico
                     das compras já pode ajudar a equipe gratuitamente. O Plus entra quando a loja quer
@@ -106,96 +102,25 @@ export default function IMenuPlusPage() {
                 </p>
             </BlogSection>
 
-            <BlogSection id="marketing" title="Automações de Marketing WhatsApp: falar com o público certo">
+            <BlogSection id="marketing" title="Quais mensagens o iMenu Plus automatiza no WhatsApp?">
                 <p>
-                    Mandar a mesma oferta para toda a base tende a ignorar o momento de cada cliente.
-                    No iMenu Plus, as automações trabalham quatro situações: a compra que não terminou,
-                    o cliente que deixou de voltar, o hábito de compra e os selos ou recompensas
-                    próximos de vencer.
+                    O robô básico envia o cardápio quando o cliente chama. No Plus, a aba{" "}
+                    <Link href="/painel/marketing" className="font-semibold text-brand underline">Marketing</Link>{" "}
+                    também permite recuperar carrinhos abandonados, reativar clientes inativos,
+                    lembrar o horário habitual de compra e avisar quando os selos de fidelidade vão vencer.
                 </p>
                 <p>
-                    Na área <Link href="/painel/marketing" className="font-semibold text-brand underline">Marketing</Link>,
-                    o restaurante pode configurar regras, textos e ofertas opcionais, além de acompanhar
-                    envios. A execução depende de WhatsApp conectado, configurações ativas,
-                    pedidos de descadastro e demais condições de entrega.
-                    A existência de um telefone no pedido não justifica campanhas indiscriminadas.
+                    Comece com uma automação e acompanhe quantos clientes voltam a pedir.
+                    Veja exemplos de mensagens, cupons e descadastro no{" "}
+                    <Link href="/blog/automacao-marketing-whatsapp-restaurantes" className="font-semibold text-brand underline">
+                        guia de automação de WhatsApp para restaurantes
+                    </Link>.
                 </p>
-                <BlogCallout title="Robô WhatsApp e marketing são coisas diferentes" variant="info">
-                    O Robô WhatsApp gratuito ajuda no atendimento e no fluxo dos pedidos.
-                    As <strong>automações de marketing</strong> do Plus têm outro objetivo:
-                    incentivar uma compra futura ou retomar uma oportunidade comercial.
-                </BlogCallout>
-            </BlogSection>
-
-            <BlogSection id="carrinho" title="1. Recuperação de carrinho abandonado: retomar uma escolha interrompida">
-                <p>
-                    Imagine um cliente que adiciona um hambúrguer e uma bebida, mas não conclui
-                    o pedido. Em vez de assumir que ele nunca mais voltará, a loja pode usar a
-                    automação de recuperação para enviar uma lembrança adequada quando as regras
-                    e as condições de contato forem atendidas.
-                </p>
-                <p>
-                    A mensagem deve ser clara e respeitosa. Algo como “Você deixou itens no carrinho;
-                    se ainda quiser, nosso cardápio está disponível” já comunica o motivo do contato.
-                    Uma oferta é opcional: conceder desconto em toda recuperação pode reduzir a
-                    margem sem necessariamente criar compras adicionais.
-                </p>
-                <BlogSubheading>O que acompanhar</BlogSubheading>
-                <p>
-                    Observe se clientes retornam e concluem pedidos, mas avalie também a margem e o
-                    custo das ofertas. Um carrinho abandonado não significa necessariamente falha:
-                    a pessoa pode estar comparando opções ou simplesmente ter mudado de ideia.
-                    Não prometa recuperação de todos os carrinhos.
-                </p>
-            </BlogSection>
-
-            <BlogSection id="reativacao" title="2. Reativação de clientes inativos: dar um motivo para voltar">
-                <p>
-                    Um cliente que comprava com frequência pode interromper os pedidos por mudança
-                    de rotina, preço, experiência ou por um motivo que a loja desconhece.
-                    A reativação permite trabalhar esse grupo com uma mensagem dedicada, em vez
-                    de misturá-lo aos compradores recorrentes.
-                </p>
-                <p>
-                    Um convite útil pode apresentar um produto novo, relembrar um favorito ou
-                    comunicar uma condição especial real. Seja honesto sobre o benefício oferecido
-                    e evite pressão. Se a loja não consegue atender no horário anunciado, a campanha
-                    pode prejudicar a experiência em vez de ajudar.
-                </p>
-                <p>
-                    O CRM organiza os segmentos de clientes; a automação de reativação é um recurso
-                    pago do Plus. O envio continua condicionado à conexão e à configuração
-                    do canal. Avalie o retorno junto com a frequência de compra e o custo da campanha.
-                </p>
-            </BlogSection>
-
-            <BlogSection id="habitos" title="3. Hábitos de compra: estar presente quando o cliente costuma pedir">
-                <p>
-                    Alguns consumidores repetem padrões: uma marmita perto do almoço, uma pizza
-                    na sexta-feira ou um lanche no domingo. Quando existe histórico suficiente,
-                    o iMenu pode reconhecer hábitos de dia e horário para apoiar uma comunicação
-                    no momento apropriado.
-                </p>
-                <p>
-                    O objetivo é relevância, não adivinhar o próximo pedido. Um padrão passado
-                    não garante que alguém vá comprar de novo. A loja pode configurar o lembrete
-                    e decidir se inclui uma oferta, sempre respeitando a autorização do cliente
-                    para comunicação comercial.
-                </p>
-                <BlogCallout title="Evite transformar um hábito em excesso de mensagens" variant="tip">
-                    Selecione uma ação específica, acompanhe o histórico de envios e não insista
-                    indiscriminadamente. A confiança do cliente vale mais do que um disparo extra.
-                </BlogCallout>
-            </BlogSection>
-
-            <BlogSection id="fidelidade" title="4. Lembrete de fidelidade: incentive o uso dos selos e recompensas">
-                <p>Se a loja configurou prazos de validade, o lembrete pode avisar clientes elegíveis quando seus selos ou recompensas estiverem perto de vencer. Para selos, o cliente precisa ter atingido pelo menos metade da meta.</p>
-                <p>Veja como configurar os prazos no <Link href="/blog/programa-fidelidade-restaurante" className="font-semibold text-brand underline">guia de fidelidade</Link>. A automação fica na aba Marketing.</p>
             </BlogSection>
 
             <BlogSection id="assistente" title="Assistente IA: transforme pedidos em propostas para seu cardápio">
                 <p>
-                    O <Link href="/blog/assistente-ia-para-restaurante" className="font-semibold text-brand underline">Assistente IA</Link>
+                    O <Link href="/blog/assistente-ia-para-restaurante" className="font-semibold text-brand underline">Assistente IA</Link>{" "}
                     ajuda o restaurante a trabalhar com informações do cardápio em linguagem natural.
                     Você pode pedir descrições mais claras, corrigir nomes, reorganizar produtos,
                     preparar alterações de preços definidos por você, revisar complementos ou
@@ -219,7 +144,7 @@ export default function IMenuPlusPage() {
             <BlogSection id="vendas" title="Vendas IA: transformar histórico de pedidos em oportunidades concretas">
                 <p>
                     A análise de vendas não se resume a uma lista dos itens mais vendidos. O
-                    <Link href="/blog/analise-de-vendas-com-ia" className="font-semibold text-brand underline"> Vendas IA</Link>
+                    <Link href="/blog/analise-de-vendas-com-ia" className="font-semibold text-brand underline"> Vendas IA</Link>{" "}
                     considera informações do cardápio e dos pedidos para apontar oportunidades
                     de melhoria, como apresentação de produtos, organização, descrições,
                     combinações e recomendações relacionadas à operação.
@@ -291,7 +216,7 @@ export default function IMenuPlusPage() {
                 <p>
                     O preço regular do iMenu Plus é de <strong>{IA_PLUS_PRICE_LABEL} por mês</strong>.
                     Trata-se de uma assinatura opcional, distinta dos recursos gratuitos do
-                    cardápio. A página <Link href="/painel/planos" className="font-semibold text-brand underline">Planos</Link>
+                    cardápio. A página <Link href="/painel/planos" className="font-semibold text-brand underline">Planos</Link>{" "}
                     mostra as condições e o fluxo de contratação disponíveis para cada loja.
                 </p>
                 <p>
@@ -324,7 +249,7 @@ export default function IMenuPlusPage() {
                 <p>
                     Quer ver o que está disponível? Abra <Link href="/painel/planos" className="font-semibold text-brand underline">iMenu Plus no painel</Link>.
                     Para entender a base de clientes, leia o <Link href="/blog/crm-para-restaurantes" className="font-semibold text-brand underline">guia de CRM</Link>.
-                    Para aplicar melhorias no cardápio, conheça o <Link href="/blog/assistente-ia-para-restaurante" className="font-semibold text-brand underline">Assistente IA</Link>
+                    Para aplicar melhorias no cardápio, conheça o <Link href="/blog/assistente-ia-para-restaurante" className="font-semibold text-brand underline">Assistente IA</Link>{" "}
                     e o <Link href="/blog/analise-de-vendas-com-ia" className="font-semibold text-brand underline">Vendas IA</Link>.
                 </p>
             </BlogSection>

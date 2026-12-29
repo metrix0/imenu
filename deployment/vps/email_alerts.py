@@ -236,9 +236,9 @@ def record_check(state, name, success):
     return state["checks"][name]
 
 
-def delivery_issue(state, key, now, email, at, reason):
-    queue_alert(state, key, now, "iMenu: falha no e-mail de confirmação",
-                f"{email}\n{iso(at)}\n{reason}", recipient=email)
+def delivery_issue(state, key, now, email, at, reason, alarm=False):
+    title = ("TRIGGER ALARM · " if alarm else "") + "iMenu: falha no e-mail de confirmação"
+    queue_alert(state, key, now, title, f"{email}\n{iso(at)}\n{reason}", recipient=email)
     state["active"][recipient_key(email)] = {"key": key, "at": now}
 
 
@@ -248,6 +248,27 @@ def recovered_delivery(state, email, now):
         queue_alert(state, "recovered:" + previous["key"], now,
                     "iMenu: recovered · E-mail",
                     f"Entrega de confirmação restabelecida para {email}.")
+
+
+def assess_retry_outcome(state, email, saved_retry, mail, requested, now):
+    retry_mail = (mail and mail["id"] != saved_retry["original"]
+                  and mail["at"] >= saved_retry["at"] - CLOCK_SKEW)
+    if retry_mail:
+        status = mail["status"]
+        if status == "failed" or status in TERMINAL_FAILURES:
+            reason = f"Resend: {status} após um reenvio."
+        elif now - mail["at"] >= DELIVERY_GRACE:
+            reason = f"E-mail reenviado ainda não entregue após 2 minutos (Resend: {status})."
+        else:
+            return
+    else:
+        latest_request = max(saved_retry["at"], requested or saved_retry["at"])
+        if not saved_retry.get("definite_failure") and now - latest_request < DELIVERY_GRACE:
+            return
+        reason = (f"Reenvio falhou: {saved_retry['error']}" if saved_retry["error"]
+                  else "Reenvio não produziu um novo e-mail em 2 minutos.")
+    delivery_issue(state, "retry:" + saved_retry["original"], now, email,
+                   saved_retry["at"], reason, alarm=True)
 
 
 def assess_delivery(state, requests, messages, now, retry, persist):
@@ -277,67 +298,61 @@ def assess_delivery(state, requests, messages, now, retry, persist):
         saved_retry = state["retries"].get(key)
         requested = user["at"] if user else None
         matched = mail and (requested is None or mail["at"] >= requested - CLOCK_SKEW)
-        # A newer requested code supersedes an older delivery. Do not count a
-        # repeated signup for a confirmed user as a missing confirmation request.
-        if user and not user["confirmed"] and not matched and not saved_retry:
+        # A newer signup request supersedes an older message.
+        if (matched and mail["status"] in DELIVERED) or (saved_retry and user and user["confirmed"]):
+            state["retries"].pop(key, None)
+            recovered_delivery(state, email, now)
+            continue
+        if saved_retry:
+            if requests_available:
+                assess_retry_outcome(state, email, saved_retry, mail if matched else None, requested, now)
+            continue
+
+        # Allow the most recent request its own grace period.
+        recent = mail and mail["at"] >= now - RECENT
+        sent_timeout = (mail and mail["status"] == "sent" and user and not user["confirmed"]
+                        and now - max(mail["at"], requested) >= DELIVERY_GRACE
+                        and (recent or requested >= now - RECENT))
+        if user and not user["confirmed"] and not matched and not sent_timeout:
             if requested >= now - RECENT and now - requested >= DELIVERY_GRACE:
                 issue = f"missing:{user['id']}:{requested}"
                 delivery_issue(state, issue, now, email, requested,
                                "Cadastro solicitou confirmação, mas o Resend não registrou o envio.")
             continue
-        if not mail:
+        if not mail or (not recent and key not in state["active"] and not sent_timeout):
             continue
-        recent = mail["at"] >= now - RECENT
-        watched = key in state["active"] or saved_retry is not None
-        if not recent and not watched:
-            continue
+
         status = mail["status"]
-        if status in DELIVERED:
-            if saved_retry:
-                state["retries"].pop(key, None)
-            recovered_delivery(state, email, now)
-            continue
-        if status in TERMINAL_FAILURES:
-            continue
         if status == "failed":
-            if not requests_available:
-                continue
-            if user and user["confirmed"]:
+            if not requests_available or (user and user["confirmed"]):
                 continue
             if not user:
-                # There is no verified pending account to which a code can be resent.
                 if recent:
                     delivery_issue(state, "unretryable:" + mail["id"], now, email, mail["at"],
-                                   f"Resend: {status}. Reenvio não pôde ser associado a um cadastro pendente.")
+                                   "Resend: failed. Reenvio não pôde ser associado a um cadastro pendente.")
                 continue
-            if not saved_retry:
-                # Respect the Auth resend cooldown and reserve the single retry
-                # before calling the provider, including when the response is lost.
-                if now - requested < 60:
-                    continue
-                saved_retry = {"at": now, "original": mail["id"], "error": None, "definite_failure": False}
-                state["retries"][key] = saved_retry
-                persist()
-                try:
-                    retry(email)
-                except ProviderError as error:
-                    saved_retry["error"] = str(error)
-                    saved_retry["definite_failure"] = error.status is not None
-                except (OSError, ValueError, subprocess.SubprocessError):
-                    saved_retry["error"] = "Não foi possível solicitar outro código."
-                    saved_retry["definite_failure"] = True
-                persist()
-            retry_mail = mail["id"] != saved_retry["original"] and mail["at"] >= saved_retry["at"] - CLOCK_SKEW
-            if retry_mail or saved_retry.get("definite_failure") or now - saved_retry["at"] >= DELIVERY_GRACE:
-                reason = f"Resend: {status} após um reenvio." if retry_mail else (
-                    "Reenvio não produziu um novo e-mail em 2 minutos."
-                    if not saved_retry["error"] else "Reenvio falhou: " + saved_retry["error"])
-                delivery_issue(state, "retry:" + saved_retry["original"], now, email, saved_retry["at"], reason)
+        elif not sent_timeout:
+            if status not in TERMINAL_FAILURES and status != "sent" and now - mail["at"] >= DELIVERY_GRACE:
+                delivery_issue(state, "delayed:" + mail["id"], now, email, mail["at"],
+                               f"E-mail ainda não entregue após 2 minutos (Resend: {status}).")
             continue
-        # No terminal failure yet. Resend handles delayed delivery on its own.
-        if now - mail["at"] >= DELIVERY_GRACE:
-            delivery_issue(state, "delayed:" + mail["id"], now, email, mail["at"],
-                           f"E-mail ainda não entregue após 2 minutos (Resend: {status}).")
+
+        # Reserve the one retry before calling Auth, including when the response is lost.
+        if now - requested < 60:
+            continue
+        saved_retry = {"at": now, "original": mail["id"], "error": None, "definite_failure": False}
+        state["retries"][key] = saved_retry
+        persist()
+        try:
+            retry(email)
+        except ProviderError as error:
+            saved_retry["error"] = str(error)
+            saved_retry["definite_failure"] = error.status is not None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            saved_retry["error"] = "Não foi possível solicitar outro código."
+            saved_retry["definite_failure"] = True
+        persist()
+        assess_retry_outcome(state, email, saved_retry, None, requested, now)
 
     affected = {entry["recipient"] for entry in state["alerts"].values()
                 if entry["recipient"] and entry["at"] >= now - RECENT}

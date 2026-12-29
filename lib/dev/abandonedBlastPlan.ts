@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
-import { automationPhones } from "@/lib/services/automationRecipient";
+import { automationPhones, normalizeAutomationPhone } from "@/lib/services/automationRecipient";
 import { getRecentInvalidBlastPhones } from "@/lib/services/supportBlastCooldown";
 import { getPlusChurnRecoveryCandidates, RECOVERY_CUTOFF } from "./plusChurn";
 
@@ -253,11 +253,17 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         ) : Promise.resolve({ rows: [] })
     );
     const gmvByAccount = new Map(gmv.rows.map(row => [row.account_id, Number(row.gmv_cents)]));
-    const ranked = plans.flatMap(plan => plan.rows.map(row => ({
-        ...row, kind: plan.kind, priority: CHURN_BLAST_AUTOMATIONS[plan.kind].priority, template: plan.message,
-        gmv: gmvByAccount.get(row.account_id) || 0,
-    }))).sort((a, b) =>
+    const ranked = plans.flatMap(plan => plan.rows.map(row => {
+        const ownerPhone = plan.kind === "abandoned_imenu" ? normalizeAutomationPhone(row.owner_phone) : null;
+        const sharedPhone = ownerPhone !== null && ownerPhone === normalizeAutomationPhone(row.store_phone);
+        return {
+            ...row, kind: plan.kind, priority: CHURN_BLAST_AUTOMATIONS[plan.kind].priority, template: plan.message,
+            gmv: gmvByAccount.get(row.account_id) || 0,
+            sharedPhone,
+        };
+    })).sort((a, b) =>
         (a.priority ?? 0) - (b.priority ?? 0) ||
+        Number(a.sharedPhone) - Number(b.sharedPhone) ||
         b.gmv - a.gmv || a.account_id.localeCompare(b.account_id)
     );
     const seenAccounts = new Set<string>();

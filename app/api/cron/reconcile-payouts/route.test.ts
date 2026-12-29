@@ -17,8 +17,10 @@ function request(authorized = true) {
         headers: { authorization: authorized ? "Bearer test-secret" : "Bearer invalid" },
     });
 }
-function setRun(status: string, failed_count = 0, error_message: string | null = null, has_pending_payouts = false, failed_payout_ids: string[] = []) {
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ status, failed_count, error_message, has_pending_payouts, failed_payout_ids }] });
+function setRun(status: string, counts: Partial<Record<"pending" | "processing" | "failed" | "cancelled", number>> = {}, error_message: string | null = null) {
+    (query as jest.Mock).mockResolvedValueOnce({
+        rows: [{ status, error_message, pending: 0, processing: 0, failed: 0, cancelled: 0, ...counts }],
+    });
 }
 
 beforeEach(() => {
@@ -66,68 +68,55 @@ test.each(["failed", "partial", "blocked", "running"])("does not alarm on an inc
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
-test("alarms on reserved pending payout records even when no unreserved orders remain", async () => {
-    setRun("failed", 1, null, true);
+test.each([
+    ["processing", "processing", 21],
+    ["processing", "processing", 1],
+    ["failed", "failed", 1],
+    ["partial", "cancelled", 1],
+    ["running", "pending", 1],
+    ["completed", "processing", 1],
+] as const)("alarms on a %s run with %s payouts (%i), regardless of restaurant notices", async (status, payoutStatus, count) => {
+    setRun(status, { [payoutStatus]: count });
     expect((await GET(request())).status).toBe(200);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("p.status = 'pending'"), ["2026-12-11"]);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining(`p.status = '${payoutStatus}'`), ["2026-12-11"]);
     expect(hasDuePayouts).not.toHaveBeenCalled();
-    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
-});
-
-test.each(["completed", "processing"])("does not alarm on a normal %s run", async status => {
-    setRun(status);
-    expect((await GET(request())).status).toBe(200);
-    expect(sendNtfyNotification).not.toHaveBeenCalled();
-});
-
-test("does not alarm on a normal no-sales run", async () => {
-    setRun("blocked", 0, "Nenhum restaurante com valor e chave PIX válidos para pagar.");
-    expect((await GET(request())).status).toBe(200);
-    expect(sendNtfyNotification).not.toHaveBeenCalled();
-});
-
-test.each(["failed", "partial", "processing"])("alarms on a %s run with an unnotified reserved failure", async status => {
-    setRun(status, 1, null, false, ["p1"]);
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [
-        { id: "p1", automation_run_id: "run1", restaurant_name: "Test", amount_cents: 100, failure_reason: "Falha", notice_status: null },
-    ] });
-    expect((await GET(request())).status).toBe(200);
-    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("p.status IN ('failed', 'cancelled')"), ["2026-12-11"]);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("notice.status IS DISTINCT FROM 'sent'"), expect.arrayContaining([["p1"]]));
-    expect(sendNtfyNotification).toHaveBeenCalledTimes(1);
-    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
-        trigger: "alarm", incidentKey: "payout:unnotified:run1",
-    }));
-});
-
-test.each(["failed", "partial", "processing"])("does not alarm on a %s run whose only failed payout was already notified", async status => {
-    setRun(status, 1, null, false, ["p1"]);
-    // The notice-aware SQL excludes failures with a matching sent notice.
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
-    expect((await GET(request())).status).toBe(200);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("notice.status IS DISTINCT FROM 'sent'"), expect.arrayContaining([["p1"]]));
-    expect(sendNtfyNotification).not.toHaveBeenCalled();
-});
-
-test("still alarms on a partial run with pending payouts even if its failed payout was notified", async () => {
-    setRun("partial", 1, null, true, ["p1"]);
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
-    expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).toHaveBeenCalledTimes(1);
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
         trigger: "alarm", incidentKey: "payout:daily-reconciliation:2026-12-11",
     }));
 });
 
+test("does not alarm when all payouts are paid", async () => {
+    setRun("completed");
+    expect((await GET(request())).status).toBe(200);
+    expect(sendNtfyNotification).not.toHaveBeenCalled();
+});
+
+test("does not alarm on a normal no-sales run", async () => {
+    setRun("blocked", {}, "Nenhum restaurante com valor e chave PIX válidos para pagar.");
+    expect((await GET(request())).status).toBe(200);
+    expect(sendNtfyNotification).not.toHaveBeenCalled();
+});
+
+test("summarizes mixed statuses in one daily alarm", async () => {
+    setRun("processing", { processing: 3, failed: 2, cancelled: 1, pending: 4 });
+    expect((await GET(request())).status).toBe(200);
+    expect(sendNtfyNotification).toHaveBeenCalledTimes(1);
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        message: expect.stringContaining("Em processamento: 3 · Falhas: 2 · Cancelados: 1 · Pendentes: 4"),
+    }));
+});
+
 test("alarms if a processing run has a recorded execution error", async () => {
-    setRun("processing", 0, "Erro de validação");
+    setRun("processing", {}, "Erro de validação");
     (hasDuePayouts as jest.Mock).mockResolvedValue(true);
     expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
 });
 
 test("does not alarm on processing with a historical failure when nothing remains due", async () => {
-    setRun("processing", 1, "Erro anterior");
+    setRun("processing", {}, "Erro anterior");
     expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });

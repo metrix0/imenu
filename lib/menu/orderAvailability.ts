@@ -49,6 +49,12 @@ function getDayWindows(availability: WeeklyOrderHours, day: string) {
     });
 }
 
+export function isWithinOrderHours(hours: WeeklyOrderHours, now: Date): boolean {
+    const time = now.getTime();
+    return getDayWindows(hours, getOrderScheduleDate(now))
+        .some(({ open, close }) => open <= time && time <= close);
+}
+
 export function getNextStoreOpening(settings: OrderScheduleSettings, now: Date): Date | null {
     const today = Date.parse(getOrderScheduleDate(now) + "T00:00:00-03:00");
     const vacation = parseVacationPeriod(settings.vacation_period);
@@ -86,8 +92,7 @@ export function getSameDayOrderEarliestAt(
     const nowMs = now.getTime();
     const manuallyOpen = isManualOpeningActive(settings.manual_open_until, now);
     if (!manuallyOpen && (isStoreManuallyClosed(settings.is_closed, now) ||
-        !getDayWindows(settings.availability_json, getOrderScheduleDate(now))
-            .some(({ open, close }) => open <= nowMs && nowMs <= close))) {
+        !isWithinOrderHours(settings.availability_json, now))) {
         return null;
     }
 

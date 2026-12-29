@@ -69,7 +69,8 @@ test("defaults to a single sheet without customer columns", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [order] });
     const response = await run();
     expect(response.status).toBe(200);
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("INSERT INTO imenu_private.plus_feature_trials"), [restaurantId, ["orders_export"]]);
     expect((query as jest.Mock).mock.calls[0][1]).toEqual([
         restaurantId, "2026-12-01", "2026-12-09", "all", "America/Sao_Paulo", false, 20001,
     ]);

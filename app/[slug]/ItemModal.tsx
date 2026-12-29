@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import {formatPrice, formatPriceNoRS, promotionPrice} from "@/lib/utils/formatPrice";
 import ModalMobile from "@/components/ui/HybridModal";
+import { MenuModalButton } from "@/components/ui/ModalCloseButton";
 import Loader from "@/components/ui/Loader";
 import Tooltip from "@/components/ui/Tooltip";
 import QuantityStepper from "@/components/costumer/QuantityStepper";
@@ -51,7 +52,7 @@ function ShareProduct({ slug, item }: { slug: string; item: Item }) {
 
     return <>
         <button type="button" aria-label="Compartilhar produto" title="Compartilhar produto" onClick={share}
-            className="-my-1.5 -mr-2 flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-full text-[var(--im-menu-muted,#626973)] hover:bg-[var(--im-menu-soft,#f3f4f6)]">
+            className="-my-2 -mr-2 flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-full text-[var(--im-menu-muted,#626973)] hover:bg-[var(--im-menu-soft,#f3f4f6)]">
             <Share aria-hidden size={20} strokeWidth={1.8} />
         </button>
         {feedback && <div role="status" className="col-span-2 mt-1 text-sm font-medium text-[var(--im-menu-muted,#626973)]">
@@ -407,7 +408,7 @@ export default function ItemModal({
         );
         return (
             <>
-                <div className="mt-6">
+                <div className="mt-5 [@media(max-width:767px)_and_(max-height:680px)]:mt-4">
                     {eligibleForPizza && !isSubsequentFlavor && <section aria-labelledby="pizza-flavors-title">
                         <div className="bg-[var(--im-menu-soft,#f3f4f6)] px-4 py-3">
                             <p id="pizza-flavors-title" className="font-semibold text-[var(--im-menu-muted,#4b5563)]">Sabores</p>
@@ -448,7 +449,7 @@ export default function ItemModal({
                                 }}
                                 className="mt-4"
                             >
-                                <div className="bg-[var(--im-menu-soft,#f3f4f6)] px-4 py-3 flex justify-between">
+                                <div className="bg-[var(--im-menu-soft,#f3f4f6)] px-4 py-3 [@media(max-width:767px)_and_(max-height:680px)]:py-2 flex justify-between">
                                     <div>
                                         <p className="font-semibold text-[var(--im-menu-muted,#4b5563)] 2xl:text-lg">
                                             {sc.name}
@@ -495,7 +496,7 @@ export default function ItemModal({
                                                     key={si.id}
                                                     className="2xl:text-lg w-full px-4 py-3 flex items-center justify-between gap-4"
                                                 >
-                                                    <div className="text-left">
+                                                    <div className="min-w-0 text-left [overflow-wrap:anywhere]">
                                                         <p className="font-medium 2xl:text-lg">
                                                             {si.name.replace(/\n/g, " ")}
                                                         </p>
@@ -613,6 +614,8 @@ export default function ItemModal({
             open={open}
             onClose={closeWithAnimation}
             height={0.93}
+            compensateScrollbar
+            dialogLabel={shownItem.name}
             dragRegionHeight={48}
             handle={false}
             xPadding={false}
@@ -621,20 +624,12 @@ export default function ItemModal({
 
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
 
-            <div className="relative w-full h-[260px] md:h-auto md:aspect-square">
+            <div className="relative w-full h-[clamp(132px,100dvh_-_436px,260px)] max-md:[container:product-photo/size] md:h-auto md:aspect-square">
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
-                <button
-                    type="button"
-                    aria-label="Fechar item"
-                    onClick={closeWithAnimation}
-                    className="absolute z-40 left-4 2xl:text-xl 2xl:w-15 2xl:h-10 cursor-pointer top-6 w-10 h-10 bg-white/95 text-[#1d1d1d] shadow-sm rounded-full flex items-center justify-center"
-                >
-                    <FontAwesomeIcon icon={icons.faChevronDown} className={"block md:!hidden"} />
-                    <FontAwesomeIcon icon={icons.faTimes} className={"!hidden md:!block"} />
-                </button>
+                <MenuModalButton position="photo" label="Fechar item" onClick={closeWithAnimation} />
 
-                <div className="absolute left-4 bottom-4 bg-[var(--im-menu-surface,#fff)] shadow-md rounded-full px-3 2xl:px-5 pr-4 2xl:pr-8 py-2 2xl:py-2 flex items-center gap-2 leading-none">
+                <div className="absolute left-4 bottom-4 [@container_product-photo_(height<260px)]:hidden bg-[var(--im-menu-surface,#fff)] shadow-md rounded-full px-3 2xl:px-5 pr-4 2xl:pr-8 py-2 2xl:py-2 flex items-center gap-2 leading-none">
                     {restaurant.logo_url && (
                         <Image
                             src={restaurant.logo_url}
@@ -669,22 +664,22 @@ export default function ItemModal({
                 <div className={" md:pb-62"}>
                     <div className="mt-3 px-4">
 
-                        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-                            <h1 className="break-words text-[22px] font-semibold 2xl:text-3xl">{shownItem.name}</h1>
-                            {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
-                        </div>
+                        <h1 className="break-words text-[22px] font-semibold leading-[1.27] 2xl:text-3xl">{shownItem.name}</h1>
 
                         {shownItem.description && (
-                            <p className="text-[15px] 2xl:text-lg text-[var(--im-menu-text-soft,#374151)] mb-3">
+                            <p className="mt-1.5 text-[15px] leading-[1.45] 2xl:text-lg text-[var(--im-menu-text-soft,#293342)]">
                                 {shownItem.description}
                             </p>
                         )}
 
-                        <p className="text-[18px] font-semibold 2xl:text-lg">
-                            {pizzaQuote ? <><span className="block text-xs font-normal text-[var(--im-menu-muted,#6b7280)]">Preço Final</span>{formatPrice(unitTotal)}</> : (item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
-                                : <><MenuDisplayPrice item={item} /></>
-                            }
-                        </p>
+                        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+                            <p className="text-[18px] font-semibold 2xl:text-lg">
+                                {pizzaQuote ? <><span className="block text-xs font-normal text-[var(--im-menu-muted,#6b7280)]">Preço Final</span>{formatPrice(unitTotal)}</> : (item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
+                                    : <><MenuDisplayPrice item={item} /></>
+                                }
+                            </p>
+                            {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
+                        </div>
                     </div>
 
                     {renderOptions()}
@@ -693,7 +688,7 @@ export default function ItemModal({
 
             </div>
 
-            {!readOnly && <div className="absolute left-0 right-0 bottom-0 bg-[var(--im-menu-surface,#fff)] border-t border-[var(--im-menu-border,#e5e7eb)] pt-5 pb-14 md:pb-8 px-4 flex items-center gap-3">
+            {!readOnly && <div className="absolute left-0 right-0 bottom-0 bg-[var(--im-menu-surface,#fff)] border-t border-[var(--im-menu-border,#e5e7eb)] pt-5 pb-14 [@media(max-width:767px)_and_(max-height:680px)]:pt-3 [@media(max-width:767px)_and_(max-height:680px)]:pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-8 px-4 flex items-center gap-3">
                 <QuantityStepper
                     quantity={qty}
                     decreaseDisabled={qty <= 1}
@@ -713,7 +708,7 @@ export default function ItemModal({
                     <button
                         aria-disabled={!canAdd || !canOrder}
                         onClick={handleAdd}
-                        className={`cursor-pointer w-full 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 grid grid-cols-[minmax(0,var(--cta-inset))_auto_minmax(8px,1fr)_auto_minmax(0,var(--cta-inset))] [--cta-inset:6px] sm:[--cta-inset:8px] items-center text-sm font-semibold ${
+                        className={`cursor-pointer w-full motion-safe:transition-colors motion-safe:duration-200 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 grid grid-cols-[minmax(0,var(--cta-inset))_auto_minmax(8px,1fr)_auto_minmax(0,var(--cta-inset))] [--cta-inset:6px] sm:[--cta-inset:8px] items-center text-sm font-semibold ${
                             !canOrder
                                 ? "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                                 : canAdd

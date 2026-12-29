@@ -15,7 +15,7 @@ export const metadata = createBlogArticleMetadata(article);
 const sections = [
     { id: "como-montar", label: "Como montar a galeria do prato" },
     { id: "como-adicionar", label: "Como adicionar fotos e vídeo no iMenu" },
-    { id: "como-gravar", label: "Como gravar um vídeo curto do prato" },
+    { id: "como-gravar", label: "Roteiro de 15 segundos" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
 
@@ -44,14 +44,15 @@ export default function CardapioDigitalComFotosEVideosPage() {
             article={article}
             icon={faFilm}
             takeaways={[
-                "Escolha uma capa que ajude a reconhecer o prato de relance",
-                "Mostre porção, recheio e textura com ângulos diferentes",
-                "Adicione múltiplas fotos e um vídeo pelo painel do iMenu",
+                "Um critério para escolher a foto de capa",
+                "Um roteiro de 15 segundos para gravar o prato",
+                "Um passo a passo para montar a galeria no iMenu",
             ]}
             sections={sections}
             faq={faq}
             relatedSlugs={["como-montar-cardapio-delivery", "criar-cardapio-com-ia", "imenu-plus"]}
-            ctaTitle="Mostre seus pratos no cardápio digital do iMenu"
+            signup={{ label: "Criar cardápio grátis", shortcut: { id: "como-gravar", label: "Ver roteiro de 15 s" } }}
+            ctaTitle="Comece pela foto de capa de cada prato"
         >
             <BlogSection id="como-montar" title="O que mostrar em cada foto de um cardápio digital">
                 <p>
@@ -77,17 +78,26 @@ export default function CardapioDigitalComFotosEVideosPage() {
                 ]} />
                 <p>
                     Com o <Link href="/blog/imenu-plus" className="font-semibold text-brand underline">iMenu Plus</Link>,
-                    as múltiplas fotos e o vídeo aparecem na galeria do item. A capa continua sendo
-                    a primeira foto cadastrada.
+                    cada produto aceita um vídeo de até 30 segundos e {MAX_MENU_VIDEO_MB} MB.
+                    Use a primeira posição para a foto de capa e uma das outras duas para o vídeo.
                 </p>
             </BlogSection>
 
-            <BlogSection id="como-gravar" title="Como gravar um vídeo curto para o seu prato">
+            <BlogSection id="como-gravar" title="Como gravar um vídeo de 15 segundos para o cardápio">
                 <p>
-                    Escolha um movimento e deixe o prato preencher boa parte do quadro. Para
-                    mostrar um sanduíche, grave perto de uma janela e corte o pão de forma que as
-                    camadas fiquem voltadas para a câmera. Para um combo, comece com a embalagem
-                    aberta e mostre os itens na mesma tomada.
+                    Para um hambúrguer, use a foto principal para mostrar a porção completa e o
+                    vídeo para revelar o recheio. Apoie o celular perto de uma janela e grave
+                    três trechos curtos com o mesmo prato.
+                </p>
+                <BlogSteps items={[
+                    { title: "0 a 4 segundos · Mostre o pedido inteiro", description: "Enquadre o sanduíche e só os acompanhamentos incluídos no preço. Deixe a bebida de fora se for cobrada à parte." },
+                    { title: "4 a 10 segundos · Mostre o corte", description: "Separe as metades devagar para mostrar a espessura da carne e as camadas do recheio." },
+                    { title: "10 a 15 segundos · Mostre a altura", description: "Aproxime uma metade da câmera e mantenha o corte visível por alguns segundos. Confira o resultado na tela do celular." },
+                ]} />
+                <p>
+                    Para uma <Link href="/blog/sistema-de-encomendas-online" className="font-semibold text-brand underline">confeitaria que trabalha com encomendas</Link>,
+                    repita a sequência com o bolo inteiro, o corte e a fatia. Se usar só uma foto,
+                    escolha o ângulo que melhor mostra o tamanho da porção vendida.
                 </p>
                 <BlogChecklist items={[
                     "Use luz difusa e um fundo que contraste com a comida",

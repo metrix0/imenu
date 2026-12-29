@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/database/supabaseClient";
+import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { generateUnnamedRestaurantName } from "@/lib/restaurantCreation";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import StoreSettings, {
@@ -159,14 +160,8 @@ export default function LojaPage() {
 
         setSaving(true);
         try {
-            if (needsResponsiblePhone) {
-                const { error: phoneError } = await supabase.auth.updateUser({
-                    data: { phone: responsiblePhoneDigits },
-                });
-                if (phoneError) throw phoneError;
-            }
-
-            const response = await fetch(`/api/restaurants/${restaurant.id}`, {
+            const send = needsResponsiblePhone ? qrTableAuthenticatedFetch : fetch;
+            const response = await send(`/api/restaurants/${restaurant.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

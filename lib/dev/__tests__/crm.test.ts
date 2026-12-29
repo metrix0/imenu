@@ -156,6 +156,22 @@ test("explicit column sorting overrides the Churn default", async () => {
     expect(sqlQuery.mock.calls[0][0]).toContain("ORDER BY gmv.gmv_cents ASC NULLS LAST, r.id LIMIT $2 OFFSET $3");
 });
 
+test.each(["churned_imenu", "churned_plus"])("%s returns the event timestamp and sorts by it before pagination", async (activity) => {
+    await getCrm(new URLSearchParams({
+        activity, startDate: "2026-11-09", endDate: "2026-11-15", sort: "churned_at", direction: "asc",
+    }));
+    const [sql] = sqlQuery.mock.calls[0];
+    expect(sql).toContain("churn.event_at AS churned_at");
+    expect(sql).toContain("ORDER BY churn.event_at ASC NULLS LAST, r.id LIMIT $4 OFFSET $5");
+});
+
+test("CRM tables without churn dates ignore the churn date sort", async () => {
+    await getCrm(new URLSearchParams({ sort: "churned_at", direction: "asc" }));
+    const [sql] = sqlQuery.mock.calls[0];
+    expect(sql).not.toContain("churn.event_at");
+    expect(sql).toContain("ORDER BY r.created_at DESC,r.id");
+});
+
 test("invalid dates never reach the SQL query", async () => {
     const result = await getCrm(new URLSearchParams({
         activity: "churned_plus", startDate: "2026-02-30", endDate: "2026-03-07",
@@ -202,7 +218,9 @@ test.each([
         expect(listSql).toContain("campaign.sender = 'support' AND campaign.message = ANY($8::text[])");
         expect(listSql).toContain("campaign.created_at <= churn.event_at");
         expect(listSql).not.toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7");
-        expect(listSql).toContain("'support:bulk:support:'");
+        expect(listSql).toContain("'support:bulk:support:' || campaign.id::text || ':' || contacted.id::text");
+        expect(listSql).toContain("AND outbound.restaurant_id = contacted.id\n         AND outbound.status = 'sent'");
+        expect(listSql).toContain("ORDER BY (status = 'sent') DESC, sort_at DESC NULLS LAST");
     } else {
         expect(listSql).not.toContain("feedback_blast");
     }
@@ -256,6 +274,27 @@ test("Churn displays a forecast without replacing today's confirmed delivery sta
         { id: "c", blast_status: null },
     ] });
     expect("rows" in page && page.rows[0]).not.toHaveProperty("blast_account_id");
+});
+
+test("Plus recovery shows the upcoming window and preserves recorded statuses", async () => {
+    const future = "2099-12-06T22:00:00Z";
+    const past = "2000-12-06T22:00:00Z";
+    sqlQuery.mockReset()
+        .mockResolvedValueOnce({ rows: [
+            { id: "future", recovery_due_at: future, blast_status: null },
+            { id: "past", recovery_due_at: past, blast_status: null },
+            { id: "queued", recovery_due_at: future, blast_status: "scheduled" },
+        ] })
+        .mockResolvedValueOnce({ rows: [{ total: 3 }] });
+    const page = await getCrm(new URLSearchParams({
+        activity: "churned_plus", includeBlast: "1", startDate: "2026-12-01", endDate: "2026-12-07",
+    }));
+    expect(sqlQuery.mock.calls[0][0]).toContain("+ TIME '19:00') AT TIME ZONE 'America/Sao_Paulo' AS recovery_due_at");
+    expect(page).toMatchObject({ rows: [
+        { id: "future", blast_status: "expected", blast_at: future },
+        { id: "past", blast_status: null },
+        { id: "queued", blast_status: "scheduled" },
+    ] });
 });
 
 test("regular CRM results do not include recovery blast history", async () => {
