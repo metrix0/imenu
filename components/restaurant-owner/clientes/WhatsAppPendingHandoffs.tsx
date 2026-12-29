@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Bot } from "lucide-react";
 import Button from "@/components/ui/Button";
 import DataTable from "@/components/ui/DataTable";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
+import PageBadge from "@/components/ui/PageBadge";
 import Pagination from "@/components/ui/Pagination";
 import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { formatPhone } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
@@ -53,20 +55,25 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
     const count = handoffs?.length;
     return (
         <section ref={section} aria-labelledby="pending-handoffs" className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-            <div>
-                <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                    Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
-                </h2>
-                <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">Responda aos clientes que aguardam atendimento humano pelo WhatsApp.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                        Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
+                    </h2>
+                    <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                        {count === 0 ? "Nenhum cliente aguardando atendimento no momento." : "Responda aos clientes que aguardam atendimento humano pelo WhatsApp."}
+                    </p>
+                </div>
+                <PageBadge href="/painel/robo-whatsapp" icon={Bot} size="button" className="!mt-0">
+                    Conectar WhatsApp
+                </PageBadge>
             </div>
             {error && <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-red-700">Não foi possível atualizar os atendimentos.</p>
                 <Button variant="secondary" onClick={refresh}>Tentar novamente</Button>
             </div>}
-            {(!error || handoffs) && <DataTable
-                rows={(handoffs ?? []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
-                loading={!handoffs}
-                emptyMessage="Nenhum cliente aguardando atendimento no momento."
+            {handoffs && handoffs.length > 0 && <DataTable
+                rows={handoffs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
                 rowKey={handoff => handoff.chat_id}
                 columns={[
                     {
