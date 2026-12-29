@@ -74,7 +74,7 @@ export function whatsappPaymentOptions(restaurant: CheckoutRestaurant, destinati
 }
 
 function fullAddress(address: DraftAddress) {
-    return [address.rua, address.numero, address.bairro, `${address.cidade} - ${address.estado}`, address.cep, "Brasil"].join(", ");
+    return [address.rua, address.numero, address.bairro, `${address.cidade} - ${address.estado}`, address.cep, "Brasil"].filter(Boolean).join(", ");
 }
 
 function requireCompleteAddress(restaurant: CheckoutRestaurant, address: DraftAddress) {
@@ -138,6 +138,19 @@ function deliveryTerms(restaurant: CheckoutRestaurant, draft: Pick<WhatsAppOrder
         throw new WhatsAppOrderError("Esse endereço está fora da área de entrega.");
     }
     return { fee, time: time || 40 };
+}
+
+export function completeNeighborhoodLocality(restaurant: CheckoutRestaurant, address: DraftAddress) {
+    if (restaurant.delivery_fee_mode !== "neighborhood" || !restaurant.small_city_mode_enabled) return;
+    const area = normalizeNeighborhoodName(address.bairro);
+    const matches = parseNeighborhoodDeliveryRules(restaurant.delivery_neighborhood_fee_json).filter(rule =>
+        [rule.neighborhood, ...(rule.aliases ?? [])].some(name => normalizeNeighborhoodName(name) === area));
+    const first = matches[0];
+    if (!area || !first?.city || !first.state || matches.some(rule => rule.city !== first.city || rule.state !== first.state)) return;
+    if (address.cidade && address.cidade.localeCompare(first.city, "pt-BR", { sensitivity: "base" }) !== 0) return;
+    if (address.estado && address.estado !== first.state) return;
+    address.cidade ||= first.city;
+    address.estado ||= first.state;
 }
 
 function whatsappNeighborhoodRule(restaurant: CheckoutRestaurant, address: DraftAddress, zone?: string) {
@@ -253,11 +266,15 @@ const scheduleLabel = new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
 });
 
+export function usableOrderName(name?: string): name is string {
+    return !!name && /\p{L}/u.test(name) && !/[\d@]|https?:|www\.|^(?:cliente|usu[aá]rio|sem nome|desconhecido|null|undefined|teste|whatsapp)$/iu.test(name.trim());
+}
+
 export async function quoteWhatsAppOrder(
     client: OrderDb, restaurant: CheckoutRestaurant, draft: WhatsAppOrderDraft, point: Coordinates | null, now = new Date(),
 ) {
     if (!draft.items.length) throw new WhatsAppOrderError("Adicione um produto à sacola.");
-    if (!draft.name) throw new WhatsAppOrderError("Em nome de quem fica o pedido?");
+    if (!usableOrderName(draft.name)) throw new WhatsAppOrderError("Em nome de quem fica o pedido?");
     const { fee, time } = deliveryTerms(restaurant, draft, point);
     if (!draft.payment || !whatsappPaymentOptions(restaurant, draft.destination).some(option => option.method === draft.payment)) {
         throw new WhatsAppOrderError("Escolha uma forma de pagamento disponível.");

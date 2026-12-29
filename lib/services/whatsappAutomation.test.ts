@@ -141,12 +141,12 @@ test("an abandoned cart clears the draft in the handoff and alerts the restauran
     }));
     expect(sendWahaText).toHaveBeenCalledTimes(1);
 });
-test.each([false, true])("only non-AI chats retain deterministic fallback (AI=%s)", async (enabled) => {
+test.each([false, true])("returns a retry message on AI failure and the options menu for non-AI chats (AI=%s)", async (enabled) => {
     aiEnabled = enabled;
     await processIncomingWhatsAppMessage(input);
     expect(getWhatsAppAiReply).toHaveBeenCalledTimes(enabled ? 1 : 0);
     if (enabled) {
-        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining("Tive um problema"));
         expect(sendWahaList).not.toHaveBeenCalled();
     } else {
         expect(sendWahaText).not.toHaveBeenCalled();
@@ -155,6 +155,20 @@ test.each([false, true])("only non-AI chats retain deterministic fallback (AI=%s
         expect(query).toHaveBeenCalledWith(expect.stringContaining("recent_fallback_count"), ["message:fallback", "restaurant", "chat", "list", false]);
     }
 });
+test("sends review actions with a poll fallback and plain CONFIRMAR if polling is unavailable", async () => {
+    const text = "*Resumo do pedido*\\nResponda *CONFIRMAR*.";
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text, reviewId: "abc" });
+    jest.mocked(sendWahaList).mockRejectedValueOnce(Object.assign(new Error("rejected"), { status: 500, providerCode: 473 }));
+    jest.mocked(sendWahaPoll).mockRejectedValueOnce(new WahaPollVotesUnavailableError());
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaList).toHaveBeenCalledWith("session", "chat", [
+        { title: "Confirmar pedido", rowId: "order_confirm:abc" },
+        { title: "Alterar pedido", rowId: "order_edit:abc" },
+    ], expect.objectContaining({ description: text }));
+    expect(sendWahaPoll).toHaveBeenCalled();
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", text);
+});
+
 test("keeps the complete fallback message if WAHA explicitly rejects the list", async () => {
     aiEnabled = false;
     (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { status: 422 }));

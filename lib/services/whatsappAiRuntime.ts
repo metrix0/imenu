@@ -74,39 +74,36 @@ export function isRetryableWhatsAppAiError(error: unknown): boolean {
 
 
 
-// Restaurant-only budget, shared across all model rounds and retries.
-export function createWhatsAppAiDeadline(startedAt = performance.now()) {
-    let budgetMs = 25_000;
-    const remaining = () => Math.max(0, Math.ceil(startedAt + budgetMs - performance.now()));
-    let signal = AbortSignal.timeout(remaining());
+export const WHATSAPP_REQUEST_OPTIONS = { timeout: 45_000 };
+export const WHATSAPP_AI_FAILURE = "Tive um problema para responder agora. Tente novamente em instantes.";
+
+export function whatsappContinuationTokens(imageCount: number) {
+    return 2_200 + 450 * imageCount;
+}
+
+export function whatsappReplySettings(imageCount: number) {
     return {
-        get signal() {
-            // Also enforce the monotonic deadline if the timer has not fired yet.
-            if (!signal.aborted && remaining() === 0)
-                signal = AbortSignal.abort(new DOMException("AI deadline expired", "TimeoutError"));
-            return signal;
-        },
-        remaining,
-        extend() {
-            if (budgetMs >= 45_000) return;
-            budgetMs += 10_000;
-            signal = AbortSignal.timeout(remaining());
-        },
+        model: process.env.OPENAI_SUPPORT_MODEL?.trim() || "gpt-6-luna",
+        max_output_tokens: 800 + 450 * imageCount,
+        store: false as const,
+        include: ["reasoning.encrypted_content" as const],
     };
 }
 
-export async function retryWhatsAppAiOperation<T>(operation: () => Promise<T>, onRetry: (attempt: number, total: number, error: unknown) => void, deadline?: ReturnType<typeof createWhatsAppAiDeadline>): Promise<T> {
+// Never echo model control text, malformed tool calls or editorial instructions to a customer.
+export function hasInternalWhatsAppText(value: string) {
+    return /(?:\bfunctions\.|assistant\s+to=|\?channel=|<\|(?:channel|assistant|analysis)|\b(?:search_menu|order_(?:set_\w+|review|options|status)|search_knowledge)\b|[{,]\s*"(?:query|arguments|tool_calls|function_call)"\s*:|^\s*\(\s*se\b[^)]*\b(?:deve|pergunte|pode gerar|responda|chame)\b|\[cole seu link aqui\])/imu.test(value);
+}
+
+export const WHATSAPP_REWRITE = "Reescreva apenas a resposta ao cliente, em português. Remova instruções internas, JSON e chamadas de ferramentas. Use os resultados disponíveis e não repita ações.";
+
+export async function retryWhatsAppAiOperation<T>(operation: () => Promise<T>, onRetry: (attempt: number, total: number, error: unknown) => void): Promise<T> {
     for (let attempt = 0; ; attempt += 1) {
         try {
-            deadline?.signal.throwIfAborted();
             return await operation();
         } catch (error) {
             const delay = AI_RETRY_DELAYS_MS[attempt];
-            const expired = deadline?.signal.aborted === true;
-            const deadlineAbort = expired && (error as { name?: string } | null)?.name === "APIUserAbortError";
-            if (delay === undefined || (!deadlineAbort && !isRetryableWhatsAppAiError(error))) throw error;
-            deadline?.extend();
-            if (deadline && deadline.remaining() <= delay) throw error;
+            if (delay === undefined || !isRetryableWhatsAppAiError(error)) throw error;
             onRetry(attempt + 1, AI_RETRY_DELAYS_MS.length, error);
             await new Promise(resolve => setTimeout(resolve, delay));
         }

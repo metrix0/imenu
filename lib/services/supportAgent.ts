@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import type { WahaDownloadedMedia } from "@/lib/services/wahaClient";
 import { loadSupportMedia } from "@/lib/services/supportMedia";
 import type { ResponseOutputItem } from "openai/resources/responses/responses";
-import { whatsappAiPrompt, isAiOutputBudgetExhausted, whatsappAiContinuationMessage, logWhatsAppAiResponse, WHATSAPP_EMPTY_IMAGE_REPLY } from "@/lib/services/whatsappAiRuntime";
+import { whatsappReplySettings, whatsappContinuationTokens, WHATSAPP_REQUEST_OPTIONS, hasInternalWhatsAppText, WHATSAPP_REWRITE, whatsappAiPrompt, isAiOutputBudgetExhausted, whatsappAiContinuationMessage, logWhatsAppAiResponse, WHATSAPP_EMPTY_IMAGE_REPLY } from "@/lib/services/whatsappAiRuntime";
 import { openAiAlertFetch, trackOpenAiOperation } from "@/lib/services/openAiAlerts";
 
 import { query } from "@/lib/database/sql";
@@ -422,8 +422,8 @@ async function generateSupportReplyCore(
     if (shouldReviewLoop) contextInstructions += SUPPORT_LOOP_REVIEW_RULE;
     if (imageInputs.length) contextInstructions += whatsappImageInstructions(imageInputs.length);
 
-    const model =
-        process.env.OPENAI_SUPPORT_MODEL?.trim() || "gpt-6-luna";
+    const settings = whatsappReplySettings(imageInputs.length);
+    const { model } = settings;
     const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Suporte IA", "support") });
     const serverUrl =
         (options?.mcpBaseUrl || getSupportMcpBaseUrl()) +
@@ -432,7 +432,7 @@ async function generateSupportReplyCore(
         (draftId ? "&draftId=" + encodeURIComponent(draftId) : "");
 
     const request = {
-            model,
+            ...settings,
             ...whatsappAiPrompt(model, SUPPORT_INSTRUCTIONS, contextInstructions, [
                 ...history.rows.map((message) => {
                     const imageIndex = imageInputs.findIndex(item => item.message === message);
@@ -466,12 +466,9 @@ async function generateSupportReplyCore(
                     require_approval: "never",
                 } as any,
             ],
-            max_output_tokens: imageInputs.length ? 800 + 450 * imageInputs.length : 800,
-            store: false,
-            include: ["reasoning.encrypted_content" as const],
         };
     let requestStartedAt = performance.now();
-    let response = await client.responses.create(request, { timeout: 45_000 });
+    let response = await client.responses.create(request, WHATSAPP_REQUEST_OPTIONS);
     logWhatsAppAiResponse("support", model, requestStartedAt, response);
     const firstResponse = response;
     let continued = false;
@@ -491,9 +488,9 @@ async function generateSupportReplyCore(
                         content: whatsappAiContinuationMessage(imageInputs.length > 0),
                     },
                 ],
-                max_output_tokens: 2_200 + 450 * imageInputs.length,
+                max_output_tokens: whatsappContinuationTokens(imageInputs.length),
             },
-            { timeout: 45_000 }
+            WHATSAPP_REQUEST_OPTIONS
         );
         logWhatsAppAiResponse("support", model, requestStartedAt, response);
     }
@@ -511,7 +508,7 @@ async function generateSupportReplyCore(
     let imageSummaries: string[] = [];
     let handoffState: SupportAgentReply["handoffState"];
 
-    for (let retriedEmptyImageReply = false; ; retriedEmptyImageReply = true) {
+    for (let retriedInvalidReply = false; ; retriedInvalidReply = true) {
         if (response.status !== "completed") {
             const reason = response.incomplete_details?.reason;
             const error = new Error(
@@ -522,7 +519,7 @@ async function generateSupportReplyCore(
                 response.status === "incomplete" &&
                 reason === "max_output_tokens"
             ) {
-                error.code = !continued && !retriedEmptyImageReply
+                error.code = !continued && !retriedInvalidReply
                     ? "SUPPORT_AI_MAX_OUTPUT_TOKENS"
                     : "SUPPORT_AI_CONTINUATION_EXHAUSTED";
             }
@@ -555,24 +552,28 @@ async function generateSupportReplyCore(
                   ? "prompted"
                   : null;
 
-        if (!imageInputs.length || rawText || handoffState || retriedEmptyImageReply) break;
+        if (handoffState) break;
+        const internal = hasInternalWhatsAppText(rawText);
+        if (!internal && (!imageInputs.length || rawText)) break;
+        if (retriedInvalidReply) throw new Error("Invalid WhatsApp support reply after retry.");
 
-        console.info("[SUPPORT_AI] Empty image reply; retrying once.");
+        console.info("[SUPPORT_AI] Invalid reply; retrying once.");
         requestStartedAt = performance.now();
         response = await client.responses.create(
             {
                 ...request,
+                tool_choice: "none",
                 input: [
                     ...request.input,
-                    ...allOutput,
+                    ...allOutput.filter(item => item.type !== "message" || !internal),
                     {
                         role: "user",
-                        content: WHATSAPP_EMPTY_IMAGE_REPLY,
+                        content: internal ? WHATSAPP_REWRITE : WHATSAPP_EMPTY_IMAGE_REPLY,
                     },
                 ],
-                max_output_tokens: 2_200 + 450 * imageInputs.length,
+                max_output_tokens: whatsappContinuationTokens(imageInputs.length),
             },
-            { timeout: 45_000 }
+            WHATSAPP_REQUEST_OPTIONS
         );
         logWhatsAppAiResponse("support", model, requestStartedAt, response);
         inputTokens = response.usage?.input_tokens == null ? null : response.usage.input_tokens + (inputTokens ?? 0);

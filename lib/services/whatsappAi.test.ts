@@ -24,7 +24,7 @@ const call = (name: string, args = {}) => ({ output_text: "", output: [{ type: "
 beforeEach(() => {
     jest.clearAllMocks();
     process.env.OPENAI_API_KEY = "test-key";
-    process.env.OPENAI_WHATSAPP_BOT_MODEL = "gpt-6-luna";
+    process.env.OPENAI_SUPPORT_MODEL = "gpt-6-luna";
     counts = { chat_count: 0, restaurant_count: 0 };
     (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
     (OpenAI as unknown as jest.Mock).mockImplementation(() => ({ responses: { create } }));
@@ -200,7 +200,7 @@ test("provides available category names for broad requests and keeps the restaur
             ] };
         }
         if (sql.includes("FROM items")) {
-            expect(params).toEqual(["restaurant", "%Acompanhamentos%", false, ["Acompanhamentos"]]);
+            if (params[1] !== "%Acompanhamentos%") return { rows: [] };
             return { rows: [{ name: "Batata", price_cents: 1200, ...available }, { name: "Onion Rings", price_cents: 1500, ...available }] };
         }
         return { rows: [counts] };
@@ -220,67 +220,78 @@ test("provides available category names for broad requests and keeps the restaur
     expect(create).toHaveBeenCalledTimes(2);
 });
 
-test("bounds history, input, output and search rounds", async () => {
+test("uses support settings, complete messages and a separate timeout per model call", async () => {
     (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([
-        { id: "old-message", fromMe: false, body: "old", timestamp: Date.now() / 1000 - 3600 },
-        { id: "recent-message", fromMe: true, body: "x".repeat(5000), timestamp: Date.now() / 1000 },
+        { id: "old", fromMe: false, body: "old", timestamp: Date.now() / 1000 - 3600 },
+        { id: "recent", fromMe: true, body: "x".repeat(5000), timestamp: Date.now() / 1000 },
     ]);
+    create.mockResolvedValueOnce(call("search_menu", { query: "pizza" }));
     await getWhatsAppAiReply({ ...input, body: "q".repeat(5000) });
     const request = create.mock.calls[0][0];
-    expect(requestHistory(request)).toHaveLength(3);
     expect(requestHistory(request)[0].content).toContain("Histórico anterior");
-    expect(requestHistory(request)[1].content).toContain("x".repeat(800));
-    expect(requestHistory(request)[2].content).toHaveLength(2000);
-    expect(request).toMatchObject({ max_output_tokens: 400, store: false, parallel_tool_calls: false });
-    expect(create.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
-    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
-    create.mockReset().mockResolvedValue(call("search_menu", { query: "pizza" }));
-    await getWhatsAppAiReply(input);
-    expect(create).toHaveBeenCalledTimes(4);
-    expect(create.mock.calls[3][0].tool_choice).toBe("none");
-});
-test("extends a restaurant deadline only on retries, across tool rounds", async () => {
-    jest.useFakeTimers();
-    const timeouts: number[] = [];
-    const transient = Object.assign(new Error("unavailable"), { status: 503 });
-    create.mockImplementationOnce(async (_request, options) => {
-        timeouts.push(options.timeout);
-        await new Promise(resolve => setTimeout(resolve, 24_000));
-        throw transient;
-    }).mockImplementationOnce(async (_request, options) => {
-        timeouts.push(options.timeout);
-        await new Promise(resolve => setTimeout(resolve, 5_000));
-        return call("search_menu", { query: "pizza" });
-    }).mockImplementationOnce(async (_request, options) => {
-        timeouts.push(options.timeout);
-        await new Promise(resolve => setTimeout(resolve, options.timeout));
-        throw Object.assign(new Error("aborted"), { name: "APIUserAbortError" });
-    }).mockImplementationOnce(async (_request, options) => {
-        timeouts.push(options.timeout);
-        return { output_text: "Olá!", output: [] };
-    });
-    const reply = getWhatsAppAiReply(input);
-    await jest.advanceTimersByTimeAsync(45_000);
-    expect(await reply).toEqual({ text: "Olá!" });
-    expect(timeouts).toEqual([25_000, 10_500, 5_500, 9_500]);
-    expect(create.mock.calls[2][0]).toEqual(create.mock.calls[3][0]);
-    expect(create.mock.calls[2][1].signal).not.toBe(create.mock.calls[3][1].signal);
-    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("catalog.content"))).toHaveLength(1);
+    expect(requestHistory(request)[1].content).toContain("x".repeat(5000));
+    expect(requestHistory(request)[2].content).toHaveLength(5000);
+    expect(request).toMatchObject({ max_output_tokens: 800, store: false, include: ["reasoning.encrypted_content"] });
+    expect(request.reasoning).toBeUndefined();
+    expect(request.parallel_tool_calls).toBeUndefined();
+    expect(create.mock.calls.map(([, options]) => options.timeout)).toEqual([45_000, 45_000]);
 });
 
-test("retries deadline aborts up to an absolute 45-second model budget", async () => {
-    jest.useFakeTimers();
-    const timeouts: number[] = [];
-    create.mockImplementation(async (_request, options) => {
-        timeouts.push(options.timeout);
-        await new Promise(resolve => setTimeout(resolve, options.timeout));
-        throw Object.assign(new Error("aborted"), { name: "APIUserAbortError" });
-    });
-    const reply = getWhatsAppAiReply(input);
-    await jest.advanceTimersByTimeAsync(45_000);
-    expect(await reply).toBeNull();
-    expect(timeouts).toEqual([25_000, 9_500, 8_500]);
-    expect(create).toHaveBeenCalledTimes(3);
+test("retrieves the current menu and prior request before a short follow-up", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([
+        { id: "previous", fromMe: false, body: "Quero uma pizza grande", timestamp: Date.now() / 1000 - 10 },
+    ]);
+    (query as jest.Mock).mockImplementation(async (sql: string) => sql.includes("FROM items")
+        ? { rows: [{ name: "Pizza da casa", price_cents: 2000 }] } : { rows: [counts] });
+    await getWhatsAppAiReply({ ...input, body: "E essa?" });
+    expect(requestInstructions(create.mock.calls[0][0])).toContain("Pizza da casa");
+});
+
+test("rewrites leaked tool text once and suppresses a second malformed reply", async () => {
+    create.mockResolvedValue({ output_text: 'functions.search_menu {"query":"bebidas"}', output: [] });
+    expect(await getWhatsAppAiReply(input)).toBeNull();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0].tool_choice).toBe("none");
+});
+
+test("handles different actions requested in the same round", async () => {
+    create.mockResolvedValueOnce({ output: [...call("search_menu", { query: "pizza" }).output,
+        { ...call("payment").output[0], call_id: "second" }] });
+    await getWhatsAppAiReply(input);
+    expect(create.mock.calls[1][0].input.filter((item: any) => item.type === "function_call_output")).toHaveLength(2);
+});
+
+test("routes edits of submitted orders to an offer of staff help", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([
+        { id: "notice", fromMe: true, body: "Pedido #3 registrado.", timestamp: Date.now() / 1000 - 90 },
+    ]);
+    const reply = await getWhatsAppAiReply({ ...input, body: "Acrescente uma fanta nesse pedido" });
+    expect(reply?.text).toContain("atendente");
+    expect(create).not.toHaveBeenCalled();
+});
+
+test("does not treat a customer name as a direct handoff request", async () => {
+    create.mockResolvedValue(call("handoff", { consent: "explicit_request" }));
+    const reply = await getWhatsAppAiReply({ ...input, body: "Em meu nome, Lucas" });
+    expect(reply?.flow).toBeUndefined();
+    expect(create.mock.calls[0][0].tools).not.toContainEqual(expect.objectContaining({ name: "handoff" }));
+});
+
+test("offers a staff check for an extra found only in a dish description", async () => {
+    (query as jest.Mock).mockImplementation(async (sql: string) => sql.includes("FROM items")
+        ? { rows: [{ name: "Marmita", description: "Arroz e batata frita", price_cents: 2000 }] } : { rows: [counts] });
+    const reply = await getWhatsAppAiReply({ ...input, body: "Pode adicionar batata frita?" });
+    expect(reply?.text).toContain("atendente");
+    expect(create).not.toHaveBeenCalled();
+});
+
+test("clarifies an additional unit already listed in a dispatch notice", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([
+        { id: "notice", fromMe: true, body: "Pedido #1\n1x Coca-cola Lata", timestamp: Date.now() / 1000 - 90 },
+    ]);
+    const reply = await getWhatsAppAiReply({ ...input, body: "Pode acrescentar Coca-Cola Lata?" });
+    expect(reply?.text).toContain("mais uma unidade");
+    expect(create).not.toHaveBeenCalled();
 });
 
 test("falls back on provider failure or an invalid tool", async () => {
@@ -311,7 +322,7 @@ test("logs sanitized model failure diagnostics while preserving fallback", async
         expect(await getWhatsAppAiReply(input)).toBeNull();
         expect(warn).toHaveBeenCalledWith("[WHATSAPP_AI] fallback", expect.objectContaining({
             restaurantId: "restaurant", error: expect.stringContaining("ECONNRESET"),
-            round: 1, elapsedMs: expect.any(Number), roundElapsedMs: expect.any(Number), deadlineExpired: false,
+            round: 1, elapsedMs: expect.any(Number), roundElapsedMs: expect.any(Number),
         }));
         expect(JSON.stringify(warn.mock.calls)).not.toContain("private customer message");
     } finally { warn.mockRestore(); }
@@ -373,7 +384,7 @@ test("does not execute tools or emit a stale answer", async () => {
     const isLatest = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValue(false);
     create.mockResolvedValue(call("search_menu", { query: "pizza" }));
     expect(await getWhatsAppAiReply({ ...input, isLatest })).toEqual({ skipReply: true });
-    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("FROM items"))).toBe(false);
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("FROM items"))).toHaveLength(1);
 });
 
 test("retries a failed iMenu check after model completion without repeating the model call or alarming", async () => {
@@ -456,7 +467,7 @@ test("recovers an incomplete model answer before executing any partial call", as
     await expect(getWhatsAppAiReply(input)).resolves.toEqual({ text: "Temos pizza!" });
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1][0].max_output_tokens).toBe(2200);
-    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("FROM items"))).toBe(false);
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("FROM items"))).toHaveLength(1);
 });
 
 test("retries a completed text response that has no usable output before alarming", async () => {
@@ -498,7 +509,7 @@ test("directly sends a current image with its caption and saves a summary separa
 
 
 test("does not expose information tools whose answers are already in the official context", async () => {
-    await getWhatsAppAiReply({ ...input, variables: { ...input.variables, LINK_DO_CARDAPIO: "https://imenuapp.com.br/loja", INFORMACOES_DE_ENTREGA: "Grátis", FORMAS_DE_PAGAMENTO: "Pix" } });
+    await getWhatsAppAiReply({ ...input, body: "Quero falar com um atendente", variables: { ...input.variables, LINK_DO_CARDAPIO: "https://imenuapp.com.br/loja", INFORMACOES_DE_ENTREGA: "Grátis", FORMAS_DE_PAGAMENTO: "Pix" } });
     const tools = create.mock.calls[0][0].tools.map((tool: { name: string }) => tool.name);
     expect(tools).not.toContain("menu_link");
     expect(tools).not.toContain("delivery");
