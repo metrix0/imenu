@@ -98,7 +98,10 @@ export default function ComoVenderDeliveryPeloWhatsappPage() {
                 <BlogCallout title="Regra simples" variant="tip">
                     Toda informação repetida em várias conversas deve estar no cardápio ou
                     em uma resposta padronizada. Toda decisão específica daquele cliente
-                    continua na conversa.
+                    continua na conversa. Para ver como o cliente escolhe os itens e confirma o pedido,{" "}
+                    <Link href="/blog/robo-whatsapp-para-restaurante#testar-robo" className="font-semibold text-brand underline">
+                        teste o chatbot de WhatsApp para restaurante
+                    </Link>.
                 </BlogCallout>
             </BlogSection>
 

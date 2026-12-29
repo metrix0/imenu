@@ -470,17 +470,17 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     },
     {
         slug: "robo-whatsapp-para-restaurante",
-        title: "Robô de WhatsApp para restaurante: automatize atendimento sem perder o toque humano",
-        shortTitle: "Robô de WhatsApp para restaurante",
-        metaTitle: "Robô de WhatsApp para restaurante: guia | iMenu",
+        title: "Chatbot de WhatsApp para restaurante",
+        shortTitle: "Chatbot de WhatsApp para restaurante",
+        metaTitle: "Chatbot WhatsApp para Restaurante – Teste sem Cadastro | iMenu",
         metaDescription:
-            "Veja como usar robô, chatbot e atendimento automático no WhatsApp do restaurante para enviar cardápio, status, entrega e pagamentos.",
+            "Teste um chatbot de WhatsApp para restaurante sem cadastro. Compare o robô grátis que envia o cardápio com a IA do iMenu Plus que fecha pedidos na conversa.",
         excerpt:
-            "Um fluxo prático de chatbot para responder dúvidas repetitivas, levar o cliente ao cardápio e transferir exceções para a equipe.",
+            "O robô grátis envia o cardápio. Com a IA do iMenu Plus, o cliente faz o pedido inteiro pelo WhatsApp.",
         category: "Vendas",
-        readingTime: "10 min de leitura",
+        readingTime: "6 min de leitura",
         publishedAt: "2026-08-17",
-        updatedAt: "2026-12-18",
+        updatedAt: "2026-12-29",
     },
     {
         slug: "criar-cardapio-com-ia",

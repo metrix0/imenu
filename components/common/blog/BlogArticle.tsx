@@ -37,7 +37,6 @@ type BlogArticleData = Omit<BlogArticleDefinition, "category"> & {
 type BlogArticleProps = {
     article: BlogArticleData;
     icon: IconDefinition;
-    takeaways: string[];
     sections: ArticleSectionLink[];
     faq: ArticleFaq[];
     relatedSlugs: string[];
@@ -46,7 +45,10 @@ type BlogArticleProps = {
     guideLabel?: string;
     canonicalUrl?: string;
     children: React.ReactNode;
-};
+} & (
+    | { takeaways: string[]; heroMedia?: never }
+    | { heroMedia: React.ReactElement; takeaways?: never }
+);
 
 type RelatedTool = {
     href: string;
@@ -125,6 +127,7 @@ export default function BlogArticle({
     article,
     icon,
     takeaways,
+    heroMedia,
     sections,
     faq,
     relatedSlugs,
@@ -199,8 +202,8 @@ export default function BlogArticle({
             />
 
             <header className="overflow-hidden border-b border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50/60">
-                <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-14 md:grid-cols-[1.18fr_0.82fr] md:py-20">
-                    <div className="min-w-0">
+                <div className={`mx-auto grid max-w-6xl items-center px-6 md:grid-cols-[1.18fr_0.82fr] ${heroMedia ? "gap-6 py-7 md:gap-10 md:py-10" : "gap-10 py-14 md:py-20"}`}>
+                    <div className={heroMedia ? "min-w-0 max-md:[&>*+*]:mt-4 [&>h1]:text-balance" : "min-w-0"}>
                         <nav aria-label="Navegação estrutural" className="text-sm text-gray-500">
                             <Link href="/blog" className="hover:text-brand hover:underline">Blog</Link>
                             <span aria-hidden="true" className="mx-2">/</span>
@@ -228,7 +231,7 @@ export default function BlogArticle({
                         </div>
                     </div>
 
-                    {usesQrCodeMesaHero ? (
+                    {heroMedia ?? (usesQrCodeMesaHero ? (
                         <img
                             src="/images/QRCodeMesa.png"
                             alt="Cliente usando o celular para escanear um QR Code na mesa do restaurante"
@@ -243,7 +246,7 @@ export default function BlogArticle({
                                 </span>
                                 <h2 className="mt-5 text-xl font-bold text-gray-950">Ao terminar, você terá</h2>
                                 <ul className="mt-5 space-y-4">
-                                    {takeaways.map((takeaway) => (
+                                    {takeaways?.map((takeaway) => (
                                         <li key={takeaway} className="flex gap-3 text-sm leading-6 text-gray-600">
                                             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
                                                 <FontAwesomeIcon icon={faCheck} className="h-2.5 w-2.5" />
@@ -254,7 +257,7 @@ export default function BlogArticle({
                                 </ul>
                             </div>
                         </div>
-                    )}
+                    ))}
                 </div>
             </header>
 
