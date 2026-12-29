@@ -54,9 +54,9 @@ export default function QuantoSobraRestauranteIfoodPage() {
             sections={sections}
             faq={faq}
             relatedSlugs={[
-                "taxa-ifood-para-restaurante",
                 "comissao-ifood",
-                "quanto-custa-vender-no-ifood",
+                "ifood-vale-a-pena-restaurante",
+                "alternativa-ao-ifood",
             ]}
             ctaTitle="Receba também pedidos pelo seu próprio cardápio"
         >
@@ -82,7 +82,7 @@ export default function QuantoSobraRestauranteIfoodPage() {
                 <p>
                     Para avaliar o mês inteiro, some os pedidos e inclua a mensalidade
                     quando ela for devida. O guia de {" "}
-                    <Link href="/blog/quanto-ifood-cobra" className="font-semibold text-brand underline">
+                    <Link href="/blog/comissao-ifood#conta-mensal" className="font-semibold text-brand underline">
                         quanto o iFood cobra
                     </Link>{" "}
                     mostra essa conta mensal completa.

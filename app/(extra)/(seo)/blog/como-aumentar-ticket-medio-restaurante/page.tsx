@@ -66,7 +66,7 @@ export default function ComoAumentarTicketMedioPage() {
             relatedSlugs={[
                 "como-criar-combo-no-delivery",
                 "como-montar-cardapio-delivery",
-                "quanto-ifood-cobra",
+                "comissao-ifood",
             ]}
             ctaTitle="Use o cardápio para vender o pedido completo"
         >

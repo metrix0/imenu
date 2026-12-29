@@ -64,7 +64,7 @@ export default function AlternativaAoIfoodPage() {
             sections={sections}
             faq={faq}
             relatedSlugs={[
-                "quanto-ifood-cobra",
+                "comissao-ifood",
                 "como-vender-delivery-pelo-whatsapp",
                 "como-montar-cardapio-delivery",
             ]}

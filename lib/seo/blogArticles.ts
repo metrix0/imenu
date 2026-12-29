@@ -525,46 +525,18 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         updatedAt: "2026-08-17",
     },
     {
-        slug: "taxa-ifood-para-restaurante",
-        title: "Taxa do iFood para restaurante: comissão, pagamento e mensalidade",
-        shortTitle: "Taxa do iFood para restaurante",
-        metaTitle: "Taxa do iFood para Restaurante: Veja os Custos | iMenu",
-        metaDescription:
-            "Veja a taxa do iFood para restaurante, comissão dos planos, pagamento online, mensalidade e como calcular o custo real da sua loja.",
-        excerpt:
-            "Entenda quais cobranças entram na conta, como os percentuais são aplicados e onde conferir a taxa real do seu contrato.",
-        category: "Gestão",
-        readingTime: "7 min de leitura",
-        publishedAt: "2026-10-07",
-        updatedAt: "2026-10-07",
-    },
-    {
         slug: "comissao-ifood",
         title: "Comissão do iFood: quanto é e como calcular por pedido",
         shortTitle: "Comissão do iFood",
         metaTitle: "Comissão do iFood: Quanto é e Como Calcular | iMenu",
         metaDescription:
-            "Veja a comissão do iFood nos planos Básico e Entrega, calcule o valor por pedido e entenda por que comissão não é o custo total.",
+            "O iFood cobra 12% no Básico e 23% no Entrega. Calcule a comissão por pedido sem cadastro e veja quanto sobra após a taxa de pagamento e a mensalidade.",
         excerpt:
-            "Transforme 12% ou 23% em reais por pedido e separe comissão de pagamento, mensalidade e outros custos do delivery.",
+            "O iFood cobra 12% de comissão no Básico e 23% no Entrega. Se o cliente pagar pelo app, a taxa de pagamento soma mais 3,2%.",
         category: "Gestão",
-        readingTime: "6 min de leitura",
+        readingTime: "4 min de leitura",
         publishedAt: "2026-10-07",
-        updatedAt: "2026-10-07",
-    },
-    {
-        slug: "quanto-custa-vender-no-ifood",
-        title: "Quanto custa vender no iFood? Faça a conta completa do restaurante",
-        shortTitle: "Quanto custa vender no iFood",
-        metaTitle: "Quanto Custa Vender no iFood? Conta Completa | iMenu",
-        metaDescription:
-            "Veja quanto custa vender no iFood por mês, separe comissão, pagamento, mensalidade e custos do restaurante e calcule sua margem.",
-        excerpt:
-            "Separe custos da plataforma e da operação para descobrir quanto o canal realmente consome do faturamento e da margem.",
-        category: "Gestão",
-        readingTime: "7 min de leitura",
-        publishedAt: "2026-10-07",
-        updatedAt: "2026-10-07",
+        updatedAt: "2026-12-29",
     },
     {
         slug: "quanto-sobra-restaurante-ifood",
@@ -592,20 +564,6 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Delivery",
         readingTime: "7 min de leitura",
         publishedAt: "2026-10-07",
-        updatedAt: "2026-10-07",
-    },
-    {
-        slug: "quanto-ifood-cobra",
-        title: "Quanto o iFood cobra do restaurante? Taxas, planos e cálculo real",
-        shortTitle: "Quanto o iFood cobra",
-        metaTitle: "Quanto o iFood cobra? Taxas e cálculo em 2026 | iMenu",
-        metaDescription:
-            "Veja quanto o iFood cobra em 2026, entenda as taxas dos planos Básico e Entrega e calcule quanto sobra e quanto cobrar no aplicativo.",
-        excerpt:
-            "Entenda comissão, pagamento online e mensalidade com exemplos de R$ 30 mil — sem confundir taxa nominal com custo efetivo.",
-        category: "Gestão",
-        readingTime: "10 min de leitura",
-        publishedAt: "2026-08-15",
         updatedAt: "2026-10-07",
     },
     {

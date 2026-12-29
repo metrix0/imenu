@@ -33,7 +33,7 @@ type RelatedLink = {
 
 const TOOL_RELATED_LINKS: Record<string, readonly RelatedLink[]> = {
     "calculadora-taxas-ifood": [
-        { href: "/blog/quanto-ifood-cobra", label: "Quanto o iFood cobra do restaurante" },
+        { href: "/blog/comissao-ifood", label: "Quanto o iFood cobra do restaurante" },
         { href: "/ferramentas/calculadora-comissao-delivery", label: "Calculadora de comissão de delivery" },
         { href: "/blog/alternativa-ao-ifood", label: "Alternativas ao iFood para restaurantes" },
     ],
@@ -64,7 +64,7 @@ const TOOL_RELATED_LINKS: Record<string, readonly RelatedLink[]> = {
     ],
     "calculadora-comissao-delivery": [
         { href: "/ferramentas/calculadora-taxas-ifood", label: "Calculadora de taxas do iFood" },
-        { href: "/blog/quanto-ifood-cobra", label: "Quanto o iFood cobra do restaurante" },
+        { href: "/blog/comissao-ifood", label: "Quanto o iFood cobra do restaurante" },
         { href: "/blog/alternativa-ao-ifood", label: "Alternativas ao iFood para restaurantes" },
     ],
     "calculadora-cmv": [

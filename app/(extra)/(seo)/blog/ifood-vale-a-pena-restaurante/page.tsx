@@ -56,8 +56,8 @@ export default function IfoodValeAPenaRestaurantePage() {
             sections={sections}
             faq={faq}
             relatedSlugs={[
-                "quanto-custa-vender-no-ifood",
-                "quanto-ifood-cobra",
+                "comissao-ifood",
+                "quanto-sobra-restaurante-ifood",
                 "alternativa-ao-ifood",
             ]}
             ctaTitle="Construa um canal próprio sem abandonar o que funciona"
@@ -99,7 +99,7 @@ export default function IfoodValeAPenaRestaurantePage() {
                         quanto sobra por pedido
                     </Link>{" "}
                     e {" "}
-                    <Link href="/blog/quanto-custa-vender-no-ifood" className="font-semibold text-brand underline">
+                    <Link href="/blog/comissao-ifood#conta-mensal" className="font-semibold text-brand underline">
                         quanto custa vender no iFood no mês
                     </Link>.
                 </p>

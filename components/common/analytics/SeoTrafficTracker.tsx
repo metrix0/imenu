@@ -18,6 +18,15 @@ export default function SeoTrafficTracker() {
 
         const handleClick = (event: MouseEvent) => {
             if (!(event.target instanceof Element)) return;
+            const signup = event.target.closest<HTMLElement>("[data-seo-signup] a[href='/restaurante/registrar']");
+            if (signup) {
+                const placement = signup.closest<HTMLElement>("[data-seo-signup]")?.dataset.seoSignup;
+                void getPosthog().then(posthog => {
+                    posthog?.capture(SEO_TRAFFIC_EVENTS.signupClicked, { source_path: pathname, placement });
+                });
+                return;
+            }
+
             const target = event.target.closest<HTMLElement>(
                 "[data-seo-home-link], a[href='/']"
             );
