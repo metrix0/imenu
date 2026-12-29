@@ -743,6 +743,8 @@ export default function CartModal({
         <div ref={modalRef} className="fixed inset-0 z-41 flex justify-center items-end">
             <ModalMobile
                 open={open && readyToOpen}
+                dialogLabel={step === "cart" ? "Sacola" : step === "info" ? (isTableOrder ? "Detalhes" : "Endereço") : "Checkout"}
+                dialogFooter={cartBarRef}
                 onClose={onClose}
                 compensateScrollbar
                 notifyCloseImmediately
@@ -766,7 +768,8 @@ export default function CartModal({
                 
                 <div className="sticky top-[0.1%] z-60 flex items-center bg-[var(--im-menu-surface,#fff)] rounded-2xl justify-center pb-3 pt-4 2xl:pt-6 2xl:pb-6 pointer-events-none">
                     <button
-                        className="md:hidden absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
+                        aria-label={step === "cart" ? "Fechar sacola" : "Voltar"}
+                        className="md:hidden absolute left-1.5 size-11 rounded-full flex items-center justify-center text-sm pointer-events-auto cursor-pointer"
                         onClick={goBack}
                     >
                         <FontAwesomeIcon
@@ -775,7 +778,8 @@ export default function CartModal({
                         />
                     </button>
                     <button
-                        className="hidden md:block absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
+                        aria-label="Fechar sacola"
+                        className="hidden md:flex absolute right-2.5 2xl:right-5 size-11 rounded-full items-center justify-center text-sm pointer-events-auto cursor-pointer"
                         onClick={onClose}
                     >
                         <FontAwesomeIcon
@@ -786,7 +790,8 @@ export default function CartModal({
 
                     {step !== "cart" && (
                         <button
-                            className="hidden md:block absolute left-8 text-xl pointer-events-auto cursor-pointer "
+                            aria-label="Voltar"
+                            className="hidden md:flex absolute left-5 size-11 rounded-full items-center justify-center text-xl pointer-events-auto cursor-pointer"
                             onClick={goBack}
 
                         >

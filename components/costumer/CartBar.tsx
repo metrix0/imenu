@@ -856,7 +856,7 @@ export default function CartBar({
                             style={{ overflow: "hidden", whiteSpace: "nowrap" }}
                             aria-busy={actionLoading}
                             disabled={disabledContinue || actionLoading}
-                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-8 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
+                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-8 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : "bg-[var(--im-menu-action,#d93d00)] hover:bg-[var(--im-menu-action-hover,#c43700)]"}`}
                         >
                             <span aria-hidden="true" className="invisible">{viewCartLabel}</span>
                             <span className="absolute inset-0 flex items-center justify-center">

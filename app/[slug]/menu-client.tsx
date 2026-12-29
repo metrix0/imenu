@@ -87,15 +87,37 @@ function formatStoreReopening(opening: Date, now: Date): string {
     return `Abre ${preposition} ${weekday} às ${time}`;
 }
 
-function ProductPrice({ item }: { item: Item }) {
+// Runs with the server HTML, before the menu's React handlers are attached.
+// Keep only the last selection and hand it to the normal item-opening path.
+const captureEarlyProduct = `
+    (() => {
+        const script = document.currentScript;
+        const menu = script.parentElement;
+        let product;
+        function remember(event) {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest("button[data-menu-product]");
+            if (!button || !menu.contains(button)) return;
+            product = button.dataset.menuProduct;
+            event.stopPropagation();
+        }
+        window.addEventListener("click", remember, true);
+        script.takeProduct = () => {
+            window.removeEventListener("click", remember, true);
+            return product;
+        };
+    })();
+`;
+
+function ProductPrice({ item, featured = false }: { item: Item; featured?: boolean }) {
     const discounted = item.promotion && item.promotion.value > 0;
     return (
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-sm font-semibold tabular-nums 2xl:text-lg">
-            <span className={discounted ? "text-[var(--im-menu-success-text,#15803d)]" : undefined}>
+        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-sm font-semibold tabular-nums 2xl:text-lg">
+            <span className={discounted ? "min-w-[4.15em] text-[var(--im-menu-success-text,#15803d)]" : undefined}>
                 <MenuDisplayPrice item={item} />
             </span>
             {discounted && (
-                <del className="text-xs font-normal text-[var(--im-menu-muted,#6b7280)] 2xl:text-sm">
+                <del className={`text-xs font-normal text-[var(--im-menu-muted,#6b7280)] 2xl:text-sm ${featured ? "max-[420px]:basis-full" : ""}`}>
                     <MenuDisplayPrice item={item} original />
                 </del>
             )}
@@ -577,10 +599,15 @@ export default function MenuClientPage({
         }
     }, [activeTab, example]);
 
-    useEffect(() => {
-        if (openedProductId) {
+    const earlyTap = useRef<(HTMLScriptElement & { takeProduct?: () => string | undefined }) | null>(null);
+    const initialProductHandled = useRef(false);
+    useLayoutEffect(() => {
+        if (initialProductHandled.current) return;
+        initialProductHandled.current = true;
+        const productId = earlyTap.current?.takeProduct?.() ?? openedProductId;
+        if (productId) {
             const allItems = Object.values(itemsByCategory).flat();
-            const item = allItems.find(i => i.id === openedProductId);
+            const item = allItems.find(i => i.id === productId);
             if (item) {
                 handleItemClick(item);
             } else {
@@ -939,6 +966,7 @@ export default function MenuClientPage({
                         {items.map((item) => (
                             <button
                                 key={item.id}
+                                data-menu-product={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
                                 onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
@@ -949,7 +977,7 @@ export default function MenuClientPage({
                                 <p className="mt-2 line-clamp-2 text-sm font-medium leading-snug break-words 2xl:text-lg">
                                     {item.name}
                                 </p>
-                                <ProductPrice item={item} />
+                                <ProductPrice item={item} featured />
                             </button>
                         ))}
                     </div>
@@ -966,6 +994,7 @@ export default function MenuClientPage({
                         {items.map((item) => (
                             <button
                                 key={item.id}
+                                data-menu-product={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
                                 onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
@@ -976,7 +1005,7 @@ export default function MenuClientPage({
                                         {item.name}
                                     </p>
 
-                                    <p className="text-sm 2xl:text-lg text-[var(--im-menu-muted,#4b5563)] line-clamp-2 mt-1 leading-tight">
+                                    <p className="text-sm 2xl:text-lg text-[var(--im-menu-muted,#4b5563)] line-clamp-2 mt-1 leading-tight max-md:[&:not(:empty)]:min-h-[2lh]">
                                         {(item.description ?? "").slice(0, 60)}{item.description && item.description.length > 60 ? "…" : ""}
                                     </p>
 
@@ -1028,6 +1057,7 @@ export default function MenuClientPage({
                 )}
             </div>
 
+            <script ref={earlyTap} dangerouslySetInnerHTML={{ __html: captureEarlyProduct }} />
             <div className="relative -mt-8 md:[--menu-logo-size:5.75rem] 2xl:[--menu-logo-size:7.5rem]">
                 {restaurant.logo_url && (
                     <div className="absolute left-1/2 -translate-x-1/2 -top-10 md:-top-8 z-20">

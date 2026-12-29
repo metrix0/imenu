@@ -96,7 +96,62 @@ export function useModalExitSnapshot<T>(open: boolean, value: T): T {
 
 export type ModalHeight = number | `${number}dvh`;
 
-interface ModalProps {
+export type DialogFocusProps = {
+    /** Opt in to keyboard containment and restore focus to the opener on close. */
+    dialogLabel?: string;
+    /** Fixed actions rendered outside the dialog, e.g. the cart bar. */
+    dialogFooter?: React.RefObject<HTMLElement | null>;
+};
+
+export function useDialogFocus(
+    ref: React.RefObject<HTMLElement | null>,
+    enabled: boolean,
+    onClose: () => void,
+    footer?: DialogFocusProps["dialogFooter"],
+) {
+    const close = useRef(onClose);
+    useLayoutEffect(() => { close.current = onClose; }, [onClose]);
+
+    useLayoutEffect(() => {
+        const dialog = ref.current;
+        if (!enabled || !dialog) return;
+        const opener = document.activeElement;
+        const controls = () => [dialog, footer?.current].flatMap(root => root
+            ? Array.from(root.querySelectorAll<HTMLElement>(
+                'button, a[href], input, textarea, select, [tabindex], [contenteditable="true"]',
+            )).filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest('[inert], [aria-hidden="true"]')
+                && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+            : []);
+
+        (controls()[0] ?? dialog).focus({ preventScroll: true });
+        const handleKey = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.isComposing || (event.key !== "Tab" && event.key !== "Escape")) return;
+            // A nested sheet owns its own keyboard interaction.
+            const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]:not([inert])');
+            if (dialogs[dialogs.length - 1] !== dialog) return;
+            event.preventDefault();
+            if (event.key === "Escape") {
+                close.current();
+                return;
+            }
+            const items = controls();
+            const index = items.findIndex(el => el === document.activeElement);
+            const next = event.shiftKey
+                ? (index <= 0 ? items.length - 1 : index - 1)
+                : (index + 1 < items.length ? index + 1 : 0);
+            (items[next] ?? dialog).focus();
+        };
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("keydown", handleKey);
+            if (opener instanceof HTMLElement && opener.isConnected && !opener.closest("[inert]")) {
+                opener.focus({ preventScroll: true });
+            }
+        };
+    }, [enabled, ref, footer]);
+}
+
+interface ModalProps extends DialogFocusProps {
     open: boolean;
     onClose: () => void;
     children: ReactNode;
@@ -116,6 +171,8 @@ export default function Modal({
     children,
     className = "",
     bodyClassName = "",
+    dialogLabel,
+    dialogFooter,
     showCloseButton = false,
     fixedHeight = false,
     keepMounted = false,
@@ -128,6 +185,7 @@ export default function Modal({
     const releaseScrollLock = useRef<(() => void) | null>(null);
     const backdropRef = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
+    useDialogFocus(dialogRef, Boolean(dialogLabel && open && presence === "present"), onClose, dialogFooter);
     const layout = { children, className, bodyClassName, showCloseButton, fixedHeight, height };
     const lastOpenLayout = useRef(layout);
     useLayoutEffect(() => {
@@ -204,7 +262,7 @@ export default function Modal({
     }, [open, presence, keepMounted]);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || dialogLabel) return;
 
         const handleEsc = (event: KeyboardEvent) => {
             if (event.key === "Escape") onClose();
@@ -212,7 +270,7 @@ export default function Modal({
 
         window.addEventListener("keydown", handleEsc);
         return () => window.removeEventListener("keydown", handleEsc);
-    }, [open, onClose]);
+    }, [open, onClose, dialogLabel]);
 
     useEffect(
         () => () => {
@@ -245,6 +303,8 @@ export default function Modal({
             <div
                 ref={dialogRef}
                 role="dialog"
+                aria-label={dialogLabel}
+                tabIndex={dialogLabel ? -1 : undefined}
                 style={
                     panel
                         ? ({
