@@ -16,10 +16,11 @@ export function DataTableEmptyState({ message }: { message: ReactNode }) {
 
 export type TableColumn<T> = { key: string; label: string; header?: ReactNode; render: (row: T) => ReactNode; className?: string; sortable?: boolean; rowHeader?: boolean };
 
-export default function DataTable<T>({ columns, rows, rowKey, rowVariant, onRowClick, loading, emptyMessage = "Nenhum resultado encontrado.", sortKey, sortDirection = "desc", onSort }: {
+export default function DataTable<T>({ columns, rows, rowKey, rowVariant, onRowClick, loading, emptyMessage = "Nenhum resultado encontrado.", bodyNotice, sortKey, sortDirection = "desc", onSort }: {
     columns: TableColumn<T>[]; rows: T[]; rowKey: (row: T) => string;
     rowVariant?: (row: T) => "default" | "section";
     onRowClick?: (row: T) => void; loading?: boolean; emptyMessage?: ReactNode;
+    bodyNotice?: ReactNode;
     sortKey?: string; sortDirection?: "asc" | "desc"; onSort?: (key: string) => void;
 }) {
     return <div data-ui="table" className="overflow-x-auto rounded-[10px] border panel-control-border border-[#e2e5e9] bg-white">
@@ -39,8 +40,10 @@ export default function DataTable<T>({ columns, rows, rowKey, rowVariant, onRowC
                 ) : column.header ?? column.label}
             </th>
         ))}</tr></thead>
-            <tbody>{loading ? <tr><td colSpan={columns.length} className="border-b border-[#e2e5e9] px-4 py-3.5"><ListLoader lines={6} /></td></tr> : rows.length === 0
-                ? <tr>
+            <tbody>{bodyNotice != null && (
+                <tr><td colSpan={columns.length} className="border-b border-[#e2e5e9] px-4 py-3.5">{bodyNotice}</td></tr>
+            )}{loading ? <tr><td colSpan={columns.length} className="border-b border-[#e2e5e9] px-4 py-3.5"><ListLoader lines={6} /></td></tr> : rows.length === 0
+                ? emptyMessage != null && <tr>
                     <td colSpan={columns.length} className="px-4 py-0 text-center">
                         <DataTableEmptyState message={emptyMessage} />
                     </td>

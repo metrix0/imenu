@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import DataTable from "@/components/ui/DataTable";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
-import PageBadge from "@/components/ui/PageBadge";
 import Pagination from "@/components/ui/Pagination";
 import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { formatPhone } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
@@ -33,9 +32,11 @@ function getHandoffPhone(handoff: PendingHandoff): string {
 }
 
 export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId: string }) {
+    const router = useRouter();
     const { revision, refresh } = useInboxRefresh(restaurantId);
     const section = useRef<HTMLElement>(null);
     const [handoffs, setHandoffs] = useState<PendingHandoff[] | null>(null);
+    const [connected, setConnected] = useState<boolean | null>(null);
     const [error, setError] = useState(false);
     const [page, setPage] = useState(0);
 
@@ -49,31 +50,40 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
                 setPage(current => Math.min(current, Math.max(0, Math.ceil(data.conversations.length / PAGE_SIZE) - 1)));
             })
             .catch(() => { if (!controller.signal.aborted) setError(true); });
+        void crmRequest("/api/whatsapp/connection?statusOnly=1", restaurantId, { signal: controller.signal })
+            .then((data: { connected: boolean }) => {
+                if (!controller.signal.aborted) setConnected(data.connected);
+            })
+            .catch(() => {});
         return () => controller.abort();
     }, [restaurantId, revision]);
 
     const count = handoffs?.length;
     return (
         <section ref={section} aria-labelledby="pending-handoffs" className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                        Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
-                    </h2>
-                    <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                        {count === 0 ? "Nenhum cliente aguardando atendimento no momento." : "Responda aos clientes que aguardam atendimento humano pelo WhatsApp."}
-                    </p>
-                </div>
-                <PageBadge href="/painel/robo-whatsapp" icon={Bot} size="button" className="!mt-0">
-                    Conectar WhatsApp
-                </PageBadge>
+            <div>
+                <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                    Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
+                </h2>
+                <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">Responda aos clientes que aguardam atendimento humano pelo WhatsApp.</p>
             </div>
             {error && <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-red-700">Não foi possível atualizar os atendimentos.</p>
                 <Button variant="secondary" onClick={refresh}>Tentar novamente</Button>
             </div>}
-            {handoffs && handoffs.length > 0 && <DataTable
-                rows={handoffs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
+            <DataTable
+                rows={(handoffs ?? []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
+                loading={!handoffs && !error}
+                emptyMessage={null}
+                bodyNotice={connected === false ? (
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+                        <span className="panel-text-secondary">Seu WhatsApp não está conectado.</span>
+                        <Button type="button" variant="primary" leftIcon={<WhatsAppButtonIcon />}
+                            onClick={() => router.push("/painel/robo-whatsapp")}>
+                            Conectar WhatsApp
+                        </Button>
+                    </div>
+                ) : null}
                 rowKey={handoff => handoff.chat_id}
                 columns={[
                     {
@@ -106,7 +116,7 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
                         },
                     },
                 ]}
-            />}
+            />
             {count !== undefined && count > PAGE_SIZE &&
                 <Pagination page={page} pageCount={Math.ceil(count / PAGE_SIZE)} onChange={next => {
                     setPage(next);
