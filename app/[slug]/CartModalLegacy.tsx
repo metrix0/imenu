@@ -28,6 +28,7 @@ import Input from "@/components/ui/Input";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress } from "@/components/costumer/CheckoutDeliveryFields";
 import Dropdown from "@/components/ui/Dropdown";
 import ModalMobile from "@/components/ui/HybridModal";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import WarningBox from "@/components/ui/WarningBox";
 import Toast from "@/components/ui/Toast";
 import Loader from "@/components/ui/Loader";
@@ -148,7 +149,7 @@ export default function CartModal({
                                        onClose,
                                        restaurant,
     cartBarRef,
-    loyaltyLoading,
+    loyaltyBalanceLoading,
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
     selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
@@ -163,7 +164,7 @@ export default function CartModal({
     serviceFeeRequired?: boolean;
     onServiceFeeChange?: (percentage: number) => void;
     loyaltyOffer?: LoyaltyOffer | null;
-    loyaltyLoading: boolean;
+    loyaltyBalanceLoading: boolean;
     onOpenLoyalty?: () => void;
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
@@ -613,7 +614,7 @@ export default function CartModal({
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
-    const showLoyaltyCard = !isTableOrder && items.length > 0 && loyaltyOffer
+    const showLoyaltyCard = !loyaltyBalanceLoading && !isTableOrder && items.length > 0 && loyaltyOffer
         && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty;
     const [rewardToast, setRewardToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [checkingReward, setCheckingReward] = useState(false);
@@ -844,46 +845,51 @@ export default function CartModal({
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
-                    {/* Reveal this section together so loading never moves an already visible control. */}
-                    {!loyaltyLoading && showLoyaltyCard && (
-                        <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
-                            className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
-                            <span className="flex shrink-0 -space-x-2">
-                                {loyaltyOffer.rewards.slice(0, 3).map(reward => reward.image
-                                    ? <img key={reward.id} src={reward.image} alt="" className="size-9 rounded-lg border border-[var(--im-menu-surface,#fff)] object-cover" />
-                                    : <span key={reward.id} className="grid size-9 place-items-center rounded-lg bg-[var(--im-menu-surface,#fff)] text-[var(--im-menu-link,#f14400)]"><FontAwesomeIcon icon={faGift} /></span>)}
-                            </span>
-                            <span className="min-w-0 flex-1 space-y-1">
-                                <span className="block text-sm font-medium">
-                                    {redeemingReward ? "Você está resgatando uma recompensa"
-                                        : rewardEarned ? "Você ganhou uma recompensa!"
-                                        : loyaltyShortfall > 0 ? `Faltam ${formatPrice(loyaltyShortfall)} para ganhar 1 selo`
-                                        : "Este pedido vale 1 selo"}
-                                </span>
-                                {!redeemingReward && !rewardEarned && currentStamps !== null && (
-                                    <span className="flex items-center gap-2 text-xs">
-                                        <progress aria-label="Progresso da fidelidade" value={currentStamps} max={loyaltyOffer.goal_count}
-                                            className="h-2 min-w-0 flex-1 appearance-none overflow-hidden rounded-full bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-bar]:bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-value]:bg-[var(--im-menu-action,#f14400)] [&::-moz-progress-bar]:bg-[var(--im-menu-action,#f14400)]" />
-                                        {currentStamps}/{loyaltyOffer.goal_count}
+                    <div className="relative">
+                        <CollapsibleContent expanded={Boolean(showLoyaltyCard)} className="motion-safe:[transition-delay:0ms,75ms] motion-safe:[transition-duration:200ms,125ms]">
+                            {showLoyaltyCard && (
+                                <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
+                                    className={`mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left ${upsells.length > 0 ? "mb-6" : ""}`}>
+                                    <span className="flex shrink-0 -space-x-2">
+                                        {loyaltyOffer.rewards.slice(0, 3).map(reward => reward.image
+                                            ? <img key={reward.id} src={reward.image} alt="" className="size-9 rounded-lg border border-[var(--im-menu-surface,#fff)] object-cover" />
+                                            : <span key={reward.id} className="grid size-9 place-items-center rounded-lg bg-[var(--im-menu-surface,#fff)] text-[var(--im-menu-link,#f14400)]"><FontAwesomeIcon icon={faGift} /></span>)}
                                     </span>
-                                )}
-                                <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Clique aqui para resgatar recompensa" : "Ver recompensa"}</span>
-                            </span>
-                        </button>
-                    )}
-                    {!loyaltyLoading && !showLoyaltyCard && (
-                        <div className="mt-6 mb-20">
+                                    <span className="min-w-0 flex-1 space-y-1">
+                                        <span className="block text-sm font-medium">
+                                            {redeemingReward ? "Você está resgatando uma recompensa"
+                                                : rewardEarned ? "Você ganhou uma recompensa!"
+                                                : loyaltyShortfall > 0 ? `Faltam ${formatPrice(loyaltyShortfall)} para ganhar 1 selo`
+                                                : "Este pedido vale 1 selo"}
+                                        </span>
+                                        {!redeemingReward && !rewardEarned && currentStamps !== null && (
+                                            <span className="flex items-center gap-2 text-xs">
+                                                <progress aria-label="Progresso da fidelidade" value={currentStamps} max={loyaltyOffer.goal_count}
+                                                    className="h-2 min-w-0 flex-1 appearance-none overflow-hidden rounded-full bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-bar]:bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-value]:bg-[var(--im-menu-action,#f14400)] [&::-moz-progress-bar]:bg-[var(--im-menu-action,#f14400)]" />
+                                                {currentStamps}/{loyaltyOffer.goal_count}
+                                            </span>
+                                        )}
+                                        <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Clique aqui para resgatar recompensa" : "Ver recompensa"}</span>
+                                    </span>
+                                </button>
+                            )}
+                        </CollapsibleContent>
+                        <CollapsibleContent expanded={!showLoyaltyCard} className="motion-safe:[transition-duration:200ms,100ms]">
+                            <div aria-hidden="true" className={`pt-14 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
+                                <div className="h-[1lh]" />
+                            </div>
                             <button
+                                type="button"
                                 onClick={onClose}
-                                className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full mt-8"
+                                className="absolute inset-x-0 top-14 cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full"
                             >
                                 Adicionar mais itens
                             </button>
-                        </div>
-                    )}
+                        </CollapsibleContent>
+                    </div>
 
-                    {!loyaltyLoading && upsells.length > 0 && (
-                    <div className={`relative overflow-hidden mb-10 md:mb-13 ${showLoyaltyCard ? "mt-6" : "-mt-10 md:-mt-13"}`}>
+                    {upsells.length > 0 && (
+                    <div className="relative overflow-hidden mb-10 md:mb-13">
                         <h3 className="text-base font-semibold mb-3">Peça também</h3>
                         <div className={"pointer-events-none w-[20%] h-full absolute -right-1 -top-1 z-232"} style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }}></div>
 

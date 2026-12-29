@@ -266,14 +266,12 @@ export default function MenuClientPage({
     const [pendingPixPayment, setPendingPixPayment] = useState(false);
     const isTableOrder = Boolean(tableOrder);
     const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
-    const loyaltyForRestaurant = loyalty?.restaurantId === restaurant.id ? loyalty : null;
-    const loyaltyOffer = loyaltyForRestaurant?.offer ?? null;
+    const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
     const savedPhone = useCheckoutStore(state => state.celular);
     const hasSavedPhone = /^(?:55)?\d{10,11}$/.test(savedPhone.replace(/\D/g, ""));
     const loyaltyBalanceReady = useHistoryStore(state =>
         state.restaurantId === restaurant.id || (!state.loading && state.error !== null));
-    const cartLoyaltyLoading = !isTableOrder && (!loyaltyForRestaurant
-        || (Boolean(loyaltyOffer) && hasSavedPhone && !loyaltyBalanceReady));
+    const loyaltyBalanceLoading = hasSavedPhone && !loyaltyBalanceReady;
     const showLoyaltyLookup = historyOpen || restaurantInfoOpen || (cartOpen && Boolean(loyaltyOffer));
 
     useEffect(() => {
@@ -281,10 +279,10 @@ export default function MenuClientPage({
         const controller = new AbortController();
         void fetch(`/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurant.id)}`, { signal: controller.signal })
             .then(async response => response.ok ? await response.json() as LoyaltyOffer | null : null)
-            .catch(() => null)
             .then(offer => {
                 if (!controller.signal.aborted) setLoyalty({ restaurantId: restaurant.id, offer });
-            });
+            })
+            .catch(() => undefined);
         return () => {
             controller.abort();
             useHistoryStore.getState().reset();
@@ -1526,7 +1524,7 @@ export default function MenuClientPage({
                     serviceFeeRequired={serviceFeeRequired}
                     onServiceFeeChange={percentage => setServiceSelection({ channel: serviceChannel, percentage })}
                     loyaltyOffer={loyaltyOffer}
-                    loyaltyLoading={cartLoyaltyLoading}
+                    loyaltyBalanceLoading={loyaltyBalanceLoading}
                     onOpenLoyalty={() => {
                         closeCart();
                         openHistory("loyalty");
