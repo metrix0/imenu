@@ -1,4 +1,5 @@
 import { GET, PATCH } from "./routeBase";
+import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { DEFAULT_DELIVERY_RANGES } from "@/lib/delivery/defaultRanges";
 import { query, withTransaction } from "@/lib/database/sql";
@@ -10,6 +11,10 @@ jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
 jest.mock("@/lib/menu/onboarding", () => ({ seedEmptyMenuExample: jest.fn() }));
 jest.mock("@/lib/pizza/onboarding", () => ({ seedPizzaExample: jest.fn() }));
+jest.mock("@/lib/auth/restaurantOwner", () => ({
+    ...jest.requireActual("@/lib/auth/restaurantOwner"),
+    requireRestaurantOwner: jest.fn(),
+}));
 const context = { params: Promise.resolve({ id: "restaurant" }) };
 const request = (body: unknown) => new Request("http://localhost/api/restaurants/restaurant", {
     method: "PATCH", body: JSON.stringify(body),
@@ -18,11 +23,62 @@ const row = { id: "restaurant", name: "Restaurante", url_slug: "restaurante", cr
 const clientQuery = jest.fn();
 beforeEach(() => {
     jest.clearAllMocks();
+    clientQuery.mockReset();
+    (requireRestaurantOwner as jest.Mock).mockReset();
     (query as jest.Mock).mockImplementation(async (sql: string) =>
         ({ rows: sql.startsWith("SELECT") ? [{ id: "restaurant", url_slug: "restaurante" }] : [row] }));
     clientQuery.mockImplementation(async (sql: string) =>
         ({ rows: sql.startsWith("SELECT") ? [{ first_time: true, name: "Restaurante", pizza_settings: null }] : [row] }));
     (withTransaction as jest.Mock).mockImplementation(async fn => fn({ query: clientQuery }));
+});
+
+test.each([{}, { creation_step: 4 }])("syncs the owner contact atomically, including onboarding %p", async extra => {
+    (requireRestaurantOwner as jest.Mock).mockResolvedValueOnce({ user: { id: "owner" } });
+    clientQuery.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rowCount: 1 });
+    const response = await PATCH(request({ phone: "11987654321", ...extra }), context);
+    expect(response.status).toBe(200);
+    expect(requireRestaurantOwner).toHaveBeenCalledWith(expect.any(Request), "restaurant");
+    expect(withTransaction).toHaveBeenCalledTimes(1);
+    const [[profile, values], [account, accountValues]] = clientQuery.mock.calls;
+    expect(profile).toContain("phone = $2");
+    expect(profile).toContain("AND user_id = $");
+    expect(values).toEqual(["restaurant", "11987654321", ...Object.values(extra), "owner"]);
+    expect(account).toContain("UPDATE auth.users");
+    expect(account).toContain("raw_user_meta_data = jsonb_set");
+    expect(account).toContain("'{phone}'");
+    expect(accountValues).toEqual(["owner", "11987654321"]);
+    expect(seedPizzaExample).not.toHaveBeenCalled();
+});
+
+test.each([{ phone: "123" }, { phone: "11987654321", user_id: "other" }])("rejects invalid contact updates", async body => {
+    (requireRestaurantOwner as jest.Mock).mockResolvedValueOnce({ user: { id: "owner" } });
+    expect((await PATCH(request(body), context)).status).toBe(400);
+    expect(withTransaction).not.toHaveBeenCalled();
+});
+
+test("a denied owner edit cannot write either phone", async () => {
+    (requireRestaurantOwner as jest.Mock).mockRejectedValueOnce(new RestaurantOwnerAuthError("Acesso negado.", 403));
+    expect((await PATCH(request({ phone: "11987654321" }), context)).status).toBe(403);
+    expect(withTransaction).not.toHaveBeenCalled();
+});
+
+test("changing store WhatsApp alone leaves the account untouched", async () => {
+    const response = await PATCH(request({ store_whatsapp: "11987654321" }), context);
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("store_whatsapp = $2"), ["restaurant", "11987654321"]);
+    expect(withTransaction).not.toHaveBeenCalled();
+});
+
+test("a missing account aborts the whole transaction", async () => {
+    (requireRestaurantOwner as jest.Mock).mockResolvedValueOnce({ user: { id: "owner" } });
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    clientQuery.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rowCount: 0 });
+    try {
+        expect((await PATCH(request({ phone: "11987654321" }), context)).status).toBe(500);
+        await expect((withTransaction as jest.Mock).mock.results[0].value).rejects.toThrow();
+    } finally {
+        log.mockRestore();
+    }
 });
 
 test.each([

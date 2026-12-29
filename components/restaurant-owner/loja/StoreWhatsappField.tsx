@@ -5,6 +5,7 @@ import Input from "@/components/ui/Input";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { supabase } from "@/lib/database/supabaseClient";
+import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { localContactPhone, matchingContactPhones } from "@/lib/utils/contactPhones";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
@@ -48,7 +49,8 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
     const [promptPhone, setPromptPhone] = useState<string | null>(null);
     const latestDigits = useRef(value.replace(/\D/g, ""));
     const save = useCallback(async (digits: string) => {
-        const response = await fetch(`/api/restaurants/${restaurantId}`, {
+        const send = field === "phone" ? qrTableAuthenticatedFetch : fetch;
+        const response = await send(`/api/restaurants/${restaurantId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ [field]: digits }),
@@ -161,7 +163,7 @@ function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: strin
         setSaving(true);
         setError("");
         try {
-            const response = await fetch(`/api/restaurants/${restaurantId}`, {
+            const response = await qrTableAuthenticatedFetch(`/api/restaurants/${restaurantId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ phone: digits }),

@@ -8,6 +8,7 @@ import { seedEmptyMenuExample } from "@/lib/menu/onboarding";
 import { seedPizzaExample } from "@/lib/pizza/onboarding";
 import { NextResponse } from "next/server";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 
 function normalizeSlug(value: string): string {
     return String(value || "")
@@ -106,6 +107,15 @@ export async function PATCH(
     }
 
     try {
+        let ownerId: string | undefined;
+        if (Object.hasOwn(body, "phone")) {
+            const { user } = await requireRestaurantOwner(request, id);
+            if (typeof body.phone !== "string" || !/^\d{11}$/.test(body.phone) || Object.hasOwn(body, "user_id")) {
+                return NextResponse.json({ error: "Dados do responsável inválidos." }, { status: 400 });
+            }
+            ownerId = user.id;
+        }
+
         const currentResult = await query(
             `SELECT id, url_slug FROM public.restaurants WHERE id = $1 LIMIT 1`,
             [id]
@@ -249,20 +259,35 @@ export async function PATCH(
 
         const returnedFields = "id, name, url_slug, store_whatsapp, creation_step, first_time"
             + (completingOnboarding ? ", onboarding_completed_at" : "");
+        if (ownerId) values.push(ownerId);
+        const ownerFilter = ownerId ? ` AND user_id = $${values.length}` : "";
         const updateSql = `
             UPDATE public.restaurants
             SET ${fieldsToUpdate.join(", ")}, updated_at = NOW()
-            WHERE id = $1
+            WHERE id = $1${ownerFilter}
             RETURNING ${returnedFields}${completingOnboarding ? ", availability_json, preorder_only" : ""}
         `;
-        const { rows } = completingOnboarding
+        const { rows } = completingOnboarding || ownerId
             ? await withTransaction(async (client) => {
-                const { rows: [previous] } = await client.query<{ first_time: boolean | null; name: string | null; pizza_settings: unknown }>(
+                const previous = completingOnboarding ? (await client.query<{ first_time: boolean | null; name: string | null; pizza_settings: unknown }>(
                     "SELECT first_time, name, pizza_settings FROM public.restaurants WHERE id = $1 FOR UPDATE",
                     [id],
-                );
+                )).rows[0] : undefined;
                 let updated = await client.query(updateSql, values);
                 const restaurant = updated.rows[0];
+                if (ownerId) {
+                    if (!restaurant) throw new RestaurantOwnerAuthError("Acesso negado.", 403);
+                    // Notifications read contact metadata. Keep the login phone and all other metadata intact.
+                    const account = await client.query(
+                        `UPDATE auth.users
+                         SET raw_user_meta_data = jsonb_set(COALESCE(raw_user_meta_data, '{}'::jsonb), '{phone}', to_jsonb($2::text)),
+                             updated_at = NOW()
+                         WHERE id = $1`,
+                        [ownerId, body.phone],
+                    );
+                    if (account.rowCount !== 1) throw new Error("Não foi possível salvar o celular do responsável.");
+                }
+                if (!completingOnboarding) return updated;
                 if (restaurant && (!restaurant.name?.trim() || !restaurant.url_slug?.trim())) {
                     const name = restaurant.name?.trim() ? restaurant.name : generateUnnamedRestaurantName();
                     const slug = restaurant.url_slug?.trim()
@@ -297,6 +322,9 @@ export async function PATCH(
             ...(completingOnboarding && { onboarding_completed_at: rows[0].onboarding_completed_at }),
         });
     } catch (error) {
+        if (error instanceof RestaurantOwnerAuthError) {
+            return NextResponse.json({ error: error.message }, { status: error.status });
+        }
         console.error("Error updating restaurant:", error);
         return NextResponse.json(
             {
