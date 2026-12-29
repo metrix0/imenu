@@ -74,7 +74,7 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
             <DataTable
                 rows={(handoffs ?? []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
                 loading={!handoffs && !error}
-                emptyMessage={null}
+                emptyMessage={handoffs && connected !== false ? "Nenhum cliente aguardando atendimento no momento." : null}
                 bodyNotice={connected === false ? (
                     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
                         <span className="panel-text-secondary">Seu WhatsApp não está conectado.</span>
