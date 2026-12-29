@@ -33,7 +33,7 @@ import { attachment, download } from "./files";
 import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, mergeAiRevenueEstimates, potential, proposedMarketingOpportunities } from "./peers";
 import { beginRun, recordTokens, finishRun } from "./runs";
 import { LIMITS, MODELS } from "./config";
-import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, stable, type Data } from "./types";
+import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, NoProposalChanges, SalesError, stable, type Data } from "./types";
 import { searchSupportKnowledge } from "@/lib/services/supportMcp";
 import { PANEL_TAB_KEYS, PANEL_TABS, isPanelTabKey } from "./panelTabs";
 const tool = (
@@ -1406,9 +1406,22 @@ export async function runChat(args: {
                     break;
                   }
                 }
-                const proposals = isChatConversation && Array.isArray(p.operations) && p.operations.length > LIMITS.operations
-                  ? await proposeSplit(restaurant, conversation, run, p, index => actionId(run, `${call.call_id}:split:${index}`))
-                  : [await propose(restaurant, conversation, run, p, batched ? actionId(run, call.call_id) : undefined)];
+                let proposals;
+                try {
+                  proposals = isChatConversation && Array.isArray(p.operations) && p.operations.length > LIMITS.operations
+                    ? await proposeSplit(restaurant, conversation, run, p, index => actionId(run, `${call.call_id}:split:${index}`))
+                    : [await propose(restaurant, conversation, run, p, batched ? actionId(run, call.call_id) : undefined)];
+                } catch (error) {
+                  if (!(error instanceof NoProposalChanges)) throw error;
+                  result = {
+                    status: "unchanged",
+                    message: "O pedido já está atendido. Informe brevemente o que já está configurado, sem repetir a tentativa, sugerir aprovação ou dizer que alterou algo.",
+                  };
+                  break;
+                }
+                const skipped = Array.isArray(p.operations)
+                  ? p.operations.length - proposals.reduce((total, action) => total + action.operations.length, 0)
+                  : 0;
                 cards.push(...proposals.map(action => ({ type: "action", id: action.id })));
                 result = {
                   ...(proposals.length === 1 ? { id: proposals[0].id } : {
@@ -1416,6 +1429,7 @@ export async function runChat(args: {
                     message: "As alterações foram divididas em propostas independentes. Mostre um cartão para cada id retornado, na ordem das propostas.",
                   }),
                   status: "pending",
+                  ...(skipped > 0 ? { skipped_operations: skipped } : {}),
                   created_ids: proposals.flatMap(action => action.operations.filter(op => op.kind === "create").map(op => op.id)),
                 };
                 break;

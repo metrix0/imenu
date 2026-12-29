@@ -24,6 +24,7 @@ import { AUTOMATION_KINDS, readAutomationSettings } from "@/lib/services/crmRule
 import { automationOffers } from "@/lib/services/crmAutomations";
 import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 import {
+  NoProposalChanges,
   SalesError,
   object,
   same,
@@ -144,6 +145,28 @@ const selectFields = (r: Data, names: string[]) =>
 const parameter = (e: string, k: string, v: any) =>
   (v !== null || (k !== "availability_schedule" && k !== "vacation_period" && k !== "preorder_availability_json" && k !== "address")) && fields(e)[k]?.type === "jsonb"
     ? JSON.stringify(v) : v;
+function sameStoreAddress(current: Data | null, next: Data) {
+  // Map coordinates are assigned by the server and are absent from tool input.
+  return ["cep", "state", "city", "neighborhood", "street", "number", "complement"].every(field => {
+    const previous = String(current?.[field] ?? "").trim();
+    const requested = String(next[field] ?? "").trim();
+    return field === "cep" ? previous.replace("-", "") === requested.replace("-", "") : previous === requested;
+  });
+}
+
+function changedValues(entity: string, current: Data, values: Data) {
+  const before = selectFields(current, Object.keys(values));
+  const changes = Object.fromEntries(Object.entries(values).filter(([field, value]) =>
+    field === "address" && value ? !sameStoreAddress(before.address, value) : !same(before[field], value)));
+  // Loyalty transitions require the explicit pair even when only one flag changes.
+  if (entity === "loyalty_programs" && Object.hasOwn(values, "closing") &&
+      (Object.hasOwn(changes, "active") || Object.hasOwn(changes, "closing"))) {
+    changes.active = values.active;
+    changes.closing = values.closing;
+  }
+  return changes;
+}
+
 async function requireMenuAppearanceAccess(c: PoolClient, restaurant: string, entity: string, values: Data) {
   if (entity !== "restaurants") return;
   if ((values.dark_menu_enabled === true || Object.hasOwn(values, "menu_brand_color")) &&
@@ -304,11 +327,14 @@ async function createProposals(
     const { address } = validate("restaurants", { address: location.values.address });
     const { street, number, neighborhood, city, state, cep } = address;
     const fullAddress = [street, number, neighborhood, city + " - " + state, cep, "Brasil"].join(", ");
-    addressPoint = await fetchCoordinates(fullAddress, undefined, undefined, true, lookupCnefe);
-    if (!addressPoint) throw new SalesError("Não consegui localizar a loja. Confira o endereço.");
+    const existing = await query("SELECT address FROM public.restaurants WHERE id=$1", [restaurant]);
+    if (!sameStoreAddress(existing.rows[0]?.address, address)) {
+      addressPoint = await fetchCoordinates(fullAddress, undefined, undefined, true, lookupCnefe);
+      if (!addressPoint) throw new SalesError("Não consegui localizar a loja. Confira o endereço.");
+    }
   }
-  const batches = splitId ? splitOperationIndices(draft.operations) : [draft.operations.map((_: unknown, index: number) => index)];
-  const batchIds = splitId ? batches.map((_, index) => splitId(index)) : [];
+  const plannedBatches: number[][] = splitId ? splitOperationIndices(draft.operations) : [draft.operations.map((_: unknown, index: number) => index)];
+  const batchIds = splitId ? plannedBatches.map((_, index) => splitId(index)) : [];
   return withTransaction(async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       restaurant,
@@ -321,21 +347,12 @@ async function createProposals(
       const { rows } = await c.query<Action>("SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2 AND id=ANY($3::uuid[])", [restaurant, run, batchIds]);
       if (rows.length) {
         const existing = new Map(rows.map(action => [action.id, action]));
-        if (batchIds.some(id => !existing.has(id))) throw new SalesError("Revise as propostas antes de continuar.");
-        return batchIds.map(id => existing.get(id)!);
+        // Empty batches are omitted at creation. Saved IDs form a contiguous prefix.
+        const savedIds = batchIds.slice(0, rows.length);
+        if (savedIds.some(id => !existing.has(id))) throw new SalesError("Revise as propostas antes de continuar.");
+        return savedIds.map(id => existing.get(id)!);
       }
     }
-    if (
-      Number(
-        (
-          await c.query(
-            "SELECT count(*) n FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2",
-            [restaurant, run],
-          )
-        ).rows[0].n,
-      ) + batches.length > LIMITS.actions
-    )
-      throw new SalesError("Revise as propostas antes de continuar.");
     const ops: Operation[] = [];
     const createdRefs = new Map<string, { entity: string; id: string }>();
     for (const raw of draft.operations) {
@@ -382,13 +399,17 @@ async function createProposals(
           throw new SalesError("Referência de criação do pai inválida.");
         inputValues = { ...object(d.values), [parentField]: parent.id };
       }
-      const values =
+      let values: Data =
         d.kind === "delete"
           ? {}
           : validate(d.entity, { ...object(inputValues) }, d.kind === "create", old?.vacation_period);
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
         if (d.entity === "restaurants" && old) completeRestaurantSettings(values, old);
+        if (old) {
+          values = changedValues(d.entity, old, values);
+          if (values.address && !addressPoint) throw new SalesError("O endereço da loja mudou. Confira os dados.", 409);
+        }
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
         if (d.entity === "menu_order_settings" && !(await hasIMenuPlusAccess(restaurant, c)))
           throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
@@ -414,7 +435,23 @@ async function createProposals(
       if (d.create_ref !== undefined) createdRefs.set(d.create_ref, { entity: d.entity, id });
       void defs;
     }
-    // Validate the entire draft first and persist every batch in the same transaction.
+    // Keep original indices for dependency validation, then omit unchanged updates.
+    const batches = plannedBatches.map(batch => batch.filter(index => {
+      const op = ops[index];
+      return op.kind !== "update" || Object.keys(op.values).length > 0;
+    })).filter(batch => batch.length > 0);
+    if (!batches.length) throw new NoProposalChanges();
+    if (
+      Number(
+        (
+          await c.query(
+            "SELECT count(*) n FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2",
+            [restaurant, run],
+          )
+        ).rows[0].n,
+      ) + batches.length > LIMITS.actions
+    )
+      throw new SalesError("Revise as propostas antes de continuar.");
     const proposals: Action[] = [];
     for (const [index, batch] of batches.entries()) {
       const suffix = batches.length > 1 ? ` (${index + 1}/${batches.length})` : "";
@@ -480,6 +517,10 @@ export async function apply(restaurant: string, id: string): Promise<Action> {
   }
 }
 async function mutateOperations(c: PoolClient, restaurant: string, operations: Operation[], undo: boolean) {
+  // Previously saved proposals can contain only unchanged fields.
+  if (!undo && operations.every(op => op.kind === "update" && op.before &&
+      !Object.keys(changedValues(op.entity, op.before, op.values)).length))
+    throw new NoProposalChanges();
   const trials = new Set<PlusTrialFeature>();
   for (const original of operations) {
     const current = await row(c, restaurant, original.entity, original.id),

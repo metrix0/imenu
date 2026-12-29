@@ -120,6 +120,46 @@ test("an applied proposal remains idempotent even after the free allowance was u
   await expect(execute(restaurant, id, false)).resolves.toMatchObject({ status: "applied" });
   expect(calls.some((r) => r.sql.includes("UPDATE public.items"))).toBe(false);
 });
+test("already enabled optional CEP avoids a proposal and a legacy approval costs nothing", async () => {
+  plus = false;
+  current = { id: restaurant, small_city_mode_enabled: true, delivery_fee_mode: "neighborhood" };
+  const op = { entity: "restaurants", kind: "update", id: restaurant, values: { small_city_mode_enabled: true } };
+  await expect(propose(restaurant, id, id, { title: "CEP opcional", reason: "Pedido", operations: [op] }))
+    .rejects.toThrow("já está em vigor");
+  action.operations = [{ ...op, before: op.values }];
+  await expect(execute(restaurant, id, false)).rejects.toThrow("já está em vigor");
+  expect(calls.some(call => /^(INSERT|UPDATE)/.test(call.sql))).toBe(false);
+  expect(used).toBe(false);
+});
+
+test("mixed requests persist only changed fields and undo preserves independent edits", async () => {
+  current = { id: restaurant, small_city_mode_enabled: true, delivery_fee_mode: "neighborhood", vitrine_enabled: false };
+  const proposal = await propose(restaurant, id, id, {
+    title: "Configurar loja", reason: "Pedido", operations: [
+      { entity: "restaurants", kind: "update", id: restaurant, values: { small_city_mode_enabled: true, vitrine_enabled: true } },
+    ],
+  });
+  expect(proposal.operations[0].values).toEqual({ vitrine_enabled: true });
+  expect(proposal.operations[0].before).toEqual({ vitrine_enabled: false });
+  action.operations = proposal.operations;
+  current.small_city_mode_enabled = false;
+  action = await execute(restaurant, id, false);
+  current.vitrine_enabled = true;
+  await execute(restaurant, id, true);
+  const writes = calls.filter(call => call.sql.startsWith("UPDATE public.restaurants"));
+  expect(writes).toHaveLength(2);
+  for (const write of writes) expect(write.sql).not.toMatch(/small_city_mode_enabled|delivery_fee_mode/);
+});
+
+test("unchanged addresses ignore server coordinates and CEP formatting without geocoding", async () => {
+  const address = { street: "Rua A", number: "10", city: "Campinas", state: "SP", neighborhood: "Centro", cep: "13010-000" };
+  current = { id: restaurant, address: { ...address, cep: "13010000", latitude: -22, longitude: -47, complement: "" } };
+  (query as jest.Mock).mockResolvedValueOnce({ rows: [current] });
+  await expect(propose(restaurant, id, id, { title: "Endereço", reason: "Pedido", operations: [
+    { entity: "restaurants", kind: "update", id: restaurant, values: { address } },
+  ] })).rejects.toThrow("já está em vigor");
+});
+
 test("proposing never writes business tables", async () => {
   const p = await propose(restaurant, id, id, {
     title: "Preço",
@@ -592,6 +632,15 @@ test("oversized independent edits produce 20, 20 and 5 pending operations in one
   expect(calls.some(x => /^(UPDATE|INSERT INTO|DELETE FROM) public.items/.test(x.sql))).toBe(false);
 });
 
+test("split requests skip empty batches and preserve the actual remaining changes", async () => {
+  const operations = descriptionEdits(21);
+  for (const op of operations.slice(0, 20)) op.values.description = current.description;
+  const result = await proposeSplit(restaurant, id, id, { title: "Descrições", reason: "Pedido", operations }, splitId);
+  expect(result).toHaveLength(1);
+  expect(result[0].operations.map(op => op.id)).toEqual([operations[20].id]);
+  expect(result[0].title).toBe("Descrições");
+});
+
 test("linked product, group and option stay in the same proposal when they cross a split boundary", async () => {
   const draft = { ...linkedDraft(), operations: [...descriptionEdits(19), ...linkedDraft().operations] };
   const proposals = await proposeSplit(restaurant, id, id, draft, splitId);
@@ -702,6 +751,7 @@ test.each(["missing", "wrong_type", "duplicate", "conflicting_id"])("rejects uns
 
 test("store settings are coupled at review, applied together and restored including the previous map point", async () => {
   const point = { latitude: -22.91, longitude: -47.06 };
+  (query as jest.Mock).mockResolvedValueOnce({ rows: [{ address: { street: "Antiga" } }] });
   const geocode = jest.spyOn(geocoding, "fetchCoordinates").mockResolvedValue(point);
   const address = { street: "Rua A", number: "15", neighborhood: "Centro", city: "Campinas", state: "SP", cep: "13010-000" };
   const settings = {

@@ -85,6 +85,11 @@ export class SalesError extends Error {
     super(message);
   }
 }
+export class NoProposalChanges extends SalesError {
+  constructor() {
+    super("A configuração solicitada já está em vigor. Nenhuma alteração necessária.", 409);
+  }
+}
 export function object(value: unknown): Data {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new SalesError("Dados inválidos.");
