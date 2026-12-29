@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import Button from "@/components/ui/Button";
+import { PanelBackButton } from "@/components/ui/ModalCloseButton";
 import Badge from "@/components/ui/Badge";
 import Input from "@/components/ui/Input";
 import Loader from "@/components/ui/Loader";
@@ -21,7 +22,7 @@ import {
 } from "@/lib/pizza/pricing";
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 
-import { ChevronLeft as LucideChevronLeft, Search as LucideSearch, Minus as LucideMinus, Plus as LucidePlus, Check as LucideCheck } from "lucide-react";
+import { Search as LucideSearch, Minus as LucideMinus, Plus as LucidePlus, Check as LucideCheck } from "lucide-react";
 
 export type PanelOrderMenuItem = {
     id: string;
@@ -454,17 +455,10 @@ export default function PanelItemConfiguratorModal({
         return (
             <div className="flex h-full min-h-0 flex-col bg-white">
                 <div className="shrink-0 border-b border-gray-100 panel-border-standard px-4 py-4 md:px-6">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setFlavorSearch(false);
-                            setFlavorSearchText("");
-                        }}
-                        className="flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary transition hover:text-gray-800"
-                    >
-                        <PanelIcon icon={LucideChevronLeft} />
-                        Voltar
-                    </button>
+                    <PanelBackButton onBack={() => {
+                        setFlavorSearch(false);
+                        setFlavorSearchText("");
+                    }} />
 
                     <div className="mt-3">
                         <p className="text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-400">
@@ -562,14 +556,7 @@ export default function PanelItemConfiguratorModal({
         <div className="flex h-full min-h-0 flex-col bg-white">
                     <div className="shrink-0 border-b border-gray-100 panel-border-standard px-4 py-4 md:px-6">
                         <div className="mb-3">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary transition hover:text-gray-800"
-                            >
-                                <PanelIcon icon={LucideChevronLeft} />
-                                Voltar
-                            </button>
+                            <PanelBackButton onBack={onClose} />
                         </div>
                         <p className="text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-400">
                             Configurar item

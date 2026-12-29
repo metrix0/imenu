@@ -627,14 +627,7 @@ export default function ItemModal({
             <div className="relative w-full h-[clamp(132px,100dvh_-_436px,260px)] max-md:[container:product-photo/size] md:h-auto md:aspect-square">
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
-                <MenuModalButton
-                    label="Fechar item"
-                    onClick={closeWithAnimation}
-                    className="z-40 left-4 top-6 bg-white/95 text-[#1d1d1d] shadow-sm 2xl:text-xl"
-                >
-                    <FontAwesomeIcon icon={icons.faChevronDown} className={"block md:!hidden"} />
-                    <FontAwesomeIcon icon={icons.faTimes} className={"!hidden md:!block"} />
-                </MenuModalButton>
+                <MenuModalButton position="photo" label="Fechar item" onClick={closeWithAnimation} />
 
                 <div className="absolute left-4 bottom-4 [@container_product-photo_(height<260px)]:hidden bg-[var(--im-menu-surface,#fff)] shadow-md rounded-full px-3 2xl:px-5 pr-4 2xl:pr-8 py-2 2xl:py-2 flex items-center gap-2 leading-none">
                     {restaurant.logo_url && (

@@ -12,6 +12,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import Badge from "@/components/ui/Badge";
+import { PanelBackButton } from "@/components/ui/ModalCloseButton";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
@@ -33,7 +34,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
+import { Images as LucideImages, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -1104,18 +1105,11 @@ function ScanModal({
                         <div className="space-y-4">
                             {showLinkField ? (
                                 <div>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setMenuUrl("");
-                                            setLinkError(null);
-                                            setShowLinkField(false);
-                                        }}
-                                        className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent hover:underline"
-                                    >
-                                        <PanelIcon icon={LucideArrowLeft} aria-hidden="true" />
-                                        Usar fotos ou PDF
-                                    </button>
+                                    <PanelBackButton label="Usar fotos ou PDF" className="mb-5" onBack={() => {
+                                        setMenuUrl("");
+                                        setLinkError(null);
+                                        setShowLinkField(false);
+                                    }} />
                                     <Input
                                         type="url"
                                         label="Link público do cardápio"

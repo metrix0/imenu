@@ -203,7 +203,7 @@ export default function DraggableModal({
 
     return (
         <>{isDesktop ?
-                    <Modal dialogLabel={dialogLabel} dialogFooter={dialogFooter} fixedHeight showCloseButton={handle} keepMounted={keepMounted} open={open} onClose={onClose} height={`${height * 100}dvh`} className={props.className}>
+                    <Modal dialogLabel={dialogLabel} dialogFooter={dialogFooter} fixedHeight showCloseButton={panel || handle} keepMounted={keepMounted} open={open} onClose={onClose} height={`${height * 100}dvh`} className={props.className}>
                         {children}
                     </Modal>
             :

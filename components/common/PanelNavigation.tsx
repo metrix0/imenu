@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from "re
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ArrowRight, TriangleAlert, PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
+import { ArrowRight, TriangleAlert, PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, Crown as LucideCrown } from "lucide-react";
 
 import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
+import ModalCloseButton from "@/components/ui/ModalCloseButton";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import Badge from "@/components/ui/Badge";
 import { PageSaveStatusProvider } from "@/components/ui/SaveStatus";
@@ -480,14 +481,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 height={38}
                             />
                         </Link>
-                        <button
-                            type="button"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-600 panel-text-secondary hover:bg-gray-100"
-                            aria-label="Fechar menu"
-                        >
-                            <PanelIcon icon={LucideX} className="text-xl panel-type-xl" />
-                        </button>
+                        <ModalCloseButton inline label="Fechar menu" onClose={() => setMobileMenuOpen(false)} />
                     </div>
 
                     {status && <div className="px-4 py-4">{status}</div>}

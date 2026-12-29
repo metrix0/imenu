@@ -24,6 +24,7 @@ import IaPlusSalesModal, { IaPlusLimitMessage } from "@/components/restaurant-ow
 import AiUsage from "@/components/restaurant-owner/ia-vendas/AiUsage";
 import CreditPurchaseCalculator from "@/components/restaurant-owner/ia-vendas/CreditPurchaseCalculator";
 import Button from "@/components/ui/Button";
+import ModalCloseButton from "@/components/ui/ModalCloseButton";
 import ScanMenuModal, { type ScanMenuSource } from "@/components/restaurant-owner/ScanMenuImageModal";
 import { supabase } from "@/lib/database/supabaseClient";
 import Dropdown from "@/components/ui/Dropdown";
@@ -963,10 +964,7 @@ export default function SalesPage() {
           <h2 className="text-base font-medium text-[var(--panel-text)] !p-0">Conversar sobre a análise</h2>
           <p className="mt-0.5 break-words text-xs text-[var(--panel-muted)]">{opportunity ? opportunity.title : "Pergunte sobre suas oportunidades de venda"}</p>
         </div>
-        <button type="button" aria-label="Fechar conversa da análise" onClick={closeAnalysisChat}
-          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors hover:bg-[var(--panel-background)] hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-[var(--panel-action)]">
-          <PanelIcon icon={X} iconSize={18} />
-        </button>
+        <ModalCloseButton inline label="Fechar conversa da análise" onClose={closeAnalysisChat} />
       </header>
       <div ref={chatScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4" aria-label="Respostas contextuais">
         {sales.has_more && <Button variant="secondary" disabled={sales.loading} onClick={() => void sales.load(restaurant, sales.conversation_id || undefined, true)}>Conversas anteriores</Button>}
@@ -1164,7 +1162,7 @@ export default function SalesPage() {
                 className={`relative z-30 flex min-h-0 shrink-0 flex-col overflow-hidden bg-[var(--panel-surface)] transition-[width] duration-300 ease-out motion-reduce:transition-none ${analysisChatOpen ? "w-[360px] border-l border-[var(--panel-border)] 2xl:w-[380px]" : "pointer-events-none w-0"}`}>
                 <div className="flex h-full min-h-0 w-[360px] flex-col 2xl:w-[380px]">{contextualChat}</div>
               </aside>}
-              {!wideAnalysis && <Modal open={analysisChatOpen} onClose={closeAnalysisChat} height="85dvh" fixedHeight className="[&>[data-ui=modal-close]]:!hidden [&>.panel-modal-body]:!flex [&>.panel-modal-body]:!min-h-0 [&>.panel-modal-body]:!flex-1 [&>.panel-modal-body]:!p-0 max-sm:!fixed max-sm:!inset-0 max-sm:!h-dvh max-sm:!max-h-none max-sm:!rounded-none max-sm:!border-0 max-sm:!max-w-none">
+              {!wideAnalysis && <Modal open={analysisChatOpen} onClose={closeAnalysisChat} height="85dvh" fixedHeight showCloseButton={false} className="[&>.panel-modal-body]:!flex [&>.panel-modal-body]:!min-h-0 [&>.panel-modal-body]:!flex-1 [&>.panel-modal-body]:!p-0 max-sm:!fixed max-sm:!inset-0 max-sm:!h-dvh max-sm:!max-h-none max-sm:!rounded-none max-sm:!border-0 max-sm:!max-w-none">
                 {contextualChat}
               </Modal>}
             </div>
@@ -1337,7 +1335,7 @@ export default function SalesPage() {
         onClose={() => setModal(null)}
         height={760}
         fixedHeight
-        className="max-w-4xl !border-0 [&>[data-ui=modal-close]]:!rounded-full"
+        className="max-w-4xl !border-0"
         bodyClassName="flex min-h-0 flex-1 flex-col !overflow-hidden"
         showCloseButton
       >

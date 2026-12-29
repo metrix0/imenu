@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
+import { PanelBackButton } from "@/components/ui/ModalCloseButton";
 import Button from "@/components/ui/Button";
 import TextButton from "@/components/ui/TextButton";
 import Tooltip from "@/components/ui/Tooltip";
@@ -728,9 +729,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     if (!result || !contact) return (
         <div className="flex h-full flex-col px-4 py-4">
-            {onBack && (modal
-                ? <Button variant="secondary" iconOnly aria-label="Voltar ao perfil" className="self-start" leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />
-                : <Button variant="secondary" onClick={onBack} className="self-start lg:hidden" leftIcon={<PanelIcon icon={ArrowLeft} />}>Conversas</Button>)}
+            {onBack && <PanelBackButton onBack={onBack} iconOnly={modal} label={modal ? "Voltar ao perfil" : "Conversas"}
+                className={modal ? "self-start" : "self-start lg:hidden"} />}
             {!result && !error ? <div className="mt-5"><ListLoader lines={3} /></div> : (
                 <p className="my-auto text-center text-sm text-gray-600 panel-text-secondary" role={error ? "alert" : undefined}>{error || "Conversa não encontrada."}</p>
             )}
@@ -740,8 +740,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
             <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 max-[360px]:gap-1 max-[360px]:px-2 ${modal ? "h-[68px] !pr-14" : "h-[72px]"}`}>
-                {onBack && <Button variant="secondary" iconOnly aria-label={modal ? "Voltar ao perfil" : "Voltar às conversas"} className={modal ? "shrink-0" : "lg:hidden"}
-                    leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />}
+                {onBack && <PanelBackButton onBack={onBack} iconOnly label={modal ? "Voltar ao perfil" : "Voltar às conversas"}
+                    className={modal ? "" : "lg:hidden"} />}
                 <span className="hidden shrink-0 sm:inline-flex"><InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} /></span>
                 <div className="min-w-0 flex-1">
                     <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">

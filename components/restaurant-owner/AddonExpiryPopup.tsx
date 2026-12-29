@@ -169,7 +169,7 @@ export default function AddonExpiryPopup() {
             height={720}
             open={popup.open}
             onClose={close}
-            className="!max-w-[680px] !overflow-hidden [&>[data-ui=modal-close]]:!rounded-full"
+            className="!max-w-[680px] !overflow-hidden"
             bodyClassName="flex min-h-0 flex-1 flex-col !h-auto !overflow-hidden"
             showCloseButton
         >

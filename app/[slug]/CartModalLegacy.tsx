@@ -768,26 +768,8 @@ export default function CartModal({
                 )}
                 
                 <div className="sticky top-[0.1%] z-60 flex items-center bg-[var(--im-menu-surface,#fff)] rounded-2xl justify-center pb-3 pt-4 2xl:pt-6 2xl:pb-6 pointer-events-none">
-                    <MenuModalButton
-                        label={step === "cart" ? "Fechar sacola" : "Voltar"}
-                        className="left-1.5 text-sm md:hidden"
-                        onClick={goBack}
-                    >
-                        <FontAwesomeIcon icon={icons.faChevronDown} className={`motion-safe:transition-transform motion-safe:duration-200 ${step === "cart" ? "" : "rotate-90"}`} />
-                    </MenuModalButton>
-                    <MenuModalButton
-                        label="Fechar sacola"
-                        className="right-2.5 max-md:hidden 2xl:right-5 text-[var(--im-menu-text-soft,#374151)] hover:text-[var(--im-menu-text,#030712)]"
-                        onClick={onClose}
-                    >
-                        <FontAwesomeIcon icon={icons.faTimes} className="text-lg 2xl:text-xl" />
-                    </MenuModalButton>
-
-                    {step !== "cart" && (
-                        <MenuModalButton label="Voltar" className="left-5 text-xl max-md:hidden" onClick={goBack}>
-                            <FontAwesomeIcon icon={icons.faChevronDown} className="rotate-90" />
-                        </MenuModalButton>
-                    )}
+                    <MenuModalButton position="start" label="Fechar sacola" back={step !== "cart"} onClick={goBack} />
+                    <MenuModalButton position="end" label="Fechar sacola" onClick={onClose} />
 
                     <h1 className="text-[17px] 2xl:text-lg font-semibold ">
                         {step === "cart"
