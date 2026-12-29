@@ -34,10 +34,10 @@ export default function FreeMenuHero({ heading, description, signupLabel, compar
                     <p className="mt-5 max-w-md text-lg leading-relaxed text-gray-700">
                         {description}
                     </p>
-                    <div className={comparisonHref ? "mt-7 grid gap-3 lg:flex lg:flex-wrap" : "mt-7 flex flex-wrap gap-3"}>
+                    <div className="mt-7 grid gap-3 xl:flex xl:flex-wrap">
                         <FreeMenuSignupLink>{signupLabel}</FreeMenuSignupLink>
                         {comparisonHref ? (
-                            <a href={comparisonHref} className={secondaryLink}>Comparar opções</a>
+                            <a href={comparisonHref} className={secondaryLink}>Comparar preços e limites</a>
                         ) : (
                             <Link href={exampleMenu} target="_blank" rel="noopener" className={secondaryLink}>
                                 Abrir cardápio de exemplo
@@ -51,14 +51,14 @@ export default function FreeMenuHero({ heading, description, signupLabel, compar
                         className="mb-3 flex items-center justify-center gap-2 font-bold text-[#c43700]"
                     >
                         <MousePointerClick aria-hidden="true" size={20} />
-                        Pode clicar e testar!
+                        Escolha uma pizza para testar
                     </figcaption>
                     <iframe
                         id="free-menu-demo"
                         src={exampleMenu}
                         title="Cardápio da Pizzaria La Grucia"
                         aria-describedby="free-menu-demo-hint"
-                        className="block h-[30rem] w-full rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
+                        className="block h-[30rem] w-full rounded-2xl max-[360px]:-mx-5 max-[360px]:w-[calc(100%+2.5rem)] max-[360px]:rounded-none border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
                     />
                 </figure>
                 <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`

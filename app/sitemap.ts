@@ -20,10 +20,10 @@ const PAGE_SIZE = 1000;
 
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
     { url: SITE_URL + "/", priority: 1 },
-    { url: SITE_URL + "/cardapio-digital", priority: 0.9 },
+    { url: SITE_URL + "/cardapio-digital", lastModified: "2026-12-29", priority: 0.9 },
     { url: SITE_URL + "/restaurantes", changeFrequency: "daily", priority: 0.8 },
     { url: SITE_URL + "/anota-ai", priority: 0.8 },
-    { url: SITE_URL + "/cardapio-digital-gratuito", priority: 0.9 },
+    { url: SITE_URL + "/cardapio-digital-gratuito", lastModified: "2026-12-29", priority: 0.9 },
     { url: SITE_URL + "/saipos", priority: 0.7 },
     { url: SITE_URL + "/goomer", priority: 0.7 },
     { url: SITE_URL + "/gestor-de-pedidos", priority: 0.7 },

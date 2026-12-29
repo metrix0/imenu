@@ -10,11 +10,14 @@ export default function MenuCostCalculator() {
     const valid = /^\d{1,6}$/.test(value);
     const goomerExtra = Math.max(0, orders - 30) * 139;
     const goomerBasic = 9990;
+    const goomerPlan = !valid || orders <= 30
+        ? "Até 30 pedidos grátis"
+        : goomerExtra > goomerBasic ? "Plano Básico mensal" : `${orders - 30} × R$ 1,39`;
     const anota = orders <= 150 ? 9999 : orders <= 250 ? 19999 : 29999;
 
     return (
-        <div className="mt-10">
-            <ToolPanel title="Quanto custa o cardápio por mês?">
+        <div id="simulador" className="mt-10 scroll-mt-6">
+            <ToolPanel title="Quanto custa o cardápio digital por mês?">
                 <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="flex flex-col justify-center sm:pr-3">
                         <Input
@@ -31,12 +34,12 @@ export default function MenuCostCalculator() {
                         <ResultItem
                             label="Goomer"
                             value={valid ? formatCurrency(Math.min(goomerExtra, goomerBasic) / 100) : "—"}
-                            description={valid && goomerExtra > goomerBasic ? "Plano Básico mensal" : "R$ 1,39 por excedente"}
+                            description={goomerPlan}
                         />
                         <ResultItem
                             label="MenuDino"
                             value={valid ? formatCurrency(orders <= 30 ? 0 : 249.90) : "—"}
-                            description="Até 30 pedidos grátis"
+                            description={valid && orders > 30 ? "Consumer Profissional" : "Até 30 pedidos grátis"}
                         />
                         <ResultItem label="Anota AI" value={valid ? formatCurrency(anota / 100) : "—"} description="Mensalidade após o teste" />
                     </div>
