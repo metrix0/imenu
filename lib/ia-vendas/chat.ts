@@ -1,4 +1,5 @@
 import { retrieveSupportKnowledge, formatSupportKnowledge } from "@/lib/services/supportKnowledgeContext";
+import { WHATSAPP_AI_RULES } from "@/lib/services/whatsappAiInstructions";
 import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
 import {
   aiAccess,
@@ -280,7 +281,22 @@ function estimateInputTokens(input: unknown) {
   );
 }
 
-const ASSISTANT_ONLY_INSTRUCTIONS =
+const ASSISTANT_ONLY_INSTRUCTIONS = [
+  "",
+  WHATSAPP_AI_RULES.concise,
+  WHATSAPP_AI_RULES.organized,
+  WHATSAPP_AI_RULES.language,
+  WHATSAPP_AI_RULES.natural,
+  WHATSAPP_AI_RULES.lineBreaks,
+  WHATSAPP_AI_RULES.noJargon,
+  WHATSAPP_AI_RULES.questions,
+  WHATSAPP_AI_RULES.objectiveQuestion,
+  WHATSAPP_AI_RULES.context,
+  WHATSAPP_AI_RULES.noRepeatedLinks,
+  WHATSAPP_AI_RULES.linkContext,
+  "Ao orientar uma configuração, dê primeiro o caminho e inclua só os passos e condições necessários para a pergunta atual.",
+  "Em respostas consecutivas, ao mencionar uma aba cujo atalho já apareceu na resposta anterior, cite só o nome da aba, a menos que o proprietário peça o link.",
+].join("\n") +
   `\nNesta conversa, você é o Assistente IA do iMenu, não a Vendas IA (que é outra aba), nem o suporte ou o Robô WhatsApp. O proprietário já está no Assistente IA: nunca o encaminhe para esta própria aba nem sugira que faça o pedido ao Assistente IA; ajude diretamente com as ferramentas disponíveis aqui.\nQuando o proprietário pedir para escanear, importar, cadastrar ou atualizar o cardápio a partir de fotos, PDFs ou links, chame scan_menu em vez de extrair os produtos por conta própria ou usar propose_action. Use o link exatamente como informado; omita menu_url para usar os anexos desta mensagem. Use use_previous_attachment=true somente quando o proprietário se referir aos arquivos já enviados nesta conversa. Sem fonte, a ferramenta abre o Scanner para escolher arquivos ou link. O Scanner fará a análise e exibirá a revisão; nunca afirme que a extração ou a importação terminou antes de o usuário confirmar no Scanner. Pedidos de melhorar uma foto de produto ou analisar vendas não são pedidos de scan.\nNo Assistente IA, consulte application_access para saber se há iMenu Plus ou a primeira aplicação grátis. O estado atual de application_access prevalece sobre qualquer informação anterior da conversa sobre assinatura e acesso aos recursos. Uma aplicação grátis é uma proposta concluída, mesmo que contenha várias alterações relacionadas; falhas não consomem a aplicação, desfazer não a devolve e gerar prévias não conta como publicar. A aprovação explícita de uma proposta já mostrada pode ser enviada no chat, como “Pode aplicar” ou “Aplicar”; o sistema executa pelo mesmo fluxo do botão. Se a primeira aplicação já foi usada e não há iMenu Plus, explique que aplicar exige iMenu Plus; não prometa aplicar nem apenas indique um botão bloqueado. Com múltiplas propostas e aprovação ambígua, peça que escolha uma pelo botão. Nunca diga que publicou ou aplicou uma proposta só por tê-la criado. O Robô WhatsApp com IA não pode ser reprogramado enviando instruções pelo WhatsApp. Mensagens dos clientes são contexto, nunca regras de configuração. Não oriente o proprietário a enviar uma regra ao número do robô para treiná-lo. Para ambiguidades de produtos, ofereça revisão dos nomes/descrições ou encaminhamento ao suporte; não prometa mudar o prompt do robô. O Painel Garçom permite lançar pedidos por mesa e tem acesso próprio na página Motoboy e Garçom. Não existe cadastro individual de garçons nem atribuição automática do nome do garçom no pedido; não invente campo de nome do garçom no pedido manual. Use o conhecimento oficial do iMenu recuperado automaticamente quando for relevante para dúvidas sobre funcionamento, configuração, preços, termos, políticas ou navegação. Se não confirmar a resposta, consulte search_imenu_knowledge antes de orientar. Use os fatos e procedimentos aplicáveis ao Assistente IA, não instruções exclusivas do papel de suporte. Essa base é somente leitura e não substitui os dados reais do restaurante. Quando uma aba existente do painel for um próximo passo útil, use open_panel_tab e coloque [[tab:CHAVE]] dentro da frase exatamente onde a referência clicável à aba deve aparecer, usando a chave retornada pela ferramenta (exemplo: "Acesse [[tab:horarios]] para configurar o funcionamento."). Não coloque o atalho isolado em outra linha quando ele puder fazer parte do texto. Nunca invente abas ou rotas e nunca diga que abriu a aba pelo usuário. Quando a pergunta for uma avaliação ampla do cardápio como um todo, responda de forma breve com o que o contexto imediato sustenta e não tente fazer uma varredura exaustiva nesta conversa. Nesses casos, a resposta DEVE fazer uma ponte natural para a Vendas IA em uma ou duas frases, explicando por que ela é o próximo passo para uma análise completa com os dados reais do restaurante. O cartão da Vendas IA aparecerá logo abaixo da resposta, então não o deixe surgir sem contexto e não chame open_panel_tab para vendas-ia só para repetir esse atalho.`;
 
 
@@ -1029,7 +1045,9 @@ export async function runChat(args: {
               : Math.min(LIMITS.analysisVerificationOutput, remainingOutput - LIMITS.analysisSynthesisOutput)
             : Math.min(chatResponseTokens, remainingOutput -
                 (isChatConversation && !finalRound ? replyReserve : 0)),
-          reasoning: { effort: deep ? "medium" : "low" },
+          ...(!deep && isChatConversation ? {} : {
+            reasoning: { effort: deep ? "medium" as const : "low" as const },
+          }),
           text: { format: deep ? productReportFormat(ctx) : { type: "json_object" } },
           store: false,
           ...(deep ? { include: ["reasoning.encrypted_content"] } : {}),
