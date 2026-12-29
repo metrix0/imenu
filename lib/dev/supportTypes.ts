@@ -67,6 +67,7 @@ export type Conversation = {
     human_started_at?: string | null;
     last_human_reply_at?: string | null;
     ai_paused_until?: string | null;
+    possible_handoff_offer?: string;
     attended?: boolean;
     last_message: string | null;
     plus?: boolean;

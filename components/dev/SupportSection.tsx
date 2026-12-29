@@ -444,8 +444,9 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 throw new Error(payload.error || "Ação falhou.");
             }
 
-            setData(payload);
-            await loadDashboard();
+            const dismissingOffer = nextAction === "dismiss_possible_handoff";
+            if (!dismissingOffer) setData(payload);
+            await loadDashboard(dismissingOffer);
         } catch (caught) {
             setError(
                 caught instanceof Error ? caught.message : "Ação falhou."
@@ -751,16 +752,27 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 const pausedUntil = new Date(conversation.ai_paused_until ?? 0);
                                 const locked = pausedUntil.getTime() > Date.now();
                                 const lockLabel = possible ? "Iniciar atendimento humano por 24 h" : "Manter atendimento humano por 24 h";
+                                const botLabel = possible ? "Pular e manter com a IA" : "Reativar IA";
+                                const updatingHandoff = action === "set_conversation_mode" || action === "dismiss_possible_handoff";
                                 return <div className={`flex justify-end gap-1 ${section === "support" ? "max-sm:[&>button]:p-1.5!" : ""}`}>
                                     {section === "support" && <button
                                         type="button"
                                         title={locked ? `Atendimento humano fixado até ${pausedUntil.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : lockLabel}
                                         aria-label={locked ? "Renovar atendimento humano por 24 h" : lockLabel}
-                                        disabled={action === "set_conversation_mode"}
+                                        disabled={updatingHandoff}
                                         className={`${styles.supportIcon} ${locked ? "bg-amber-50 text-amber-700!" : ""}`}
                                         onClick={() => void runAction("set_conversation_mode", { id: conversation.id, mode: "human", lockForDay: true })}
                                     ><Lock size={16} aria-hidden="true" /></button>}
-                                    {!possible && <button type="button" title="Reativar IA" aria-label="Reativar IA" disabled={action === "set_conversation_mode"} className={styles.supportIcon} onClick={() => void runAction("set_conversation_mode", { id: conversation.id, mode: "ai" })}><Bot size={16} aria-hidden="true" /></button>}
+                                    <button
+                                        type="button"
+                                        title={botLabel}
+                                        aria-label={botLabel}
+                                        disabled={updatingHandoff}
+                                        className={styles.supportIcon}
+                                        onClick={() => void (possible
+                                            ? runAction("dismiss_possible_handoff", { id: conversation.id, offer: conversation.possible_handoff_offer })
+                                            : runAction("set_conversation_mode", { id: conversation.id, mode: "ai" }))}
+                                    ><Bot size={16} aria-hidden="true" /></button>
                                     <button type="button" title="Ver mensagens" aria-label="Ver mensagens" className={styles.supportIcon} onClick={() => openConversation({ ...conversation, possibleHandoff: possible }, undefined, () => { void loadDashboard().catch(caught => setError(caught instanceof Error ? caught.message : "Não foi possível atualizar a lista.")); })}><MessageCircle size={16} aria-hidden="true" /></button>
                                     <button type="button" title="Abrir WhatsApp" aria-label="Abrir WhatsApp" className={styles.supportIcon} disabled={!getWhatsappUrl(conversation.phone)} onClick={() => { const url = getWhatsappUrl(conversation.phone); if (url) window.open(url, "_blank", "noopener,noreferrer"); }}><SquareArrowOutUpRight size={16} aria-hidden="true" /></button>
                                 </div>;
