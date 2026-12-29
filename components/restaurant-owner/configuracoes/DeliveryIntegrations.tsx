@@ -19,9 +19,9 @@ const DAY_MS = 86_400_000;
 const IFOOD_RELEASE_AT = Date.parse("2027-01-04T00:00:00-03:00");
 const PARTNER_RELEASE_AT = IFOOD_RELEASE_AT + 10 * DAY_MS;
 const UPCOMING_PARTNERS = [
-    { title: "iFood", source: "do iFood", logo: "/logos/ifood.svg", releaseAt: IFOOD_RELEASE_AT },
-    { title: "99Food", source: "da 99Food", logo: "/logos/99food.png", releaseAt: PARTNER_RELEASE_AT },
-    { title: "Keeta", source: "da Keeta", logo: "/logos/keeta.png", releaseAt: PARTNER_RELEASE_AT },
+    { title: "iFood", description: "Integração completa com iFood, incluindo motoboys.", logo: "/logos/ifood.svg", releaseAt: IFOOD_RELEASE_AT },
+    { title: "99Food", description: "Integração completa com 99Food.", logo: "/logos/99food.png", releaseAt: PARTNER_RELEASE_AT },
+    { title: "Keeta", description: "Integração completa com Keeta.", logo: "/logos/keeta.png", releaseAt: PARTNER_RELEASE_AT },
 ];
 
 function releaseLabel(releaseAt: number, now: number) {
@@ -104,13 +104,13 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
         {config && <>
-            {UPCOMING_PARTNERS.map(({ title, source, logo, releaseAt }, index) => (
+            {UPCOMING_PARTNERS.map(({ title, description, logo, releaseAt }, index) => (
                 <div key={title} className={`flex flex-col items-start gap-3 px-3 py-3 sm:flex-row sm:gap-4 sm:px-4 ${index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : ""}`}>
                     <ConfigurationCard
                         embedded
                         className="min-w-0 flex-1"
                         title={title}
-                        description={`Receba pedidos ${source} nos painéis do iMenu, com impressão automática quando habilitada.`}
+                        description={description}
                         iconAlign="center"
                         icon={<Image src={logo} alt="" width={36} height={36} className="mr-1 h-9 w-9 rounded-md object-contain sm:mr-2" />}
                     />
