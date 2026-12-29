@@ -847,3 +847,18 @@ test.each([false, true])("header bulk approval appears only above four operation
   expect(long.match(/>Aplicar todos</g)).toHaveLength(2);
   expect(long).toMatch(/<h3[^>]*>Ajustar as escolhas<\/h3><button[^>]*data-variant="primary"[^>]*batchTopApply/);
 });
+
+test("store setting previews show changes without repeating the store name or edit heading", () => {
+  for (const values of [{ vitrine_enabled: true }, { small_city_mode_enabled: true, delivery_fee_mode: "neighborhood" }]) {
+    const proposal: Action = { ...action, operations: [{
+      entity: "restaurants", kind: "update", id: "restaurant", label: "Café Central",
+      before: { small_city_mode_enabled: false, delivery_fee_mode: "radius", vitrine_enabled: false }, values,
+    }] };
+    for (const compact of [false, true]) {
+      const html = renderToStaticMarkup(<ActionCard action={proposal} refs={{ restaurant: "Café Central" }} disabled={false} onAction={jest.fn()} compact={compact} />);
+      expect(html).not.toMatch(/Café Central|Editar Configuração da loja|Editar Modo Vitrine/);
+      expect(html).toContain(values.vitrine_enabled ? "Modo Vitrine" : "Por bairro");
+      expect(html).toContain("Sim");
+    }
+  }
+});

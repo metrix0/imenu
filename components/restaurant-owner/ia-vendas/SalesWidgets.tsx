@@ -716,10 +716,11 @@ function operationCopy(
     };
   }
   const entries = Object.entries(op.values);
+  const recordName = op.entity === "restaurants" ? null : strong(name);
   if (entries.length !== 1)
     return {
       heading,
-      summary: <>Atualizar {strong(name)}.</>,
+      summary: recordName,
       hideDetails: false,
     };
 
@@ -829,7 +830,7 @@ function operationCopy(
 
   return {
     heading: `Editar ${labels[field] || headingEntity}`,
-    summary: <>{strong(name)}</>,
+    summary: recordName,
     hideDetails: false,
   };
 }
@@ -921,7 +922,7 @@ export function ActionPreview({
     const copy = operationCopy(op, refs);
     if (op.kind === "delete" || copy.hideDetails) return null;
     return (
-      <dl className={individual ? "mt-1 space-y-0.5 text-xs panel-type-xs" : "mt-2 space-y-1.5 text-xs panel-type-xs"}>
+      <dl className={individual ? "mt-1 space-y-0.5 text-xs panel-type-xs" : copy.summary ? "mt-2 space-y-1.5 text-xs panel-type-xs" : "space-y-1.5 text-xs panel-type-xs"}>
         {Object.entries(op.values)
           .filter(
             ([k]) =>
@@ -970,9 +971,10 @@ export function ActionPreview({
         {operationGroups.length > 1 && <h4 className={styles.batchGroupLabel}>{groupHeading(group[0], group.length)}</h4>}
         {group.map(op => {
           const index = action.operations.indexOf(op), state = operationReviewStatus(action, op);
+          const copy = operationCopy(op, refs);
           return <div key={index} className={styles.batchRow} data-operation-index={index}>
             <div className={styles.batchRowHeader}>
-              <p className="min-w-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{operationCopy(op, refs).summary}</p>
+              <p className="min-w-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{copy.summary ?? copy.heading}</p>
               {review ? review(op, index) : state !== "pending" && <span className={styles.batchRowStatus}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>}
             </div>
             {details(op)}
@@ -1032,6 +1034,11 @@ export function ActionPreview({
 
         const op = first,
           copy = operationCopy(op, refs);
+        if (copy.summary === null) return (
+          <div key={groupIndex} className={flat ? styles.operationGroup : "rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-white p-3"}>
+            {details(op)}
+          </div>
+        );
         return (
           <div
             key={`${op.kind}:${op.entity}:${groupIndex}`}
@@ -1076,8 +1083,8 @@ function ActionPeek({ action, refs }: { action: Action; refs: Record<string, str
       <p className={styles.previewSubject}>{job.label}</p><p className={styles.previewSentence}>Gerar uma nova prévia para você revisar.</p>
     </div>)}
     {operations.slice(0, 2).map((op, index) => <div key={index}>
-      <p className={styles.previewSubject}>{subject(op, refs)}</p>
-      {op.kind === "update" && (["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field)) ||
+      {op.entity !== "restaurants" && <p className={styles.previewSubject}>{subject(op, refs)}</p>}
+      {op.kind === "update" && ((Object.keys(op.values).length === 1 && ["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field))) ||
         (op.entity === "loyalty_programs" && Object.hasOwn(op.values, "closing"))) ? (
         <p className={styles.previewSentence}>{operationCopy(op, refs).summary}</p>
       ) : op.kind === "update" ? <dl className={styles.previewFields}>{Object.entries(op.values).slice(0, 2).map(([field, value]) => <div key={field}>
