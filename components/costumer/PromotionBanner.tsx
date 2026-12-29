@@ -7,9 +7,9 @@ import {
   type PromotionProduct,
 } from "@/lib/promotions/automatic";
 
-export function PromotionBadge({ children }: { children: React.ReactNode }) {
+export function PromotionBadge({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <Badge variant="success" className="[&&]:!bg-[var(--im-menu-success-raised,#f0fdf4)] [&&]:!text-[var(--im-menu-success-text,#15803d)] [&&]:!ring-[var(--im-menu-success-border,#bbf7d0)]">
+    <Badge variant="success" className={`[&&]:!bg-[var(--im-menu-success-raised,#f0fdf4)] [&&]:!text-[var(--im-menu-success-text,#15803d)] [&&]:!ring-[var(--im-menu-success-border,#bbf7d0)] ${className}`}>
       {children}
     </Badge>
   );
@@ -44,10 +44,10 @@ export default function PromotionBanner({
             PROMOÇÃO
           </p>
           {applied && (
-            <PromotionBadge>Aplicada</PromotionBadge>
+            <PromotionBadge className="relative -top-px">Aplicada</PromotionBadge>
           )}
         </div>
-        <div className="mt-1">
+        <div>
           <p className="text-base panel-type-base font-semibold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg md:inline">
             {description.benefits.charAt(0).toUpperCase() +
               description.benefits.slice(1)}
