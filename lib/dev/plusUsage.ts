@@ -8,10 +8,18 @@ export type UsageRow = { id: string; name: string; activated_at: string | null; 
     & Record<Feature, number | null>
     & { marketing_ready: boolean; bot_ready: boolean; notifications_ready: boolean; sales_views: number; sales_messages: number; sales_applied: number };
 
+export type DashboardUsageRow = UsageRow & {
+    onboarding_completed_at: string | null;
+    menu_brand_color: string | null;
+    menu_watermark: number | null;
+    conversas: number | null;
+    menu_ordering: number;
+};
+
 const activeUsageSource = `
 WITH plus AS (
     SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
-        r.dark_menu_enabled, r.onboarding_completed_at,
+        r.dark_menu_enabled, r.onboarding_completed_at, r.menu_brand_color, r.menu_watermark_disabled,
         NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(NOW() - INTERVAL '30 days', COALESCE(a.activated_at, NOW() - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a
@@ -103,11 +111,29 @@ ORDER BY p.restaurant_id
 
 export const usageSql = buildPlusUsageSql(activeUsageSource, "p.onboarding_completed_at,");
 
+const dashboardUsageColumns = `
+    p.onboarding_completed_at,
+    CASE WHEN p.usage_end >= NOW() THEN p.menu_brand_color END AS menu_brand_color,
+    CASE WHEN p.usage_end >= NOW() THEN (p.menu_watermark_disabled IS TRUE)::int END AS menu_watermark,
+    CASE WHEN p.usage_start >= NOW() - INTERVAL '60 days' THEN (
+        SELECT COUNT(*)::int FROM public.whatsapp_messages inbox
+        WHERE inbox.restaurant_id = p.restaurant_id AND inbox.actor = 'human'
+          AND inbox.request_id IS NOT NULL AND inbox.send_status = 'sent'
+          AND inbox.created_at >= p.usage_start AND inbox.created_at < p.usage_end
+    ) END AS conversas,
+    (SELECT COUNT(*)::int FROM imenu_private.menu_order_visitors visit
+        WHERE visit.restaurant_id = p.restaurant_id AND visit.variant IN ('sales', 'revenue')
+          AND visit.viewed_at >= p.usage_start AND visit.viewed_at < p.usage_end) AS menu_ordering,
+`;
+
+export const dashboardUsageSql = buildPlusUsageSql(activeUsageSource, dashboardUsageColumns);
+
 // The individual restaurant profile also includes the last confirmed paid period.
 const profileUsageSource = `
 WITH plus AS (
     SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
-        r.dark_menu_enabled, period.usage_end,
+        r.dark_menu_enabled, r.onboarding_completed_at, r.menu_brand_color, r.menu_watermark_disabled,
+        period.usage_end,
         period.usage_end - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(period.usage_end - INTERVAL '30 days', COALESCE(a.activated_at, period.usage_end - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a
@@ -138,7 +164,7 @@ WITH plus AS (
         a.activated_at DESC NULLS LAST, a.id DESC
 )`;
 
-export const profileUsageSql = buildPlusUsageSql(profileUsageSource);
+export const profileUsageSql = buildPlusUsageSql(profileUsageSource, dashboardUsageColumns);
 
 // The owner route already authenticated the restaurant and selected its expiring add-on.
 // Unlike developer reporting, this includes test accounts and plans ending earlier today.

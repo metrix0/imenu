@@ -19,6 +19,7 @@ export type PlusUsageRestaurant = {
     usage: Partial<Record<Feature, number | null>>;
     ready?: Partial<Record<Feature, boolean>>;
     salesEngagement?: { views: number; messages: number; applied: number };
+    menuAppearance?: { darkTheme: boolean; customColor: boolean };
 };
 const usageUnits: Partial<Record<Feature, [singular: string, plural: string]>> = {
     marketing: ["mensagem de marketing enviada", "mensagens de marketing enviadas"],
@@ -28,9 +29,11 @@ const usageUnits: Partial<Record<Feature, [singular: string, plural: string]>> =
     whatsapp_ai: ["resposta da IA enviada em 48h", "respostas da IA enviadas em 48h"],
     menu_media: ["produto disponível com mídia extra", "produtos disponíveis com mídia extra"],
     order_notifications: ["notificação de pedido enviada", "notificações de pedidos enviadas"],
+    conversas: ["mensagem manual enviada pelo Inbox", "mensagens manuais enviadas pelo Inbox"],
+    menu_ordering: ["visita registrada com ordenação automática", "visitas registradas com ordenação automática"],
 };
 
-const settings = new Set<Feature>(["automatic_upsell", "dark_menu"]);
+const settings = new Set<Feature>(["automatic_upsell", "dark_menu", "menu_watermark"]);
 export const percent = (value: number | null) => value === null ? "—" : value.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
 export function adoption(restaurant: PlusUsageRestaurant) {
     const applicable = features.filter(feature => restaurant.usage[feature.id] != null);
@@ -40,14 +43,16 @@ export function adoption(restaurant: PlusUsageRestaurant) {
 
 export function PlusAdoptionBadge({ restaurant, showOnClick = false }: { restaurant: PlusUsageRestaurant; showOnClick?: boolean }) {
     const score = adoption(restaurant);
-    const rows = features.map(feature => {
+    const rows = features.flatMap(feature => {
         const count = restaurant.usage[feature.id];
+        if (count == null && !(feature.id === "nfce" && count === null)) return [];
         const used = count != null && count > 0;
         // Enabled settings have no event count. Keep them after measured activity.
         const rank = count == null ? -2 : !used ? -1 : settings.has(feature.id) ? 0 : count;
-        return { ...feature, count, used, rank };
+        return [{ ...feature, count, used, rank }];
     }).sort((a, b) => b.rank - a.rank);
     const sales = restaurant.salesEngagement;
+    const appearance = restaurant.menuAppearance;
 
     return <Tooltip size="line" position="top" padding="px-3 py-2" showOnClick={showOnClick}
         tooltipClassName="w-[26rem] !z-[60] max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain motion-reduce:transition-none" text={
@@ -58,20 +63,22 @@ export function PlusAdoptionBadge({ restaurant, showOnClick = false }: { restaur
                 <ul className="divide-y divide-white/10">
                     {rows.map(({ id, title, count, used }) => {
                         const units = usageUnits[id];
-                        const status = used ? "Usado" : count != null ? "Não usado" : id === "nfce" ? "Sem emissor" : "Sem medição";
+                        const status = used ? "Usado" : count === null ? "Sem emissor" : "Não usado";
                         return <li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-1">
                             <div>
                                 <p className="font-medium">{title}</p>
                                 {used && units && count != null && <p className="text-white/80">
                                     {formatCount(count)} {units[count === 1 ? 0 : 1]}
                                     {id === "sales" && (sales
-                                        ? ` · ${formatCount(sales.views)} análises vistas · ${formatCount(sales.messages)} mensagens · ${formatCount(sales.applied)} melhorias aplicadas`
-                                        : " · análises vistas, mensagens e melhorias aplicadas")}
+                                        ? ` · ${formatCount(sales.views)} análises vistas · ${formatCount(sales.messages)} mensagens no Vendas IA · ${formatCount(sales.applied)} melhorias aplicadas`
+                                        : " · análises vistas, mensagens no Vendas IA e melhorias aplicadas")}
                                 </p>}
                                 {id === "automatic_upsell" && used && <p className="text-white/80">Ativado na configuração</p>}
-                                {id === "dark_menu" && count != null && <p className="text-white/80">
-                                    Tema escuro {used ? "ativado" : "desativado"} · cores sem medição
+                                {id === "dark_menu" && <p className="text-white/80">
+                                    Tema escuro {(appearance?.darkTheme ?? used) ? "ativado" : "desativado"}
+                                    {appearance?.customColor && " · cor personalizada"}
                                 </p>}
+                                {id === "menu_watermark" && used && <p className="text-white/80">Marca d’água removida</p>}
                             </div>
                             <span className={used ? "whitespace-nowrap font-medium text-emerald-200" : "whitespace-nowrap text-white/80"}>{status}</span>
                         </li>;
