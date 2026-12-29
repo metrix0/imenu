@@ -1434,7 +1434,7 @@ function ScanModal({
                                                 const chooseAction = (next: "add" | "skip") =>
                                                     setItemActions(previous => ({ ...previous, [index]: next }));
                                                 return (
-                                                    <div key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 p-3 text-sm panel-type-sm sm:grid-cols-[5rem_minmax(0,1fr)_8.5rem] sm:gap-x-4 sm:gap-y-0 sm:p-4" data-scan-review-item={index}>
+                                                    <div key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-3 p-3 text-sm panel-type-sm sm:grid-cols-[5rem_minmax(0,1fr)_8.5rem] sm:gap-x-4 sm:p-4" data-scan-review-item={index}>
                                                         <div className={`col-start-1 row-start-1 size-16 sm:row-span-2 sm:size-20 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
                                                             {photoPending ? (
                                                                 <div className="flex size-full items-center justify-center" role="status" aria-label="Carregando foto">
@@ -1454,7 +1454,7 @@ function ScanModal({
                                                                 {duplicate && <Badge variant="warning">Produto duplicado</Badge>}
                                                                 {item.is_pizza_flavor && <Badge variant="neutral">Sabor de pizza</Badge>}
                                                             </div>
-                                                            <div className="min-w-0 space-y-1 sm:col-start-2 sm:row-start-1 sm:row-span-2">
+                                                            <div className="min-w-0 space-y-1 sm:col-start-2 sm:row-start-1">
                                                                 <ReviewTextField
                                                                     value={edit?.name ?? item.name}
                                                                     placeholder="Sem nome"
@@ -1494,41 +1494,41 @@ function ScanModal({
                                                                         )}
                                                                     </div>
                                                                 )}
-                                                                <div className="w-36 max-w-full pt-1">
-                                                                    <Input
-                                                                        aria-label={`Preço de ${item.name}`}
-                                                                        icon="R$"
-                                                                        inputMode="decimal"
-                                                                        placeholder="Sem preço"
-                                                                        value={edit?.price ?? priceLabel}
-                                                                        disabled={isSaving}
-                                                                        className="!min-h-9 !py-[7px]"
-                                                                        onFocus={event => {
-                                                                            setEditingField(null);
-                                                                            event.currentTarget.select();
-                                                                        }}
-                                                                        onChange={event => {
-                                                                            const value = event.target.value.replace(".", ",");
-                                                                            if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
-                                                                                setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
-                                                                            }
-                                                                        }}
-                                                                        onBlur={() => {
-                                                                            if (edit?.price !== undefined) {
-                                                                                setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: priceLabel } }));
-                                                                            }
-                                                                        }}
-                                                                    />
-                                                                </div>
                                                             </div>
                                                         </div>
-                                                        <div className="col-span-full row-start-2 justify-self-start sm:row-start-3 sm:mt-1">
+                                                        <div className="col-[2/-1] row-start-2 flex min-w-0 items-center justify-between gap-2 pt-2 max-[359px]:col-span-full">
+                                                            <div className="w-36 min-w-0">
+                                                                <Input
+                                                                    aria-label={`Preço de ${item.name}`}
+                                                                    icon="R$"
+                                                                    inputMode="decimal"
+                                                                    placeholder="Sem preço"
+                                                                    value={edit?.price ?? priceLabel}
+                                                                    disabled={isSaving}
+                                                                    className="!min-h-9 !py-[7px]"
+                                                                    onFocus={event => {
+                                                                        setEditingField(null);
+                                                                        event.currentTarget.select();
+                                                                    }}
+                                                                    onChange={event => {
+                                                                        const value = event.target.value.replace(".", ",");
+                                                                        if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
+                                                                            setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
+                                                                        }
+                                                                    }}
+                                                                    onBlur={() => {
+                                                                        if (edit?.price !== undefined) {
+                                                                            setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: priceLabel } }));
+                                                                        }
+                                                                    }}
+                                                                />
+                                                            </div>
                                                             <TextButton
-                                                                className="min-h-7 whitespace-nowrap text-xs panel-type-xs"
+                                                                className={`min-h-7 shrink-0 whitespace-nowrap text-xs panel-type-xs ${ignored ? "!text-green-700 enabled:hover:!text-green-800" : ""}`}
                                                                 disabled={isSaving}
                                                                 onClick={() => chooseAction(ignored ? "add" : "skip")}
                                                             >
-                                                                <span className="grid justify-items-start">
+                                                                <span className="grid justify-items-end">
                                                                     <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
                                                                     <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
                                                                 </span>
