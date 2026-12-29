@@ -51,25 +51,25 @@ const comparisonRows = [
     {
         name: "iMenu",
         href: "/cardapio-digital-gratuito",
-        source: "/restaurante/dados/termos",
+        // /restaurante/dados/termos
         logo: "/logos/LogoMark_Brand.png",
         features: "Link de pedidos, QR Code na mesa, importação de cardápio com IA e robô básico de WhatsApp.",
         offer: "Grátis com pedidos ilimitados",
         price: "Sem mensalidade ou comissão por pedido. Pix Online opcional com taxa de 0,99%.",
     },
     {
-        name: "Simpliza",
-        href: "/simpliza",
-        source: "https://simpliza.com.br/",
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://simpliza.com.br",
-        offer: "Até 150 vendas grátis por mês",
-        price: "Planos pagos conforme o faturamento.",
-        features: "Cardápio digital, PDV, comandas, delivery e fechamento de caixa.",
+        name: "WhatsApp Business",
+        href: "/blog/como-vender-delivery-pelo-whatsapp",
+        // https://play.google.com/store/apps/details?id=com.whatsapp.w4b
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://whatsapp.com",
+        offer: "Catálogo grátis no app",
+        price: "Você confirma o pedido na conversa.",
+        features: "O cliente escolhe os itens no catálogo e envia o carrinho por mensagem.",
     },
     {
         name: "Goomer",
         href: "/goomer",
-        source: "https://goomer.com.br/planos",
+        // https://goomer.com.br/planos
         logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://goomer.com.br",
         offer: "30 pedidos grátis por mês",
         price: "R$ 1,39 por pedido extra no delivery.",
@@ -78,7 +78,7 @@ const comparisonRows = [
     {
         name: "MenuDino (Consumer)",
         href: "/consumer",
-        source: "https://loja.consumer.com.br/home/comparemenudino",
+        // https://loja.consumer.com.br/home/comparemenudino
         logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://consumer.com.br",
         offer: "30 pedidos grátis por mês",
         price: "Acima do limite, é preciso assinar um plano.",
@@ -87,7 +87,7 @@ const comparisonRows = [
     {
         name: "Anota AI",
         href: "/anota-ai",
-        source: "https://lp.anota.ai/funcionalidade/",
+        // https://lp.anota.ai/funcionalidade/
         logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://anota.ai",
         offer: "Teste grátis por 7 dias",
         price: "Depois, R$ 99,99/mês para até 150 pedidos no plano mensal.",
@@ -99,28 +99,28 @@ const otherPlans = [
     {
         name: "OlaClick",
         href: "/olaclick",
-        source: "https://olaclick.com/precos/",
+        // https://olaclick.com/precos/
         offer: "Teste grátis por 14 dias",
         price: "R$ 75,30/mês para até 75 pedidos.",
     },
     {
         name: "GrandChef",
         href: "/grandchef",
-        source: "https://www.grandchef.com.br/",
+        // https://www.grandchef.com.br/
         offer: "Teste grátis por 15 dias",
         price: "Planos a partir de R$ 199,90/mês.",
     },
     {
         name: "Cardápio Web",
         href: "/cardapio-web",
-        source: "https://ajuda.cardapioweb.com/boas-vindas/planos-funcionalidades-e-modulos-adicionais",
+        // https://ajuda.cardapioweb.com/boas-vindas/planos-funcionalidades-e-modulos-adicionais
         offer: "Delivery por R$ 209,99/mês",
         price: "Plano para mesas a R$ 169,99/mês.",
     },
     {
         name: "Saipos",
         href: "/saipos",
-        source: "https://saipos.com/planos-e-precos",
+        // https://saipos.com/planos-e-precos
         offer: "A partir de R$ 240,79/mês",
         price: "Valor do módulo de QR Code sob consulta.",
     },
@@ -174,10 +174,7 @@ export default function Page() {
                         Qual cardápio digital escolher para o seu restaurante?
                     </h2>
                     <p className="mt-3 mb-6 text-gray-600">
-                        Neste comparativo do iMenu, priorizamos quantos pedidos você pode receber por mês sem pagar.
-                        Em caso de empate, vem primeiro a opção que permite pagar só pelo excedente.
-                        Para quem quer automatizar o WhatsApp, incluímos também o teste de 7 dias da Anota AI.
-                        Conferimos os planos em 29/12/2026.
+                        Compare os limites dos planos grátis e o custo de receber mais pedidos. Preços verificados em 29/12/2026.
                     </p>
                     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
                         <table aria-labelledby="titulo-comparacao" className="block w-full text-left text-sm leading-5 md:table">
@@ -191,7 +188,7 @@ export default function Page() {
                             <tbody className="block divide-y divide-gray-200 md:table-row-group">
                                 {comparisonRows.map((item, index) => (
                                     <tr key={item.name} className="block p-5 align-middle first:bg-orange-50/70 first:[&_strong]:text-[#b63500] md:table-row md:p-0">
-                                        <th scope="row" className="block pb-2 md:table-cell md:px-5 md:py-4">
+                                        <th scope="row" className="block pb-2 md:table-cell md:min-w-[184px] md:px-5 md:py-4">
                                             <Link href={item.href} className="inline-flex items-center gap-3 align-middle font-semibold text-gray-900 hover:text-brand">
                                                 <img src={item.logo} alt="" width={32} height={32} loading="lazy" className="size-8 rounded-lg object-contain" />
                                                 <span>{index + 1}. {item.name}</span>
@@ -200,10 +197,7 @@ export default function Page() {
                                         <td className="block text-gray-700 md:table-cell md:w-[40%] md:px-5 md:py-4">{item.features}</td>
                                         <td className="block pt-2 text-gray-600 md:table-cell md:w-[39%] md:px-5 md:py-4">
                                             <strong className="block text-gray-900">{item.offer}</strong>
-                                            {item.price}{" "}
-                                            <a href={item.source} className="font-medium text-[#b63500] underline" aria-label={`Ver condições de ${item.name}`}>
-                                                Ver condições
-                                            </a>
+                                            {item.price}
                                         </td>
                                     </tr>
                                 ))}
@@ -216,10 +210,7 @@ export default function Page() {
                         {otherPlans.map(item => (
                             <li key={item.name}>
                                 <Link href={item.href} className="font-semibold text-gray-900 underline">{item.name}</Link>
-                                {" — "}{item.offer}. {item.price}{" "}
-                                <a href={item.source} className="text-[#b63500] underline" aria-label={`Ver condições de ${item.name}`}>
-                                    Ver condições
-                                </a>
+                                {" — "}{item.offer}. {item.price}
                             </li>
                         ))}
                     </ul>
