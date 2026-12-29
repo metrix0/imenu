@@ -768,6 +768,7 @@ export default function CartModal({
                 
                 <div className="sticky top-[0.1%] z-60 flex items-center bg-[var(--im-menu-surface,#fff)] rounded-2xl justify-center pb-3 pt-4 2xl:pt-6 2xl:pb-6 pointer-events-none">
                     <button
+                        aria-label={step === "cart" ? "Fechar sacola" : "Voltar"}
                         className="md:hidden absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
                         onClick={goBack}
                     >
@@ -777,6 +778,7 @@ export default function CartModal({
                         />
                     </button>
                     <button
+                        aria-label="Fechar sacola"
                         className="hidden md:block absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
                         onClick={onClose}
                     >
@@ -788,6 +790,7 @@ export default function CartModal({
 
                     {step !== "cart" && (
                         <button
+                            aria-label="Voltar"
                             className="hidden md:block absolute left-8 text-xl pointer-events-auto cursor-pointer "
                             onClick={goBack}
 

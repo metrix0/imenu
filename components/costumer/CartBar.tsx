@@ -120,6 +120,9 @@ export default function CartBar({
     const actionLoading = cartOpen && isContinueBlocked;
     const footerRow = useRef<HTMLDivElement>(null);
     const totalColumn = useRef<HTMLDivElement>(null);
+    const priceRow = useRef<HTMLSpanElement>(null);
+    const compactLabel = useRef<HTMLSpanElement>(null);
+    const [countByLabel, setCountByLabel] = useState(false);
     const promotionMeasurement = useRef<HTMLSpanElement>(null);
     const firstWordMeasurement = useRef<HTMLSpanElement>(null);
     const overflowMeasurement = useRef<HTMLSpanElement>(null);
@@ -241,6 +244,42 @@ export default function CartBar({
         return () => controller.abort();
     }, [promotionResult?.promotion?.id, promotionResult?.free_products]);
 
+    const discount_cents = isTableOrder || (isPickup && checkoutState.coupon_type === "delivery")
+        ? 0
+        : checkoutState.coupon_discount_cents || 0;
+    const hasDiscount = (promotionResult?.discount_cents ?? discount_cents) > 0;
+    // Keep inline promotions first. Only move a count that would wrap on a small phone.
+    const canMoveCount = items.length > 0 && !isTableOrder && !(hasPromotions && promotionPlacement === "inline");
+    useLayoutEffect(() => {
+        const row = priceRow.current;
+        const label = compactLabel.current;
+        if (!canMoveCount || !row || !label) return;
+
+        const small = window.matchMedia("(max-width: 360px)");
+        const update = () => {
+            if (!small.matches) {
+                setCountByLabel(false);
+                return;
+            }
+            const width = row.getBoundingClientRect().width;
+            const gap = parseFloat(getComputedStyle(row).columnGap);
+            const needed = Array.from(row.children).reduce(
+                (sum, child) => sum + child.getBoundingClientRect().width + gap, -gap,
+            );
+            setCountByLabel(needed > width && label.getBoundingClientRect().width <= width);
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(row);
+        observer.observe(label);
+        for (const child of row.children) observer.observe(child);
+        small.addEventListener("change", update);
+        return () => {
+            small.removeEventListener("change", update);
+            observer.disconnect();
+        };
+    }, [canMoveCount, hasDiscount]);
+
     if (items.length === 0) return null;
 
     const total = items.reduce((acc, i) => acc + (promotionPrice(i) || i.total_cents), 0);
@@ -252,9 +291,6 @@ export default function CartBar({
             ? Number(checkoutState.delivery_fee_cents)
             : 0;
 
-    const discount_cents = isTableOrder || (isPickup && checkoutState.coupon_type === "delivery")
-        ? 0
-        : checkoutState.coupon_discount_cents || 0;
 
     const allRequiredFilled = isTableOrder
         ? Boolean(checkoutState.nome && selectedTableId)
@@ -297,7 +333,6 @@ export default function CartBar({
     const originalTotalCents = total + delivery_fee_cents;
     const finalTotalCents = promotionResult?.total_cents ?? Math.max(originalTotalCents - discount_cents, 0);
     const displayedServiceFee = onServiceFeeStep ? serviceFee?.cents ?? 0 : 0;
-    const hasDiscount = (promotionResult?.discount_cents ?? discount_cents) > 0;
 
     const consumerProperties = () => {
         const currentItems = useCartStore.getState().items;
@@ -791,6 +826,8 @@ export default function CartBar({
         ? selectedTableName ? `Total • ${selectedTableName}` : "Total"
         : isPickup ? "Total para retirada"
         : checkoutState.delivery_fee_cents ? "Total com a entrega" : "Total sem a entrega";
+    const countText = `${itemCount} ${itemCount === 1 ? "item" : "itens"}`;
+    const compact = canMoveCount && countByLabel;
     const promotionBadges = promotionLabels.map((label, index) => (
         <PromotionBadge key={index}>
             <span className="truncate" title={label}>{label}</span>
@@ -836,15 +873,20 @@ export default function CartBar({
                             </span>
                         )}
                         <span className={`${promotionRowStyles} overflow-hidden`} aria-live="polite">
-                            <span className={hasPromotions && promotionPlacement === "inline" ? "shrink-0" : "truncate"}>{totalLabel}</span>
+                            {canMoveCount && (
+                                <span ref={compactLabel} className={`max-[310px]:text-[10px] ${compact ? "shrink-0" : "invisible absolute w-max"}`}>
+                                    {totalLabel} · {countText}
+                                </span>
+                            )}
+                            {!compact && <span className={hasPromotions && promotionPlacement === "inline" ? "shrink-0" : "truncate"}>{totalLabel}</span>}
                             {promotionPlacement === "inline" && promotionBadges}
                         </span>
-                        <span className={`flex flex-wrap items-baseline gap-x-2 tabular-nums ${hasDiscount ? "max-[375px]:gap-x-1" : ""}`}>
+                        <span ref={priceRow} className={`flex flex-wrap items-baseline gap-x-2 tabular-nums ${hasDiscount ? "max-[375px]:gap-x-1" : ""}`}>
                             <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
                                 {formatPrice((hasDiscount ? finalTotalCents : displayTotalCents) + displayedServiceFee)}
                             </strong>
                             {hasDiscount && <del className="whitespace-nowrap">{formatPrice(displayTotalCents + displayedServiceFee)}</del>}
-                            <span className="whitespace-nowrap">{itemCount} {itemCount === 1 ? "item" : "itens"}</span>
+                            <span className={`whitespace-nowrap ${compact ? "invisible absolute" : ""}`}>{countText}</span>
                         </span>
                     </div>
 

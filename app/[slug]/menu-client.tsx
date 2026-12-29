@@ -1096,13 +1096,9 @@ export default function MenuClientPage({
                         {onVacation ? "Em férias" : (isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
-                        ) : (
-                            <> • Min{" "}
-                                {restaurant.min_order_cents
-                                    ? formatPrice(restaurant.min_order_cents)
-                                    : "R$ 0,00"}
-                            </>
-                        )}
+                        ) : restaurant.min_order_cents > 0 ? (
+                            <> • Min {formatPrice(restaurant.min_order_cents)}</>
+                        ) : null}
                     </p>
 
                     <div className={"flex flex-wrap items-center justify-between gap-2 mt-3"}>
