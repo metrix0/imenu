@@ -953,6 +953,9 @@ export default function MenuClientPage({
         : canScheduleToday
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
+    const vacationReturnLabel = showClosedStatus && onVacation && schedulingMessage && vacationReturn
+        ? vacationReturn.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })
+        : null;
 
     const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }, index) => (
             <div key={cat.id}>
@@ -1096,6 +1099,7 @@ export default function MenuClientPage({
 
                     <p className="text-[var(--im-menu-muted,#4b5563)] text-sm 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
                         {onVacation ? "Em férias" : closed ? "Fechado" : "Aberto"}
+                        {vacationReturnLabel && ` • Volta dia ${vacationReturnLabel}`}
                         {showClosedStatus && !onVacation && reopening && ` • ${reopening}`}
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
@@ -1175,9 +1179,11 @@ export default function MenuClientPage({
                     <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--im-menu-muted,#6b7280)]" />
                     <div className="min-w-0 space-y-0.5 text-sm 2xl:text-base leading-snug">
                         <p className="font-semibold text-[var(--im-menu-text,#111827)]">
-                            {onVacation ? "Atendimento em recesso" : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
+                            {onVacation
+                                ? (schedulingMessage ? "Estamos de férias" : "Atendimento em recesso")
+                                : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
                         </p>
-                        {onVacation && vacation && (
+                        {onVacation && vacation && !vacationReturnLabel && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">{vacationReturn
                                 ? `Voltaremos a atender em ${formatVacationDate(getOrderScheduleDate(vacationReturn))}.`
                                 : `Atendimento suspenso até ${formatVacationDate(vacation.endDate)}.`}</p>

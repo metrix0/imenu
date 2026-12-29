@@ -99,6 +99,26 @@ test("the first menu render includes the correct hours, promotion and loyalty gi
     expect(menuAt("2026-11-17T01:01:00Z")).toContain("data-menu-closed-status");
 });
 
+test("vacation menus show the next opening in the header only when scheduling is available", () => {
+    const menu = (allowFuture: boolean) => renderToStaticMarkup(
+        <MenuClientPage slug="test" restaurant={{ ...restaurant, allow_future_order_scheduling: allowFuture,
+            vacation_period: { startDate: "2026-11-16", endDate: "2026-11-17" },
+            availability_json: { 4: [{ open: "18:00", close: "22:00" }] } }}
+            initialMenuTime="2026-11-16T16:00:00Z" categories={[]} itemsByCategory={{}} />
+    );
+    const [header, banner] = menu(true).split("data-menu-closed-status");
+    expect(header).toContain("Em férias • Volta dia 19/11");
+    expect(banner).toContain("Estamos de férias");
+    expect(banner).toContain("Agende seu pedido para quando voltarmos.");
+    expect(banner).not.toContain("Voltaremos a atender em");
+
+    const unavailable = menu(false);
+    expect(unavailable).toContain("Atendimento em recesso");
+    expect(unavailable).toContain("Voltaremos a atender em 19/11/2026.");
+    expect(unavailable).not.toContain("Volta dia");
+    expect(unavailable).not.toContain("Agende seu pedido para quando voltarmos.");
+});
+
 test("closed menus replace the minimum with the next opening and keep scheduling in the banner", () => {
     const at = (time: string) => renderToStaticMarkup(
         <MenuClientPage slug="test" restaurant={{ ...restaurant, min_order_cents: 1500,
