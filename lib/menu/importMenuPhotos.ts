@@ -39,6 +39,15 @@ async function storeMenuPhoto(
     return path;
 }
 
+// Public scans supply an in-memory writer. Only an owner import has a storage destination.
+type PhotoTarget = string | ((image: Buffer) => Promise<string>);
+
+function photoWriter(target: PhotoTarget, signal: AbortSignal) {
+    if (typeof target === "function") return target;
+    const storage = menuPhotoStorage(signal);
+    return (image: Buffer) => storeMenuPhoto(storage, target, image);
+}
+
 function optimizeMenuPhoto(bytes: Buffer) {
     return compressProductImage(sharp(bytes, { limitInputPixels: 40_000_000 }));
 }
@@ -65,9 +74,9 @@ async function renderSinglePhotoPdf(bytes: Buffer): Promise<Buffer> {
     }
 }
 
-export async function importScannedProductPhoto(restaurantId: string, bytes: Buffer, mimeType: string) {
+export async function importScannedProductPhoto(target: PhotoTarget, bytes: Buffer, mimeType: string) {
     const image = await (mimeType === "application/pdf" ? renderSinglePhotoPdf(bytes) : optimizeMenuPhoto(bytes));
-    return storeMenuPhoto(menuPhotoStorage(AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS)), restaurantId, image);
+    return photoWriter(target, AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS))(image);
 }
 
 // Coordinates are normalized to the displayed page, with one-based source/page indices.
@@ -120,7 +129,7 @@ function overlappingPhotos(a: MenuPhotoBox, b: MenuPhotoBox) {
 // Only the caller's verified, owned upload URLs may be fetched. Render each
 // relevant PDF page once and retain only one bounded page bitmap at a time per source.
 export async function importScannedMenuPhotos(
-    restaurantId: string, items: CropItem[], sourceUrls: string[],
+    target: PhotoTarget, items: CropItem[], sourceUrls: string[],
     loadSource: (url: string, signal: AbortSignal) => Promise<{ bytes: ArrayBuffer; mimeType: string }>,
     options?: { signal?: AbortSignal; onPhoto?: (item: CropItem, path: string) => void },
 ) {
@@ -170,7 +179,7 @@ export async function importScannedMenuPhotos(
 
     const deadline = AbortSignal.timeout(PHOTO_BATCH_TIMEOUT_MS);
     const batch = options?.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
-    const storage = menuPhotoStorage(batch);
+    const writePhoto = photoWriter(target, batch);
     let failed = 0;
     async function savePage(data: Buffer | Uint8Array, width: number, height: number, jobs: CropJob[]) {
         for (let i = 0; i < jobs.length && !batch.aborted; i += 4) {
@@ -184,7 +193,7 @@ export async function importScannedMenuPhotos(
                     const image = await compressMenuCrop(sharp(data, { raw: { width, height, channels: 4 } })
                         .extract({ left, top, width: cropWidth, height: cropHeight }));
                     if (!batch.aborted) {
-                        const path = await storeMenuPhoto(storage, restaurantId, image);
+                        const path = await writePhoto(image);
                         for (const item of items) {
                             item.image_path = path;
                             options?.onPhoto?.(item, path);
@@ -259,7 +268,7 @@ export async function importScannedMenuPhotos(
 }
 
 export async function importMenuPhotos(
-    restaurantId: string,
+    target: PhotoTarget,
     items: { name: string; image_path: string | null }[],
     photos: MenuPhoto[]
 ) {
@@ -290,7 +299,7 @@ export async function importMenuPhotos(
 
     const jobs = itemsByUrl.entries();
     const batch = AbortSignal.timeout(PHOTO_BATCH_TIMEOUT_MS);
-    const storage = menuPhotoStorage(batch);
+    const writePhoto = photoWriter(target, batch);
     let failed = 0;
 
     async function savePhotos() {
@@ -301,7 +310,7 @@ export async function importMenuPhotos(
                 const bytes = await downloadPublicMenuPhoto(url, signal);
                 const image = await optimizeMenuPhoto(bytes);
                 if (batch.aborted) return;
-                const path = await storeMenuPhoto(storage, restaurantId, image);
+                const path = await writePhoto(image);
 
                 for (const item of linkedItems) item.image_path = path;
             } catch {

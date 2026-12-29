@@ -19,7 +19,7 @@ const sections = [
 const faq = [
     {
         question: "Posso criar um cardápio com IA grátis?",
-        answer: "Sim. Você pode escanear o cardápio e ver a prévia sem cadastro. Para revisar, salvar e compartilhar o link do cardápio, crie uma conta grátis no iMenu.",
+        answer: "Sim. Você pode escanear o cardápio e ver a prévia sem cadastro. Revise os itens antes de criar a conta grátis. Continue na mesma aba para importar o cardápio no painel.",
     },
     {
         question: "Como importar meu cardápio do iFood?",
@@ -27,7 +27,7 @@ const faq = [
     },
     {
         question: "A IA também importa as fotos dos pratos?",
-        answer: "A prévia desta página mostra os dados dos produtos. Para aproveitar também as fotos, entre no painel e abra Cardápio, Inteligência Artificial e Scanear cardápio. Confira os recortes antes de salvar.",
+        answer: "Sim, quando o scanner identifica a foto de um produto. Confira as imagens e os preços na prévia. Os itens só entram no cardápio quando você confirma a importação no painel.",
     },
 ];
 
@@ -39,7 +39,7 @@ export default function CriarCardapioComIaPage() {
             heroMedia={
                 <MenuImportGuide>
                     <FreeMenuSignupLink className="w-full !px-2 text-sm !transition-none">
-                        Criar conta grátis e salvar
+                        Criar conta grátis
                     </FreeMenuSignupLink>
                 </MenuImportGuide>
             }
@@ -54,7 +54,7 @@ export default function CriarCardapioComIaPage() {
                 <BlogSteps items={[
                     { title: "Envie o cardápio", description: <>No <a href="#scanner" className="font-semibold text-[#b63500] underline">scanner acima</a>, use fotos de frente, o PDF original ou um link que abra sem login.</> },
                     { title: "Confira os preços", description: "Compare cada tamanho com o original. Se o açaí de 300 ml custa R$ 15 e o de 500 ml custa R$ 21, confira os dois valores." },
-                    { title: "Revise e salve", description: "Crie a conta nesta mesma aba. Na etapa Cardápio, ajuste nomes, categorias e preços antes de salvar. Depois, abra o link no celular e teste um pedido." },
+                    { title: "Revise e salve", description: "Ajuste nomes e preços na prévia. Crie sua conta nesta aba e confirme em Adicionar itens na etapa Cardápio." },
                 ]} />
             </BlogSection>
 

@@ -2,11 +2,48 @@ import type OpenAI from "openai";
 import sharp from "sharp";
 import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
 import { guestMaxBytes, guestMaxPages, guestMenuDraft, getBlockedMenuLinkProvider } from "./guestMenuDraft";
-import { MenuLinkError, readPublicMenuLink } from "./readPublicMenuLink";
+import { importMenuPhotos, importScannedMenuPhotos, importScannedProductPhoto, type MenuPhotoBox } from "./importMenuPhotos";
+import { MenuLinkError, readPublicMenuLink, type MenuPhoto } from "./readPublicMenuLink";
 import { menuScanMimeTypeFromName } from "./scanFileFormats";
 
 type Content = OpenAI.Responses.ResponseInputContent;
-type Analyze = (key: string, files: Content[], text?: string) => Promise<{ items: Parameters<typeof guestMenuDraft>[0] }>;
+type PreviewItem = Parameters<typeof guestMenuDraft>[0][number] & {
+    menu_photo_box: MenuPhotoBox | null;
+    product_photo_source_index: number | null;
+    image_path: string | null;
+};
+type Analyze = (key: string, files: Content[], text?: string) => Promise<{ items: PreviewItem[] }>;
+
+async function previewPhotos(items: PreviewItem[], files: File[], photos: MenuPhoto[], signal: AbortSignal) {
+    // Reserve room for the rest of the draft on large menus.
+    const edge = items.length > 40 ? 192 : 400;
+    const thumbnail = async (image: Buffer) => {
+        const bytes = await sharp(image).resize(edge, edge, { fit: "inside", withoutEnlargement: true })
+            .webp({ quality: 76 }).toBuffer();
+        return "data:image/webp;base64," + bytes.toString("base64");
+    };
+    if (photos.length) {
+        await importMenuPhotos(thumbnail, items, photos);
+    } else if (files.length) {
+        const sources = files.map((_, i) => String(i));
+        if (items.some(item => item.menu_photo_box)) {
+            await importScannedMenuPhotos(thumbnail, items, sources, async id => {
+                const file = files[Number(id)];
+                return { bytes: await file.arrayBuffer(), mimeType: menuScanMimeTypeFromName(file.name)! };
+            }, { signal });
+        }
+        for (const [index, file] of files.entries()) {
+            const matches = items.filter(item => item.product_photo_source_index === index + 1);
+            if (signal.aborted || matches.length !== 1) continue;
+            matches[0].image_path = await importScannedProductPhoto(
+                thumbnail, Buffer.from(await file.arrayBuffer()), menuScanMimeTypeFromName(file.name)!,
+            ).catch(() => null);
+        }
+    }
+    for (const item of items) {
+        if (item.image_path) item.preview_photo = item.image_path;
+    }
+}
 
 // Local backstop for the anonymous tool. Do not consume the owner's scanner allowance.
 const attempts = new Map<string, number[]>();
@@ -84,10 +121,14 @@ export async function guestMenuScan(request: Request, analyze: Analyze) {
             files.reduce((sum, file) => sum + file.size, 0) > guestMaxBytes) return fail("Envie até 8 páginas e 8 MB ou um link público.");
         let content: Content[];
         let text: string | undefined;
+        let photos: MenuPhoto[] = [];
         if (link) {
             if (getBlockedMenuLinkProvider(link)) return fail("Esse site não permite a leitura. Envie fotos ou PDF.");
             const page = await readPublicMenuLink(link);
-            try { text = page.text.trim().slice(0, 30_000); } finally { await page.close?.(); }
+            try {
+                text = page.text.trim().slice(0, 30_000);
+                photos = page.images ?? [];
+            } finally { await page.close?.(); }
             if (!text) return fail("Não encontramos produtos nesse link. Envie fotos ou PDF.");
             content = [{ type: "input_text", text }];
         } else {
@@ -96,6 +137,10 @@ export async function guestMenuScan(request: Request, analyze: Analyze) {
             content = parts;
         }
         const result = await analyze(key, content, text);
+        // Optional photo extraction should never discard readable products.
+        await previewPhotos(result.items, files, photos, request.signal).catch(() => {
+            console.warn("[SCAN_MENU] Algumas imagens da prévia não puderam ser preparadas.");
+        });
         const draft = guestMenuDraft(result.items);
         if (!draft.items.length) return fail("Não encontramos produtos. Tente outra foto, PDF ou link.", 422);
         return reply(draft);

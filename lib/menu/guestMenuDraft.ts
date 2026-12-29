@@ -25,6 +25,7 @@ export function getBlockedMenuLinkProvider(value: string): "iFood" | "Claude" | 
     return null;
 }
 type DraftItem = {
+    preview_photo?: string;
     name: string;
     description: string | null;
     price_cents: number | null;
@@ -43,12 +44,21 @@ export function guestMenuDraft(input: DraftItem[]) {
     const options = (values: ScannedPizzaOption[]) => Array.isArray(values)
         ? values.map(v => ({ name: text(v?.name), price_cents: price(v?.price_cents) })).filter(v => v.name)
         : [];
+    // Keep session storage bounded and never accept a remote URL or a storage path.
+    let remaining = 1_800_000;
+    function photo(value?: string) {
+        if (typeof value !== "string" || value.length > remaining ||
+            !/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(value)) return undefined;
+        remaining -= value.length;
+        return value;
+    }
     const items = input.filter(item => text(item?.name)).map(item => ({
         name: text(item.name),
         description: text(item.description ?? "") || null,
         price_cents: price(item.price_cents),
         category_name: text(item.category_name) || "Outros",
         image_path: null,
+        preview_photo: photo(item.preview_photo),
         is_pizza_flavor: item.is_pizza_flavor === true,
         pizza_sizes: options(item.pizza_sizes),
         pizza_crusts: options(item.pizza_crusts),
