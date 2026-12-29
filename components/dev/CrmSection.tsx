@@ -30,6 +30,7 @@ const blastStatus = {
     skipped_reactivated: { label: "Ignorado", variant: "neutral", detail: "O contato deixou de atender aos critérios do disparo." },
 } as const;
 type CrmRow = Restaurant & {
+    churned_at?: string;
     blast_status?: keyof typeof blastStatus | null;
     blast_at?: string | null;
     blast_error?: string | null;
@@ -124,17 +125,24 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
         return () => controller.abort();
     }, [search, plan, activity, page, sort, range, showBlast, onTotalChange]);
     const showFeedback = showBlast && activity === "churned_plus";
+    const showChurnDate = activity === "churned_imenu" || activity === "churned_plus";
     return <section className={styles.tableSection} aria-label={title}>
         {title && <h2>{title}</h2>}
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
-        <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""}`}>
+        <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""} ${showChurnDate ? styles.churnDateTable : ""}`}>
             <PagedTable pageSize={10} data={data} loading={loading} rowKey={r => r.id} onPage={setPage}
                 onRowClick={openProfile} sortKey={sort?.key} sortDirection={sort?.direction} onSort={onSort} columns={[
                 { key: "name", label: "Restaurante", sortable: true, render: r => <span className="block min-w-0 truncate whitespace-nowrap font-medium" title={r.name}>{r.name}</span> },
                 { key: "status", label: "Cliente", sortable: true, render: r => <CustomerBadge restaurant={r} /> },
-                { key: "store", label: "Celular loja", sortable: true, render: r => <PhoneLink phone={r.store_phone} /> },
-                { key: "owner", label: "Celular dono", sortable: true, render: r => <PhoneLink phone={r.owner_phone || r.phone} /> },
+                ...(!showChurnDate ? [
+                    { key: "store", label: "Celular loja", sortable: true, render: (r: CrmRow) => <PhoneLink phone={r.store_phone} /> },
+                    { key: "owner", label: "Celular dono", sortable: true, render: (r: CrmRow) => <PhoneLink phone={r.owner_phone || r.phone} /> },
+                ] : []),
                 { key: "created", label: "Conta há", sortable: true, className: styles.crmAgeColumn, render: r => <span className="whitespace-nowrap">{accountAge(r.created_at)}</span> },
+                ...(showChurnDate ? [{
+                    key: "churned_at", label: "Churned at", sortable: true, className: styles.dateCell,
+                    render: (r: CrmRow) => formatDateTime(r.churned_at ?? null),
+                }] : []),
                 { key: "gmv", label: "GMV", sortable: true, className: styles.numericCell, render: r => {
                     const value = formatCurrencyFromCents(Number(r.gmv_cents) || 0);
                     return showBlast ? <span className="block truncate" title={value}>{value}</span> : value;

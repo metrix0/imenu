@@ -358,6 +358,7 @@ export async function getCrm(params: URLSearchParams) {
     const plan = params.get("plan");
     const activityKey = params.get("activity") || "";
     const isChurn = Object.hasOwn(CHURN_ACTIVITY, activityKey);
+    const hasChurnDate = activityKey === "churned_imenu" || activityKey === "churned_plus";
     const includeBlast = params.get("includeBlast") === "1";
     const churnJoin = isChurn
         ? `JOIN (${CHURN_ACTIVITY[activityKey as keyof typeof CHURN_ACTIVITY]}) churn ON churn.restaurant_id=r.id`
@@ -400,6 +401,7 @@ export async function getCrm(params: URLSearchParams) {
         store: "NULLIF(BTRIM(r.store_whatsapp), '')",
         owner: "COALESCE(NULLIF(BTRIM(u.raw_user_meta_data->>'phone'), ''), NULLIF(BTRIM(r.phone), ''))",
         created: "r.created_at",
+        ...(hasChurnDate ? { churned_at: "churn.event_at" } : {}),
         gmv: "gmv.gmv_cents",
         last_message: "support.last_message_at",
     };
@@ -413,6 +415,7 @@ export async function getCrm(params: URLSearchParams) {
         query(`${bounds} SELECT r.id,r.name,r.url_slug,r.created_at,COALESCE(NULLIF(TRIM(u.raw_user_meta_data->>'phone'),''),r.phone) phone,r.store_whatsapp AS store_phone,
             COALESCE(NULLIF(TRIM(u.raw_user_meta_data->>'phone'),''),NULLIF(TRIM(r.phone),'')) AS owner_phone,(${PLUS_SINCE}) AS plus_since,u.email,(${PAID}) AS has_paid,(${PLUS}) AS plus,
             COALESCE(gmv.gmv_cents,0) AS gmv_cents,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.phone AS support_phone,support.last_message,support.last_message_at
+            ${hasChurnDate ? ",churn.event_at AS churned_at" : ""}
             ${blastTemplates ? ",churn_blast.status AS blast_status,churn_blast.event_at AS blast_at,churn_blast.error AS blast_error,COALESCE(r.user_id,r.id)::text AS blast_account_id" : ""}
             ${includeFeedback ? `,feedback_blast.status AS feedback_blast_status,feedback_blast.event_at AS feedback_blast_at,feedback_blast.error AS feedback_blast_error,
                 (${recoveryDay})::text AS recovery_day,
