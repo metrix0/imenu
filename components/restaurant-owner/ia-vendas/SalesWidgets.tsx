@@ -2,14 +2,15 @@
 import { CARD_AT_DELIVERY_LABELS, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, Lock, TrendingUp } from "lucide-react";
+import { ArrowUpRight, Lock, TrendingUp, TriangleAlert } from "lucide-react";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import styles from "./AnalysisReport.module.css";
 import Button from "@/components/ui/Button";
+import WarningBox from "@/components/ui/WarningBox";
 import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
-import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
+import { same, operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
 import { recommendMenuBrandColor } from "@/lib/menu/brandColor";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
 import { formatVacationDate, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
@@ -164,15 +165,15 @@ const labels: Record<string, string> = {
   auto_accept_orders: "Aceite automático",
   vitrine_enabled: "Modo Vitrine",
   preorder_only: "Somente encomendas",
-  preorder_min_days: "Antecedência mínima (dias)",
+  preorder_min_days: "Antecedência mínima",
   preorder_availability_json: "Horários para encomendas",
   address: "Endereço da loja",
   pickup_enabled: "Retirada",
   allowed_payment_methods: "Formas de pagamento",
   dark_menu_enabled: "Tema do cardápio",
   menu_brand_color: "Cor de destaque",
-  prep_time_min_minutes: "Preparo mínimo (min)",
-  prep_time_max_minutes: "Preparo máximo (min)",
+  prep_time_min_minutes: "Preparo mínimo",
+  prep_time_max_minutes: "Preparo máximo",
   prep_time_source: "Origem do prazo",
   force_whatsapp_order_confirmation: "Confirmação por WhatsApp",
   allow_future_order_scheduling: "Agendamento",
@@ -209,6 +210,15 @@ const labels: Record<string, string> = {
   state: "Estado",
   aliases: "Nomes alternativos",
   comparison: "Comparação",
+  automations: "Automações",
+  dailyTotalLimit: "Limite diário",
+  cart: "Carrinho abandonado",
+  reactivation: "Reativação",
+  habit: "Hábito de compra",
+  loyalty: "Fidelidade",
+  message: "Mensagem",
+  cooldownDays: "Intervalo entre envios (dias)",
+  offer: "Oferta",
 };
 const entities: Record<string, string> = {
   restaurants: "Configuração da loja",
@@ -269,10 +279,7 @@ function display(
 ): string {
   if (k === "delivery_disabled") return v ? "Desativadas" : "Ativadas";
   if (k === "address" && v) return [v.street, v.number, v.complement, v.neighborhood, v.city, v.state, v.cep].filter(Boolean).join(", ");
-  if (k === "preorder_availability_json" && v) return weekdayNames.flatMap((day, index) => {
-    const slots = scheduleSlots(v, index);
-    return slots.length ? [day + ": " + slots.join(", ")] : [];
-  }).join(" · ") || "Sem horários";
+
   if (k === "vacation_period") {
     const period = parseVacationPeriod(v);
     return period ? `${formatVacationDate(period.startDate)} a ${formatVacationDate(period.endDate)}` : "Sem férias";
@@ -288,6 +295,8 @@ function display(
   if (v == null || v === "") return "Não definido";
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   if (typeof v === "number") {
+    if (k === "preorder_min_days") return v === 1 ? "1 dia" : v + " dias";
+    if (k === "prep_time_min_minutes" || k === "prep_time_max_minutes") return v + " min";
     if (k === "position") return `${v + 1}°`;
     if (
       k.includes("cents") ||
@@ -313,12 +322,12 @@ function display(
       return v.map((value) => values[String(value)] || String(value)).join(", ");
     if (k === "additional_rewards")
       return v.length ? v.map((reward) => {
-        const name = refs[reward.item_id] || reward.item_id;
+        const name = refs[reward.item_id] || "Produto não identificado";
         const complements = display("subitem_ids", reward.subitem_ids, refs);
         return complements ? `${name} (${complements})` : name;
       }).join("\n") : "Sem itens extras";
     if (["reward_subitem_ids", "subitem_ids", "category_ids"].includes(k))
-      return v.map((value) => refs[String(value)] || String(value)).join(", ");
+      return v.map((value) => refs[String(value)] || (k === "category_ids" ? "Categoria não identificada" : "Complemento não identificado")).join(", ");
     return v.map((x) => display("", x, refs)).join("\n");
   }
   if (typeof v === "object") {
@@ -362,6 +371,12 @@ function display(
     const ownItem = op?.values?.item_id ?? op?.before?.item_id;
     return refs[String(v)] || (["promotions", "upsell"].includes(op?.entity) && ownItem === v && label && label !== op?.entity && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(label) ? label : "Produto não identificado");
   }
+  if (k === "offer" && /^(coupon|promotion):/.test(v)) {
+    const [kind, id] = String(v).split(":");
+    return refs[id] || (kind === "coupon" ? "Cupom selecionado" : "Promoção selecionada");
+  }
+  if (k.endsWith("_id") && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(v)))
+    return refs[v] || "Registro não identificado";
   return refs[v] || values[v] || String(v);
 }
 
@@ -652,6 +667,66 @@ function scheduleChangeSummary(previous: unknown, next: unknown): ReactNode {
   );
 }
 
+function changedEntries(op: Operation) {
+  return Object.entries(op.values).filter(([key, value]) =>
+    op.kind !== "update" || !same(op.before?.[key], value));
+}
+
+function scheduleText(slots: string[]) {
+  return slots.map(slot => slot.replace(/\b(\d{2}):(\d{2})/g, (_, hour, minute) =>
+    Number(hour) + "h" + (minute === "00" ? "" : minute)).replace("–", " às ")).join(", ") || "Sem atendimento";
+}
+
+function reviewRows(op: Operation) {
+  return changedEntries(op).flatMap(([field, value]) => {
+    const before = op.before?.[field];
+    const label = labels[field] || field;
+    if (field !== "availability_json" && field !== "preorder_availability_json")
+      return [{ field, label, before, value }];
+    return weekdayNames.flatMap((day, index) => {
+      const previous = scheduleSlots(before, index);
+      const next = scheduleSlots(value, index);
+      if (same(previous, next)) return [];
+      return [{
+        field, label: field === "availability_json" ? day : "Encomendas · " + day,
+        before: scheduleText(previous), value: scheduleText(next),
+      }];
+    });
+  });
+}
+
+function approvalLabel(action: Action) {
+  if (action.operations.length !== 1) return "Salvar alterações";
+  const op = action.operations[0];
+  if (op.kind === "create") return "Adicionar";
+  if (op.kind === "delete") return "Excluir";
+  const fields = changedEntries(op).map(([field]) => field);
+  const values = op.values;
+  if (fields.includes("small_city_mode_enabled") && fields.every(key => ["small_city_mode_enabled", "delivery_fee_mode"].includes(key)))
+    return values.small_city_mode_enabled ? "Ativar CEP opcional" : "Exigir CEP";
+  if (fields.includes("preorder_only") && fields.every(key => ["preorder_only", "allow_future_order_scheduling", "preorder_availability_json"].includes(key)))
+    return values.preorder_only ? "Ativar encomendas" : "Desativar modo";
+  if (fields.length !== 1) return "Salvar alterações";
+  switch (fields[0]) {
+    case "min_order_cents": return "Alterar mínimo";
+    case "price_cents": return "Alterar preço";
+    case "pickup_enabled": return values.pickup_enabled ? "Ativar retirada" : "Desativar retirada";
+    case "stock_quantity": return "Alterar estoque";
+    case "is_available": return values.is_available ? "Disponibilizar" : "Pausar item";
+    case "name": return "Renomear";
+    case "preorder_min_days": return "Alterar prazo";
+    case "delivery_disabled": return values.delivery_disabled ? "Desativar entregas" : "Ativar entregas";
+    case "auto_accept_orders": return values.auto_accept_orders ? "Ativar aceite" : "Desativar aceite";
+    case "address": return "Alterar endereço";
+    case "vitrine_enabled": return values.vitrine_enabled ? "Ativar vitrine" : "Desativar vitrine";
+    case "availability_json":
+    case "preorder_availability_json": return "Alterar horários";
+    case "delivery_fee_json":
+    case "delivery_neighborhood_fee_json": return "Alterar taxas";
+    default: return "Aplicar";
+  }
+}
+
 function operationCopy(
   op: Operation,
   refs: Record<string, string>,
@@ -715,8 +790,9 @@ function operationCopy(
       hideDetails: false,
     };
   }
-  const entries = Object.entries(op.values);
+  const entries = changedEntries(op);
   const recordName = op.entity === "restaurants" ? null : strong(name);
+  if (!entries.length) return { heading, summary: "Nenhuma alteração.", hideDetails: true };
   if (entries.length !== 1)
     return {
       heading,
@@ -922,17 +998,13 @@ export function ActionPreview({
     const copy = operationCopy(op, refs);
     if (op.kind === "delete" || copy.hideDetails) return null;
     return (
-      <dl className={individual ? "mt-1 space-y-0.5 text-xs panel-type-xs" : copy.summary ? "mt-2 space-y-1.5 text-xs panel-type-xs" : "space-y-1.5 text-xs panel-type-xs"}>
-        {Object.entries(op.values)
-          .filter(
-            ([k]) =>
-              !action.image ||
-              !["image_path", "logo_url", "banner_url"].includes(k),
-          )
-          .map(([k, v]) => (
-            <div key={k} className={`flex min-w-0 flex-wrap gap-x-1${individual ? "" : " py-0.5"}`}>
-              <dt className={individual && k === "description" && Object.keys(op.values).length === 1 ? "sr-only" : "font-medium text-gray-700"}>
-                {labels[k] || k}:
+      <dl className={individual ? "mt-1 space-y-0.5 text-xs panel-type-xs" : "text-[13px] leading-5 [&:not(:first-child)]:mt-2"}>
+        {reviewRows(op)
+          .filter(({ field }) => !action.image || !["image_path", "logo_url", "banner_url"].includes(field))
+          .map(({ field: k, label, value: v, before }) => (
+            <div key={k + label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-[3px] [&:not(:first-child)]:border-t border-gray-100 [&:not(:first-child)]:mt-2 [&:not(:first-child)]:pt-2">
+              <dt className={individual && k === "description" && changedEntries(op).length === 1 ? "sr-only" : "text-gray-900 panel-text-primary"}>
+                {label}
               </dt>
               {op.kind === "create" ? (
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-900 panel-text-primary">
@@ -940,17 +1012,17 @@ export function ActionPreview({
                 </dd>
               ) : k === "description" ? (
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
-                  <DescriptionDiff before={op.before?.[k]} after={v} />
+                  <DescriptionDiff before={before} after={v} />
                 </dd>
               ) : (
-                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
+                <dd className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-[9px] whitespace-pre-wrap [overflow-wrap:anywhere]">
                   <span className="sr-only">Antes: </span>
                   <span className="text-gray-500 panel-text-secondary">
-                    {display(k, op.before?.[k], refs, op)}
+                    {display(k, before, refs, op)}
                   </span>
-                  <span aria-hidden="true"> → </span>
+                  <span aria-hidden="true" className="text-gray-500">→</span>
                   <span className="sr-only">Depois: </span>
-                  <span className="text-gray-900 panel-text-primary">
+                  <span className="font-semibold text-gray-900 panel-text-primary">
                     {display(k, v, refs, op)}
                   </span>
                 </dd>
@@ -1070,6 +1142,11 @@ export function ActionPreview({
 function ActionPeek({ action, refs }: { action: Action; refs: Record<string, string> }) {
   const operations = action.operations.filter((op) => !action.image || !Object.keys(op.values).every((key) => ["image_path", "logo_url", "banner_url"].includes(key))),
     imageLabel = action.operations[0]?.label || action.title.replace(/^Atualizar imagem:\s*/, "");
+  const usesSummary = (op: Operation) => {
+    const fields = changedEntries(op).map(([field]) => field);
+    return (fields.length === 1 && ["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].includes(fields[0])) ||
+      (op.entity === "loyalty_programs" && Object.hasOwn(op.values, "closing"));
+  };
   const previewValue = (field: string, value: unknown, op: Operation) => {
     const text = display(field, value, refs, op);
     return text.length > 180 ? `${text.slice(0, 177)}…` : text;
@@ -1084,14 +1161,13 @@ function ActionPeek({ action, refs }: { action: Action; refs: Record<string, str
     </div>)}
     {operations.slice(0, 2).map((op, index) => <div key={index}>
       {op.entity !== "restaurants" && <p className={styles.previewSubject}>{subject(op, refs)}</p>}
-      {op.kind === "update" && ((Object.keys(op.values).length === 1 && ["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field))) ||
-        (op.entity === "loyalty_programs" && Object.hasOwn(op.values, "closing"))) ? (
+      {op.kind === "update" && usesSummary(op) ? (
         <p className={styles.previewSentence}>{operationCopy(op, refs).summary}</p>
-      ) : op.kind === "update" ? <dl className={styles.previewFields}>{Object.entries(op.values).slice(0, 2).map(([field, value]) => <div key={field}>
-        <dt>{labels[field] || field}</dt>
+      ) : op.kind === "update" ? <dl className={styles.previewFields}>{reviewRows(op).slice(0, 2).map(({ field, label, before, value }) => <div key={field + label}>
+        <dt>{label}</dt>
         {field === "description" ? <dd className="min-w-0 whitespace-pre-wrap break-words"><DescriptionDiff before={op.before?.[field]} after={value} /></dd> :
           <dd className={styles.changeValues}>
-            <span className="sr-only">Antes: </span><span className={styles.before}>{previewValue(field, op.before?.[field], op)}</span>
+            <span className="sr-only">Antes: </span><span className={styles.before}>{previewValue(field, before, op)}</span>
             <span aria-hidden="true">→</span><span className="sr-only">Depois: </span><span className={styles.after}>{previewValue(field, value, op)}</span>
           </dd>}
       </div>)}</dl> : <p className={styles.previewSentence}>{op.entity === "upsell" && op.kind === "create"
@@ -1195,6 +1271,25 @@ export function ActionCard({
       ) : (
         content
       );
+  const store = action.operations.find(op => op.entity === "restaurants");
+  const enableAutoAccept = store?.values.auto_accept_orders === true && !store.before?.auto_accept_orders;
+  const switchToNeighborhood = store?.values.small_city_mode_enabled === true &&
+    store.values.delivery_fee_mode === "neighborhood" && store.before?.delivery_fee_mode === "radius";
+  // Older proposals include the mandatory warning in the stored reason.
+  const explanation = enableAutoAccept
+    ? action.reason.replace("Pedidos podem ser aceitos mesmo sem capacidade de atendimento. A loja é responsável pelos reembolsos de Pix Online após o aceite.", "").trim()
+    : action.reason;
+  const onlyCepChange = switchToNeighborhood && action.operations.length === 1 &&
+    changedEntries(store).every(([field]) => field === "small_city_mode_enabled" || field === "delivery_fee_mode");
+  const reason = onlyCepChange ? "" : explanation;
+  const notice = <>
+    {switchToNeighborhood && <p className="mt-2.5 text-[13px] leading-[19px] text-gray-700 panel-text-secondary">
+      <strong>Com essa mudança,</strong> a taxa passa a depender do bairro. Confira os bairros e as taxas antes de aplicar.
+    </p>}
+    {enableAutoAccept && <WarningBox icon={TriangleAlert} className="mt-2.5 leading-[19px] !items-start [&>span]:!flex [&>span]:!items-start [&>span]:shrink-0">
+      Mesmo sem capacidade de atendimento, a loja aceitará pedidos. <strong>A loja será responsável pelos reembolsos de Pix Online após o aceite.</strong>
+    </WarningBox>}
+  </>;
   if (supportsIndividualReview(action)) {
     const pendingCount = action.operations.filter(op => operationReviewStatus(action, op) === "pending").length;
     const appliedCount = action.operations.filter(op => operationReviewStatus(action, op) === "applied").length;
@@ -1232,7 +1327,8 @@ export function ActionCard({
         </div>
         <p className={styles.actionCount}>{pendingCount > 0 && action.status === "pending" ? `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}` : actionState(action)}</p>
       </header>
-      <p className="mt-2 mb-3 text-sm panel-type-sm font-normal leading-5 text-gray-700">{action.reason}</p>
+      {reason && <p className="mt-2 mb-3 text-sm panel-type-sm font-normal leading-5 text-gray-700">{reason}</p>}
+      {notice}
       <ActionPreview action={action} refs={refs} flat review={reviewRow} to={compact ? 2 : action.operations.length} />
       {compact && action.operations.length > 2 && <SalesDisclosure label={`Ver outras ${action.operations.length - 2} alterações`}>
         <ActionPreview action={action} refs={refs} flat review={reviewRow} from={2} />
@@ -1269,7 +1365,7 @@ export function ActionCard({
                     ? `Gerar imagens (${action.image_jobs!.length})`
                     : imagePreview
                       ? "Publicar imagem"
-                      : locked && lockedLabel ? lockedLabel : "Aplicar"}
+                      : locked && lockedLabel ? lockedLabel : approvalLabel(action)}
 
               </Button>,
             )}
@@ -1356,13 +1452,14 @@ export function ActionCard({
         <SalesDisclosure label={imageBatch ? "Ver detalhes" : action.operations.length > 2 ? `Ver todas as ${action.operations.length} alterações` : "Ver alterações"}>
           <div className={styles.fullPreview}>
             <h4 className="text-sm panel-type-sm font-medium">{action.title}</h4>
-            <p>{action.reason}</p>
+            {reason && <p>{reason}</p>}
             <ActionPreview action={action} refs={refs} showAllDetails flat />
           </div>
         </SalesDisclosure>
       )}
       {generatedPreviewCards}
       {action.error && <p role="status" className="mt-3 text-xs panel-type-xs text-red-700">{action.error}</p>}
+      {notice}
       {actionButtons}
       {action.image_jobs && <p className="mt-2 text-xs panel-type-xs text-[var(--panel-muted)]">{generatedCount ? publishableGeneratedActions.length ? "Revise cada prévia ou publique todas de uma vez." : "Todas as imagens foram revisadas." : "As imagens serão geradas para revisão antes de serem publicadas."}</p>}
     </article>
@@ -1373,7 +1470,7 @@ export function ActionCard({
         <h3 className={`font-semibold panel-weight-medium text-gray-900 panel-text-primary${imagePreview ? " min-[1920px]:text-lg" : ""}`}>{action.title}</h3>
         <Badge variant={action.status === "applied" ? "success" : "neutral"}>{actionState(action)}</Badge>
       </div>
-      <p className={`mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{action.reason}</p>
+      {reason && <p className={`mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{reason}</p>}
       <ActionPreview action={action} refs={refs} />
       {generatedPreviewCards}
       {action.error && (
@@ -1381,6 +1478,7 @@ export function ActionCard({
           {action.error}
         </p>
       )}
+      {notice}
       {actionButtons}
       {action.image_jobs && (
         <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">

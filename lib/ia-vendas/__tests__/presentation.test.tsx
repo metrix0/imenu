@@ -862,3 +862,35 @@ test("store setting previews show changes without repeating the store name or ed
     }
   }
 });
+
+test.each([false, true])("review cards show only changed settings and readable hours (compact=%s)", compact => {
+  const render = (before: Record<string, unknown>, values: Record<string, unknown>) =>
+    renderToStaticMarkup(<ActionCard action={{ ...action, operations: [{
+      entity: "restaurants", kind: "update", id: "restaurant", label: "Loja", before, values,
+    }] }} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
+  const preorder = render(
+    { preorder_only: true, preorder_min_days: 1 },
+    { preorder_only: true, preorder_min_days: 2 },
+  );
+  expect(preorder).not.toContain("Somente encomendas");
+  expect(preorder).toContain("Alterar prazo");
+  expect(preorder).toContain("2 dias");
+  const hours = (open: string) => ({ "1": [{ open, close: "18:00" }] });
+  const schedule = render(
+    { availability_json: hours("10:00"), prep_time_min_minutes: 30 },
+    { availability_json: hours("09:00"), prep_time_min_minutes: 20 },
+  );
+  expect(schedule).toContain("Segunda-feira");
+  expect(schedule).toContain("9h às 18h");
+  expect(schedule).toContain("20 min");
+  const cep = render(
+    { delivery_fee_mode: "radius", small_city_mode_enabled: false },
+    { delivery_fee_mode: "neighborhood", small_city_mode_enabled: true },
+  );
+  expect(cep).toContain("Ativar CEP opcional");
+  expect(cep).toContain("Confira os bairros");
+  const warning = render({ auto_accept_orders: false }, { auto_accept_orders: true });
+  expect(warning).toContain('data-ui="warning"');
+  expect(warning).toContain("reembolsos de Pix Online");
+  expect(render({ auto_accept_orders: true }, { auto_accept_orders: false })).not.toContain('data-ui="warning"');
+});
