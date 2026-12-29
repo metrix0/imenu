@@ -387,7 +387,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         slug: "criar-cardapio-com-ia",
         title: "Como criar um cardápio com IA grátis por foto, PDF ou link",
         shortTitle: "Criar cardápio com IA",
-        metaTitle: "Criar Cardápio com IA por Foto, PDF ou Link | iMenu",
+        metaTitle: "Criar Cardápio com IA Grátis por Foto, PDF ou Link | iMenu",
         metaDescription: "Importe seu cardápio grátis com IA no iMenu. Envie até 8 imagens ou PDFs por análise ou use um link público. Revise produtos e preços antes de publicar.",
         excerpt: "Use uma foto do cardápio impresso, um PDF ou um link público. A IA organiza os itens por categoria e você confere os preços antes de salvar.",
         category: "Cardápio",

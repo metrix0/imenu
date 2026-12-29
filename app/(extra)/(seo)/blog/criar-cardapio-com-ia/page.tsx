@@ -12,6 +12,7 @@ import {
     createBlogArticleMetadata,
     getBlogArticle,
 } from "@/lib/seo/blogArticles";
+import MenuImportGuide from "./MenuImportGuide";
 
 const article = getBlogArticle("criar-cardapio-com-ia")!;
 
@@ -73,11 +74,7 @@ export default function CriarCardapioComIaPage() {
         <BlogArticle
             article={article}
             icon={faWandMagicSparkles}
-            takeaways={[
-                "O formato ideal para importar o seu cardápio",
-                "Um exemplo de revisão de tamanhos e preços",
-                "Uma lista do que testar antes de divulgar o link",
-            ]}
+            heroMedia={<MenuImportGuide />}
             sections={sections}
             faq={faq}
             relatedSlugs={[
@@ -128,11 +125,11 @@ export default function CriarCardapioComIaPage() {
                         "Não corte preço, nome do produto ou título da categoria",
                         "Se o cardápio tiver várias páginas, envie todas na ordem correta",
                         "Evite anotações, adesivos ou objetos cobrindo produtos",
-                        "Quando houver PDF e imagens originais, teste as imagens primeiro",
+                        "Se o PDF estiver borrado, use as imagens originais",
                     ]}
                 />
                 <p>
-                    No iMenu, o Scan com IA aceita <strong>JPG, PNG e PDF</strong> e permite
+                    No iMenu, o Scan com IA aceita <strong>JPG, PNG, WebP, GIF e PDF</strong> e permite
                     selecionar até oito arquivos por análise. Também é possível abrir a
                     câmera do celular ou escolher <strong>Link do cardápio</strong>.
                 </p>
