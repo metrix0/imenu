@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isProductionAlertRuntime } from "@/lib/dev/health";
+import { recoverFailedSupportGreetings } from "@/lib/services/supportWhatsApp";
 import { recoverFailedWhatsAppSessions } from "@/lib/services/whatsappPairingCleanup";
 
 export const runtime = "nodejs";
@@ -12,7 +13,11 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     if (!isProductionAlertRuntime()) return NextResponse.json({ skipped: true });
     try {
-        return NextResponse.json(await recoverFailedWhatsAppSessions());
+        const [sessions] = await Promise.all([
+            recoverFailedWhatsAppSessions(),
+            recoverFailedSupportGreetings().catch(error => console.error("[waha-recovery] support greetings:", error)),
+        ]);
+        return NextResponse.json(sessions);
     } catch (error) {
         console.error("[waha-recovery]", error);
         return NextResponse.json({ error: "Falha na reconexão do WAHA." }, { status: 500 });

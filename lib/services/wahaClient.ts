@@ -680,7 +680,9 @@ async function assertWahaRecipientAllowed(sessionName: string, chatId: string): 
     }
 }
 
-async function sendWahaMessage(sessionName: string, path: string, init: RequestInit, timeoutMs = WAHA_SEND_TIMEOUT_MS): Promise<unknown> {
+async function sendWahaMessage(
+    sessionName: string, path: string, init: RequestInit, timeoutMs = WAHA_SEND_TIMEOUT_MS, reportFailure = true
+): Promise<unknown> {
     if (sessionName !== SUPPORT_WAHA_SESSION_NAME && sessionName !== BLAST_WAHA_SESSION_NAME) {
         return wahaRequest<unknown>(path, init, timeoutMs);
     }
@@ -689,6 +691,7 @@ async function sendWahaMessage(sessionName: string, path: string, init: RequestI
         await resolveOfficialWahaFailure(sessionName, "outbound");
         return result;
     } catch (error) {
+        if (!reportFailure) throw error;
         if (error instanceof WahaHttpError) {
             // Recipient errors do not indicate a failure of the sending number.
             const recipientError = /invalid (recipient|phone|chat ?id)|not registered|not on whatsapp|number does not exist/i.test(error.responseBody);
@@ -707,7 +710,8 @@ async function sendWahaMessage(sessionName: string, path: string, init: RequestI
 export async function sendWahaText(
     sessionName: string,
     chatId: string,
-    text: string
+    text: string,
+    options?: { reportFailure?: boolean }
 ): Promise<unknown> {
     await assertWahaRecipientAllowed(sessionName, chatId);
     return sendWahaMessage(
@@ -721,7 +725,9 @@ export async function sendWahaText(
                 text,
                 linkPreview: sessionName !== SUPPORT_WAHA_SESSION_NAME && sessionName !== BLAST_WAHA_SESSION_NAME,
             }),
-        }
+        },
+        WAHA_SEND_TIMEOUT_MS,
+        options?.reportFailure
     );
 }
 
