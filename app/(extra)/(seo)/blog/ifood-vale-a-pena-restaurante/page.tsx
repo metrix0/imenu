@@ -5,6 +5,7 @@ import BlogArticle, {
     BlogCallout,
     BlogChecklist,
     BlogSection,
+    BlogSteps,
     BlogToolLink,
 } from "@/components/common/blog/BlogArticle";
 import {
@@ -21,7 +22,7 @@ const sections = [
     { id: "quando-vale", label: "Quando vale a pena" },
     { id: "quando-aperta", label: "Quando aperta a margem" },
     { id: "como-decidir", label: "Como decidir" },
-    { id: "canal-proprio", label: "Canal próprio" },
+    { id: "canal-proprio", label: "Alternativa ao iFood em 30 dias" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
 
@@ -51,14 +52,14 @@ export default function IfoodValeAPenaRestaurantePage() {
             takeaways={[
                 "Quando o marketplace pode justificar o custo",
                 "Os sinais de que as taxas estão comprimindo a margem",
-                "Um método para comparar iFood e canal próprio sem achismo",
+                "Como testar pedidos diretos por 30 dias e comparar a margem",
             ]}
             sections={sections}
             faq={faq}
             relatedSlugs={[
                 "comissao-ifood",
-                "quanto-sobra-restaurante-ifood",
-                "alternativa-ao-ifood",
+                "integracao-ifood-imenu",
+                "como-vender-delivery-pelo-whatsapp",
             ]}
             ctaTitle="Construa um canal próprio sem abandonar o que funciona"
         >
@@ -95,7 +96,7 @@ export default function IfoodValeAPenaRestaurantePage() {
                 </p>
                 <p>
                     Antes de concluir, descubra {" "}
-                    <Link href="/blog/quanto-sobra-restaurante-ifood" className="font-semibold text-brand underline">
+                    <Link href="/blog/comissao-ifood#quanto-sobra" className="font-semibold text-brand underline">
                         quanto sobra por pedido
                     </Link>{" "}
                     e {" "}
@@ -118,23 +119,25 @@ export default function IfoodValeAPenaRestaurantePage() {
                 />
             </BlogSection>
 
-            <BlogSection id="canal-proprio" title="Canal próprio não precisa substituir o iFood">
+            <BlogSection id="canal-proprio" title="Alternativa ao iFood: como testar um canal próprio em 30 dias">
                 <p>
-                    Uma estratégia comum é usar o marketplace para descoberta e ter um
-                    canal próprio para clientes que já procuram diretamente o restaurante.
-                    Assim você compara os dois papéis em vez de tratar a decisão como tudo
-                    ou nada.
+                    Mantenha o iFood funcionando durante o teste. Para quem já procura o restaurante
+                    no Google, Instagram ou WhatsApp, ofereça um{" "}
+                    <Link href="/cardapio-digital-gratuito" className="font-semibold text-brand underline">
+                        cardápio digital grátis com pedidos diretos
+                    </Link>. A loja precisa definir quem confirma o pagamento, atende dúvidas e faz a entrega.
                 </p>
+                <BlogSteps items={[
+                    { title: "Semana 1 · Teste o pedido do início ao fim", description: "Publique o cardápio, configure taxas por bairro e retirada e faça cinco pedidos de teste. Confira o valor, a confirmação e a chegada na cozinha." },
+                    { title: "Semana 2 · Divulgue o link", description: "Inclua o link no perfil do Google e na bio do Instagram. Use um QR Code no balcão e registre onde os clientes precisam de ajuda." },
+                    { title: "Semana 3 · Corrija uma dificuldade", description: "Se as dúvidas se concentram no frete ou nos adicionais, revise essa etapa e acompanhe quantos pedidos a equipe precisa corrigir." },
+                    { title: "Semana 4 · Compare os canais", description: "Nos mesmos dias e turnos, compare pedidos concluídos, margem total, clientes novos, recompra e cancelamentos. Inclua os custos de divulgação, atendimento e entrega." },
+                ]} />
                 <p>
-                    Veja como funciona um {" "}
-                    <Link href="/cardapio-digital" className="font-semibold text-brand underline">
-                        cardápio digital para receber pedidos diretamente
-                    </Link>{" "}
-                    e o guia de {" "}
-                    <Link href="/blog/alternativa-ao-ifood" className="font-semibold text-brand underline">
-                        alternativa ao iFood
-                    </Link>{" "}
-                    para montar esse teste sem desligar o marketplace.
+                    Por exemplo, 100 pedidos no iFood com R$ 8 de margem de contribuição por pedido
+                    somam R$ 800. Com R$ 12 por pedido direto, seriam necessários 67 pedidos para
+                    superar esse valor, antes dos custos fixos. Se o canal direto ainda recebe poucos
+                    pedidos, mantenha os dois e acompanhe o resultado conjunto.
                 </p>
             </BlogSection>
         </BlogArticle>

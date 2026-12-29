@@ -77,9 +77,9 @@ export default function ComissaoIfoodPage() {
             sections={sections}
             faq={faq}
             relatedSlugs={[
-                "quanto-sobra-restaurante-ifood",
+                "integracao-ifood-imenu",
                 "ifood-vale-a-pena-restaurante",
-                "alternativa-ao-ifood",
+                "como-vender-delivery-pelo-whatsapp",
             ]}
         >
             <BlogSection id="percentuais" title="Quanto o iFood cobra do restaurante?">
@@ -136,6 +136,12 @@ export default function ComissaoIfoodPage() {
                     Se o cliente pagar pelo iFood, desconte também R$ 1,60 (50 × 0,032).
                     Restam <strong>R$ 42,40 no Básico</strong> ou <strong>R$ 36,90 no Entrega</strong>,
                     antes de mensalidade, ingredientes, tributos, embalagem e entrega própria.
+                </p>
+                <p id="quanto-sobra">
+                    <strong>Quanto sobra para o restaurante?</strong> Se ingredientes e embalagem custarem
+                    R$ 20, sobram R$ 22,40 no Básico e R$ 16,90 no Entrega. Para comparar os planos,
+                    desconte ainda o frete pago pela loja, descontos financiados por ela, tributos
+                    e a parcela da mensalidade por pedido. O repasse do app ainda precisa cobrir esses custos.
                 </p>
                 <BlogCallout title="E se o cliente pagar na entrega?" variant="tip">
                     Se a loja receber na própria maquininha, substitua a taxa de pagamento do app

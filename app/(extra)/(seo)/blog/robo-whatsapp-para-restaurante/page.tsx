@@ -86,7 +86,7 @@ export default function RoboWhatsappParaRestaurantePage() {
             faq={faq}
             relatedSlugs={[
                 "como-vender-delivery-pelo-whatsapp",
-                "centralizar-atendimento-whatsapp-restaurante",
+                "automacao-marketing-whatsapp-restaurantes",
                 "pedido-whatsapp-celular-confirmacao",
             ]}
             ctaTitle="Comece com o cardápio e o robô grátis"

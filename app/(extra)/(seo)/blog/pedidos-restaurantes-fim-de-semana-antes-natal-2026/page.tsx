@@ -15,6 +15,7 @@ const days = ["Sexta", "Sábado", "Domingo"];
 const sections = [
     { id: "pedidos", label: "Pedidos por dia" },
     { id: "lojas", label: "Diferenças entre restaurantes" },
+    { id: "natal", label: "Véspera e dia de Natal" },
     { id: "planejamento", label: "Estoque e equipe" },
     { id: "metodo", label: "Como fizemos a pesquisa" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
@@ -22,13 +23,13 @@ const sections = [
 const faq = [
     { question: "Os restaurantes receberam mais pedidos no fim de semana antes do Natal?", answer: "Na amostra de 110 restaurantes, foram 2.384 pedidos de 18 a 20 de dezembro de 2026, 1,5% abaixo da média dos dois fins de semana anteriores." },
     { question: "Qual foi o dia de maior movimento de 18 a 20 de dezembro?", answer: "A sexta-feira, dia 18, teve 823 pedidos. O domingo registrou 811 e o sábado, 750." },
-    { question: "A pesquisa inclui as vendas da ceia de Natal?", answer: "O levantamento termina em 20 de dezembro. Uma encomenda para a ceia só entra na amostra se o cliente a fez em uma das datas analisadas e a loja já a marcou como concluída até a consulta." },
+    { question: "Quando houve mais pedidos, na véspera ou no dia de Natal?", answer: "Nos 123 restaurantes da segunda amostra, foram 279 pedidos concluídos na véspera e 232 no dia de Natal. O horário considerado é o da criação do pedido." },
 ];
 
 export default function PedidosAntesDoNatalPage() {
     return (
         <BlogArticle article={article} icon={faChartLine} guideLabel="Pesquisa iMenu"
-            takeaways={["7.227 pedidos concluídos em 110 restaurantes", "Sexta-feira com 12,8% mais pedidos", "Sábado com 12,6% menos pedidos", "Queda de 1,5% no fim de semana de 18 a 20 de dezembro"]}
+            takeaways={["Queda de 1,5% no fim de semana anterior em 110 restaurantes", "Queda de 64,4% na véspera e no Natal em 123 restaurantes", "81,7% dos pedidos da véspera foram feitos antes das 17h"]}
             sections={sections} faq={faq}
             relatedSlugs={["melhores-dias-horarios-vendas-restaurantes", "ticket-medio-restaurantes-2026", "sistema-de-encomendas-online"]}
             ctaTitle="Acompanhe os pedidos do seu restaurante">
@@ -79,6 +80,27 @@ export default function PedidosAntesDoNatalPage() {
                     <p>Dez restaurantes ficaram sem pedidos concluídos no último fim de semana. Se retirarmos essas lojas dos três períodos, a queda de 1,5% vira uma alta de 1,4%. Mantivemos as dez na pesquisa porque escolhemos as lojas pela atividade anterior. Os dados não mostram se elas abriram nesses dias.</p>
                 </BlogCallout>
             </BlogSection>
+            <BlogSection id="natal" title="O que mudou na véspera e no dia de Natal de 2026?">
+                <p>
+                    Em uma segunda amostra, de 123 restaurantes, foram <strong>511 pedidos concluídos em 24 e 25 de dezembro</strong>.
+                    A média das três quintas e sextas anteriores foi de 1.437 pedidos. A queda foi de 64,4%.
+                    As duas pesquisas usam grupos e períodos diferentes, com datas em comum.
+                </p>
+                <p>
+                    <strong>Véspera, quinta-feira.</strong> Foram 279 pedidos, queda de 55,1%. O ticket mediano passou
+                    de R$ 33 para R$ 27. Antes das 17h, os clientes já tinham feito 228 pedidos (81,7%),
+                    contra 43,5% nas quintas anteriores. Esse é o horário do pedido, que pode ser agendado para mais tarde.
+                </p>
+                <p>
+                    <strong>Natal, sexta-feira.</strong> Foram 232 pedidos, queda de 71,6%. O valor mediano
+                    ficou em R$ 34,88, próximo dos R$ 35 das sextas anteriores.
+                </p>
+                <p>
+                    Apenas 50 das 123 lojas registraram pedidos concluídos nesses dois dias.
+                    Considerando só essas 50, a queda foi de 36% em relação à média de 799 pedidos.
+                    Os dados não mostram se as outras 73 abriram.
+                </p>
+            </BlogSection>
             <BlogSection id="planejamento" title="Como planejar estoque e equipe para as festas">
                 <p>Antes de reforçar todos os turnos, compare as últimas sextas, os sábados e os domingos da sua loja separadamente. Confira se a loja abriu nos mesmos horários e se houve alguma promoção. Depois veja <Link href="/blog/melhores-dias-horarios-vendas-restaurantes">em quais horários os pedidos se concentraram</Link>.</p>
                 <p>Se a sexta ganhou movimento no jantar, por exemplo, confira quais pratos saíram mais nessa faixa. Use as quantidades para ajustar o pré-preparo e reserve os ingredientes das encomendas já confirmadas para a ceia.</p>
@@ -86,7 +108,15 @@ export default function PedidosAntesDoNatalPage() {
             <BlogSection id="metodo" title="Como fizemos a pesquisa">
                 <p>Em 22 de dezembro de 2026, consultamos os pedidos do iMenu criados nos dias 4 a 6, 11 a 13 e 18 a 20 de dezembro, no horário de Brasília. Selecionamos restaurantes com pelo menos três pedidos válidos em cada um dos dois primeiros fins de semana. Comparamos o terceiro com a média dos dois primeiros, sempre de sexta a domingo.</p>
                 <p>Contamos 7.227 pedidos concluídos com total positivo, subtotal e frete não negativos. Excluímos testes e contas internas identificáveis pelo nome, endereço do cardápio ou e-mail. Alguns testes podem ter permanecido na base.</p>
-                <p>Medimos pedidos registrados no iMenu, sem acesso às vendas dos demais canais. Horários de abertura e promoções podem variar. Com duas semanas de referência, não podemos atribuir a mudança ao Natal nem generalizar o resultado para os restaurantes brasileiros.</p>
+                <p>
+                    <strong>Véspera e Natal.</strong> Em 26 de dezembro, comparamos os dias 24 e 25 com as médias
+                    dos dias 3 e 4, 10 e 11, 17 e 18, por dia da semana. Incluímos lojas com pelo menos seis
+                    pedidos concluídos em pelo menos duas das três semanas anteriores, mesmo sem vendas no Natal.
+                    Foram 4.822 pedidos concluídos com valores válidos, pelo horário de Brasília, excluídos
+                    cancelamentos, testes e contas internas identificáveis. Ainda havia 63 pedidos pendentes
+                    em 24 e 25. As medianas de referência consideram todos os pedidos do mesmo dia da semana.
+                </p>
+                <p>Medimos pedidos registrados no iMenu, sem acesso às vendas dos demais canais. Horários de abertura e promoções podem variar. Com períodos de referência tão curtos, não podemos atribuir a mudança ao Natal nem generalizar o resultado para os restaurantes brasileiros.</p>
             </BlogSection>
         </BlogArticle>
     );

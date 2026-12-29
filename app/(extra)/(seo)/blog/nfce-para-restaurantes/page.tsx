@@ -19,6 +19,7 @@ const sections = [
     { id: "como-emitir", label: "Como emitir nota fiscal" },
     { id: "delivery", label: "Salão, retirada e delivery" },
     { id: "automatizar", label: "Emissão automática" },
+    { id: "configurar", label: "Configuração em São Paulo" },
     { id: "documentos", label: "XML e DANFE" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
@@ -59,7 +60,7 @@ export default function NfceParaRestaurantesPage() {
             ]}
             sections={sections}
             faq={faq}
-            relatedSlugs={["nfce-para-restaurantes-sao-paulo", "como-fazer-fechamento-de-caixa-restaurante", "imenu-plus"]}
+            relatedSlugs={["controle-estoque-cardapio-digital", "como-fazer-fechamento-de-caixa-restaurante", "imenu-plus"]}
             ctaTitle="Centralize os pedidos e a gestão do seu restaurante com o iMenu"
         >
             <BlogSection id="o-que-e" title="O que é NFC-e e para que serve no restaurante?">
@@ -156,12 +157,33 @@ export default function NfceParaRestaurantesPage() {
                     notas, para empresas do Simples Nacional. Confira o código IBGE do município
                     e a inscrição estadual do restaurante com a contabilidade antes de ativar a emissão.
                 </p>
+            </BlogSection>
+
+            <BlogSection id="configurar" title="Como configurar a NFC-e no iMenu em São Paulo">
                 <p>
-                    Se seu restaurante atende aos requisitos do iMenu, abra
-                    {" "}<Link href="/painel/configuracoes" className="font-semibold text-brand underline">Configurações</Link>,
-                    na área de Modos, e procure Notas Fiscais. Para o passo a passo específico,
-                    consulte o <Link href="/blog/nfce-para-restaurantes-sao-paulo" className="font-semibold text-brand underline">guia de configuração da NFC-e no iMenu</Link>.
+                    No painel do restaurante, abra{" "}
+                    <Link href="/painel/configuracoes" className="font-semibold text-brand underline">Configurações</Link>{" "}
+                    e procure Notas Fiscais em Modos. Confirme os dados do emitente e a tributação dos produtos
+                    com a contabilidade antes de ativar o recurso.
                 </p>
+                <BlogSteps items={[
+                    {
+                        title: "Preencha os dados fiscais do restaurante",
+                        description: "Informe CNPJ, inscrição estadual, razão social, endereço e código do município, além da série e da próxima numeração da NFC-e.",
+                    },
+                    {
+                        title: "Configure a tributação dos produtos",
+                        description: "Confira NCM, CFOP, CSOSN, origem e, quando aplicável, CEST. Essas classificações devem corresponder às operações e aos produtos da empresa.",
+                    },
+                    {
+                        title: "Cadastre o certificado digital A1",
+                        description: "Envie o certificado e informe sua senha na configuração fiscal do painel. O certificado deve pertencer ao emitente e estar válido.",
+                    },
+                    {
+                        title: "Ative e confira a situação da emissão",
+                        description: "A opção de emissão pode ser solicitada no painel. Se aparecer “Não configurado”, conclua os dados pendentes antes de contar com a geração automática.",
+                    },
+                ]} />
             </BlogSection>
 
             <BlogSection id="documentos" title="Como organizar XML e DANFE em PDF das notas fiscais">

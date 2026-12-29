@@ -60,7 +60,7 @@ export default function IntegracaoIfoodImenuPage() {
             sections={sections}
             faq={faq}
             relatedSlugs={[
-                "alternativa-ao-ifood",
+                "ifood-vale-a-pena-restaurante",
                 "como-montar-cardapio-delivery",
                 "como-fazer-fechamento-de-caixa-restaurante",
             ]}
@@ -208,7 +208,7 @@ export default function IntegracaoIfoodImenuPage() {
                 <p>
                     Se você também recebe pedidos por link próprio,
                     veja{" "}
-                    <Link href="/blog/alternativa-ao-ifood" className="font-semibold text-brand underline">
+                    <Link href="/blog/ifood-vale-a-pena-restaurante#canal-proprio" className="font-semibold text-brand underline">
                         como combinar seu canal próprio e o iFood
                     </Link>.
                     Os dois canais podem coexistir, mantendo claras as

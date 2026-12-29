@@ -19,6 +19,7 @@ const sections = [
     { id: "conferir", label: "Conferência por pagamento" },
     { id: "imenu", label: "Fechamento de Caixa no iMenu" },
     { id: "movimentacoes", label: "Entradas, retiradas e saldo" },
+    { id: "baixar-excel", label: "Exportar pedidos para o Excel" },
     { id: "erros-comuns", label: "Erros para evitar" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
@@ -204,6 +205,29 @@ export default function ComoFazerFechamentoDeCaixaRestaurantePage() {
                     Pix e cartão entram no resumo de vendas, mas não são dinheiro na gaveta.
                     Entradas e retiradas também não representam, por si só, lucro ou faturamento.
                 </BlogCallout>
+            </BlogSection>
+
+            <BlogSection id="baixar-excel" title="Como exportar os pedidos do restaurante para o Excel">
+                <p>
+                    No iMenu Plus, use <strong>Analytics → Baixar planilha</strong> para gerar um arquivo Excel (.xlsx)
+                    com os pedidos da sua loja. Escolha as datas e a situação dos pedidos conforme o objetivo da conferência.
+                </p>
+                <BlogSteps items={[
+                    { title: "Abra Analytics no painel", description: "Clique em Baixar planilha ao lado dos controles da página." },
+                    { title: "Escolha período e situação", description: "Defina as datas e a situação dos pedidos que quer analisar." },
+                    { title: "Selecione os dados opcionais", description: "Marque Itens dos pedidos para detalhar o que foi vendido. Inclua nome e telefone só quando precisar desses dados." },
+                    { title: "Baixe o arquivo", description: "Clique em Baixar Excel e abra o arquivo .xlsx." },
+                ]} />
+                <p>
+                    Na aba <strong>Pedidos</strong>, crie uma tabela dinâmica com Pagamento nas linhas e
+                    a soma de Total (R$) nos valores. Para contar produtos, use a aba Itens. Somar o
+                    total de um pedido uma vez por item duplicaria vendas.
+                </p>
+                <p>
+                    Por exemplo, R$ 45 em Pix, R$ 60 no cartão e R$ 30 em dinheiro somam R$ 135 em pedidos.
+                    Confira os R$ 30 na gaveta, o Pix no extrato e o cartão no relatório da maquininha.
+                    Considere os prazos e as taxas de cada meio ao conciliar os recebimentos.
+                </p>
             </BlogSection>
 
             <BlogSection id="erros-comuns" title="Erros comuns que fazem o fechamento não bater">

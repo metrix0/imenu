@@ -35,7 +35,7 @@ const TOOL_RELATED_LINKS: Record<string, readonly RelatedLink[]> = {
     "calculadora-taxas-ifood": [
         { href: "/blog/comissao-ifood", label: "Quanto o iFood cobra do restaurante" },
         { href: "/ferramentas/calculadora-comissao-delivery", label: "Calculadora de comissão de delivery" },
-        { href: "/blog/alternativa-ao-ifood", label: "Alternativas ao iFood para restaurantes" },
+        { href: "/blog/ifood-vale-a-pena-restaurante#canal-proprio", label: "Alternativas ao iFood para restaurantes" },
     ],
     "calculadora-preco-de-venda": [
         { href: "/blog/como-montar-cardapio-delivery", label: "Como montar um cardápio para delivery" },
@@ -65,7 +65,7 @@ const TOOL_RELATED_LINKS: Record<string, readonly RelatedLink[]> = {
     "calculadora-comissao-delivery": [
         { href: "/ferramentas/calculadora-taxas-ifood", label: "Calculadora de taxas do iFood" },
         { href: "/blog/comissao-ifood", label: "Quanto o iFood cobra do restaurante" },
-        { href: "/blog/alternativa-ao-ifood", label: "Alternativas ao iFood para restaurantes" },
+        { href: "/blog/ifood-vale-a-pena-restaurante#canal-proprio", label: "Alternativas ao iFood para restaurantes" },
     ],
     "calculadora-cmv": [
         { href: "/ferramentas/calculadora-preco-de-venda", label: "Calculadora de preço de venda e food cost" },
