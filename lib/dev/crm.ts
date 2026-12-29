@@ -269,7 +269,16 @@ export function churnBlastJoin(templatesParam: number, patternsParam?: number, p
             recipient.status IN ('sent', 'failed', 'cancelled', 'skipped_60d', 'skipped_recent', 'skipped_reactivated')
             OR (recipient.status IN ('pending', 'processing') AND campaign.status IN ('running', 'paused'))
         )
-        ${feedback ? "" : `UNION ALL
+        ${feedback ? `UNION ALL
+        SELECT 'sent', COALESCE(outbound.sent_at, outbound.updated_at),
+               COALESCE(outbound.sent_at, outbound.updated_at), NULL::text
+        FROM matching_campaigns campaign
+        JOIN restaurants contacted ON (contacted.id = r.id OR contacted.user_id = r.user_id)
+        JOIN whatsapp_outbound_messages outbound
+          ON outbound.dedupe_key = 'support:bulk:support:' || campaign.id::text || ':' || contacted.id::text
+         AND outbound.restaurant_id = contacted.id
+         AND outbound.status = 'sent'
+        ` : `UNION ALL
         SELECT 'sent', message.created_at, message.created_at, NULL::text
         FROM support_messages message
         JOIN support_conversations c ON c.id = message.conversation_id
@@ -286,7 +295,7 @@ export function churnBlastJoin(templatesParam: number, patternsParam?: number, p
     )
     SELECT status, event_at, error
     FROM history
-    ORDER BY sort_at DESC NULLS LAST, (status = 'sent') DESC
+    ORDER BY ${feedback ? "(status = 'sent') DESC, " : ""}sort_at DESC NULLS LAST, (status = 'sent') DESC
     LIMIT 1
 ) ${feedback ? "feedback_blast" : "churn_blast"} ON TRUE`;
 }
@@ -374,6 +383,7 @@ export async function getCrm(params: URLSearchParams) {
         : null;
     const rowParams: (string | number | string[])[] = [...listParams, CRM_PAGE_SIZE, page * CRM_PAGE_SIZE];
     const includeFeedback = includeBlast && activityKey === "churned_plus";
+    const recoveryDay = "(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date + 3";
     if (blastTemplates) rowParams.push(blastTemplates, blastTemplates.map(blastMessagePattern));
     if (includeFeedback) rowParams.push([...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES]);
     const conditions = [
@@ -405,7 +415,8 @@ export async function getCrm(params: URLSearchParams) {
             COALESCE(gmv.gmv_cents,0) AS gmv_cents,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.phone AS support_phone,support.last_message,support.last_message_at
             ${blastTemplates ? ",churn_blast.status AS blast_status,churn_blast.event_at AS blast_at,churn_blast.error AS blast_error,COALESCE(r.user_id,r.id)::text AS blast_account_id" : ""}
             ${includeFeedback ? `,feedback_blast.status AS feedback_blast_status,feedback_blast.event_at AS feedback_blast_at,feedback_blast.error AS feedback_blast_error,
-                ((churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date + 3)::text AS recovery_day` : ""}
+                (${recoveryDay})::text AS recovery_day,
+                ((${recoveryDay}) + TIME '19:00') AT TIME ZONE 'America/Sao_Paulo' AS recovery_due_at` : ""}
             ${from}
             LEFT JOIN LATERAL (
                 SELECT COALESCE(SUM(o.total_cents),0)::bigint AS gmv_cents
@@ -425,9 +436,13 @@ export async function getCrm(params: URLSearchParams) {
         }) : null,
     ]);
     const sentRecoveries = includeFeedback ? await getSentPlusRecoveries(rows.rows) : null;
-    const results = blastTemplates ? rows.rows.map(({ blast_account_id, recovery_day, ...row }) => {
+    const now = Date.now();
+    const results = blastTemplates ? rows.rows.map(({ blast_account_id, recovery_day, recovery_due_at, ...row }) => {
         const sentAt = sentRecoveries?.get(row.id);
         if (sentAt) return { ...row, blast_status: "sent", blast_at: sentAt, blast_error: null };
+        if (!row.blast_status && recovery_due_at && new Date(recovery_due_at).getTime() > now) {
+            return { ...row, blast_status: "expected", blast_at: recovery_due_at };
+        }
         const hasTodayStatus = row.blast_at && brazilClock(new Date(row.blast_at)).day === forecast?.day;
         return forecast?.accounts.has(blast_account_id) && !hasTodayStatus
             ? { ...row, blast_status: "predicted", blast_at: null, blast_error: null }

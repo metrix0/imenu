@@ -19,6 +19,7 @@ const empty = <T,>(): PageData<T> => ({ rows: [], page: 0, total: 0, pageCount: 
 const blastStatus = {
     sent: { label: "Enviado", variant: "success" },
     scheduled: { label: "Agendado", variant: "info" },
+    expected: { label: "Previsto", variant: "info" },
     predicted: { label: "Agendado", variant: "info", detail: "Envio previsto para hoje. A fila abre às 19h." },
     paused: { label: "Agendado", variant: "info", detail: "A campanha está pausada e o contato segue na fila." },
     processing: { label: "Agendado", variant: "info", detail: "Envio em andamento." },
@@ -48,9 +49,9 @@ function BlastColumnHeader({ label, detail }: { label: string; detail: string })
     </span>;
 }
 
-function formatBlastDetail(status: CrmRow["blast_status"], timestamp: string | null | undefined, error: string | null | undefined, feedback = false) {
+function formatBlastDetail(status: CrmRow["blast_status"], timestamp: string | null | undefined, error: string | null | undefined) {
     const presentation = status && blastStatus[status];
-    if (!presentation) return feedback ? "Sem registro" : "Ignorado (sem registro)";
+    if (!presentation) return "Sem registro";
     const detail = error || ("detail" in presentation ? presentation.detail : null);
     const date = timestamp && status !== "paused" ? formatDateTime(timestamp) : null;
     return [presentation.label, detail, date].filter(Boolean).join(" · ");
@@ -150,7 +151,7 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
                     key: "blast", label: "Blast",
                     header: showFeedback ? <BlastColumnHeader label="Blast" detail="WhatsApp de feedback previsto para 7 dias antes do fim do primeiro mês pago do Plus e de recuperação 3 dias após o vencimento, se a conta continuar sem acesso." /> : undefined,
                     render: (row: CrmRow) => showFeedback ? <BlastSummaryBadge complete={row.blast_status === "sent" && row.feedback_blast_status === "sent"} details={<>
-                        <div>7d: {formatBlastDetail(row.feedback_blast_status, row.feedback_blast_at, row.feedback_blast_error, true)}</div>
+                        <div>7d: {formatBlastDetail(row.feedback_blast_status, row.feedback_blast_at, row.feedback_blast_error)}</div>
                         <div>Recuperação: {formatBlastDetail(row.blast_status, row.blast_at, row.blast_error)}</div>
                     </>} /> : <BlastStatusBadge status={row.blast_status} timestamp={row.blast_at} error={row.blast_error} />,
                 }] : []),

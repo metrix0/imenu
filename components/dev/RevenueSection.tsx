@@ -16,7 +16,7 @@ const notificationStatuses = {
     failed: { label: "Falha", variant: "danger" },
 } as const;
 
-type Notice = { status: string | null; at: string | null };
+type Notice = { status: string | null; at: string | null; error: string | null };
 function noticeText(notice: Notice) {
     const labels: Record<string, string> = {
         sent: "Enviada", sending: "Enviando", failed: "Falha", scheduled: "Agendada",
@@ -24,7 +24,7 @@ function noticeText(notice: Notice) {
         skipped_reactivated: "Ignorada", paused: "Pausada", cancelled: "Cancelada",
     };
     const status = notice.status ? labels[notice.status] || "Ignorada" : "Sem registro";
-    return notice.at ? status + " · " + formatDateTime(notice.at) : status;
+    return [status, notice.error, notice.at && formatDateTime(notice.at)].filter(Boolean).join(" · ");
 }
 
 type Purchase = {

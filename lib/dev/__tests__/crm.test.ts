@@ -202,7 +202,9 @@ test.each([
         expect(listSql).toContain("campaign.sender = 'support' AND campaign.message = ANY($8::text[])");
         expect(listSql).toContain("campaign.created_at <= churn.event_at");
         expect(listSql).not.toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7");
-        expect(listSql).toContain("'support:bulk:support:'");
+        expect(listSql).toContain("'support:bulk:support:' || campaign.id::text || ':' || contacted.id::text");
+        expect(listSql).toContain("AND outbound.restaurant_id = contacted.id\n         AND outbound.status = 'sent'");
+        expect(listSql).toContain("ORDER BY (status = 'sent') DESC, sort_at DESC NULLS LAST");
     } else {
         expect(listSql).not.toContain("feedback_blast");
     }
@@ -256,6 +258,27 @@ test("Churn displays a forecast without replacing today's confirmed delivery sta
         { id: "c", blast_status: null },
     ] });
     expect("rows" in page && page.rows[0]).not.toHaveProperty("blast_account_id");
+});
+
+test("Plus recovery shows the upcoming window and preserves recorded statuses", async () => {
+    const future = "2099-12-06T22:00:00Z";
+    const past = "2000-12-06T22:00:00Z";
+    sqlQuery.mockReset()
+        .mockResolvedValueOnce({ rows: [
+            { id: "future", recovery_due_at: future, blast_status: null },
+            { id: "past", recovery_due_at: past, blast_status: null },
+            { id: "queued", recovery_due_at: future, blast_status: "scheduled" },
+        ] })
+        .mockResolvedValueOnce({ rows: [{ total: 3 }] });
+    const page = await getCrm(new URLSearchParams({
+        activity: "churned_plus", includeBlast: "1", startDate: "2026-12-01", endDate: "2026-12-07",
+    }));
+    expect(sqlQuery.mock.calls[0][0]).toContain("+ TIME '19:00') AT TIME ZONE 'America/Sao_Paulo' AS recovery_due_at");
+    expect(page).toMatchObject({ rows: [
+        { id: "future", blast_status: "expected", blast_at: future },
+        { id: "past", blast_status: null },
+        { id: "queued", blast_status: "scheduled" },
+    ] });
 });
 
 test("regular CRM results do not include recovery blast history", async () => {
