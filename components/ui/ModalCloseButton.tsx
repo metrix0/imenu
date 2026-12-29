@@ -7,13 +7,13 @@ import { icons } from "@/lib/utils/fontawesome";
 
 const panelControl = "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-[#626973] transition-colors hover:bg-[#f1f3f5] hover:text-[#1d1d1d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d93d00] focus-visible:ring-offset-2";
 
-export default function ModalCloseButton({ onClose, label = "Fechar modal", inline = false }: {
+export default function ModalCloseButton({ onClose, label = "Fechar modal", inline = false, ...aria }: {
     onClose: () => void;
     label?: string;
     inline?: boolean;
-}) {
+} & Pick<React.AriaAttributes, "aria-controls" | "aria-expanded">) {
     return (
-        <button type="button" data-ui="modal-close" aria-label={label} onClick={onClose}
+        <button type="button" data-ui="modal-close" aria-label={label} {...aria} onClick={onClose}
             className={`${panelControl} ${inline ? "" : "absolute right-3 top-3 z-40 bg-white md:right-4 md:top-4"}`}>
             <PanelIcon icon={X} iconSize={18} aria-hidden="true" />
         </button>

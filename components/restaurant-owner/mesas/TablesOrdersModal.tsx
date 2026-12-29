@@ -124,7 +124,7 @@ export default function TablesOrdersModal({
         <Modal height={740}
             open={open}
             onClose={onClose}
-            className="max-w-5xl"
+            className="max-w-5xl [&>[data-ui=modal-close]]:top-4.5"
             showCloseButton
         >
             <div className="border-b border-gray-100 panel-border-standard px-6 pb-5 pt-6 sm:px-8">
