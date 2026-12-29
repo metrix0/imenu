@@ -23,7 +23,7 @@ import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { fiscalCpf } from "@/lib/nfce/cpf";
 
-const promotionRowStyles = "flex items-center gap-1.5 max-[360px]:gap-[3px] whitespace-nowrap [&>[data-ui=badge]]:min-w-0 [&>[data-ui=badge]]:shrink [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]";
+const promotionRowStyles = "flex items-center gap-1 md:gap-1.5 whitespace-nowrap [&>[data-ui=badge]]:min-w-0 [&>[data-ui=badge]]:shrink [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1 max-md:[&>[data-ui=badge]]:py-0.5 max-md:[&>[data-ui=badge]]:!text-[10px]";
 type PromotionPlacement = "inline" | "above" | "above-overflow";
 
 export default function CartBar({
@@ -830,7 +830,7 @@ export default function CartBar({
         <>
             <div ref={barRef} className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen || cartClosing ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
                 {hasPromotions && promotionPlacement !== "inline" && (
-                    <div className={`${promotionRowStyles} mb-2 overflow-hidden [&>[data-ui=badge]:not(:first-child)]:shrink-0`} aria-live="polite">
+                    <div className={`${promotionRowStyles} mb-1 md:mb-2 overflow-hidden [&>[data-ui=badge]:not(:first-child)]:shrink-0`} aria-live="polite">
                         {promotionPlacement === "above-overflow" ? (
                             <>
                                 {visibleOverflowBadges.map(index => promotionBadges[index])}
@@ -841,8 +841,8 @@ export default function CartBar({
                         ) : promotionBadges}
                     </div>
                 )}
-                <div ref={footerRow} className="relative z-10 flex items-end justify-between gap-3 max-[360px]:gap-2 w-full md:items-center md:px-7 2xl:px-12">
-                    <div ref={totalColumn} className="flex min-w-0 flex-1 flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
+                <div ref={footerRow} className={`relative z-10 flex items-end justify-between gap-3 ${hasPromotions ? "max-[375px]:gap-2" : "max-[360px]:gap-2"} w-full md:items-center md:px-7 2xl:px-12`}>
+                    <div ref={totalColumn} className={`flex min-w-0 flex-1 flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)] ${hasPromotions ? "max-[375px]:text-[11px]" : ""}`}>
                         {hasPromotions && (
                             <span className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden" aria-hidden="true">
                                 <span ref={promotionMeasurement} className={`${promotionRowStyles} w-max`}>
@@ -866,7 +866,7 @@ export default function CartBar({
                             <span className={hasPromotions && promotionPlacement === "inline" ? "shrink-0" : "truncate"}>{totalLabel}</span>
                             {promotionPlacement === "inline" && promotionBadges}
                         </span>
-                        <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                        <span className={`flex flex-wrap items-baseline gap-x-2 tabular-nums ${hasDiscount ? "max-[375px]:gap-x-1" : ""}`}>
                             <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
                                 {formatPrice((hasDiscount ? finalTotalCents : displayTotalCents) + displayedServiceFee)}
                             </strong>

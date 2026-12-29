@@ -37,6 +37,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import { Item, type ItemsByCategory } from "@/lib/types/types";
 import { rankAutomaticUpsells, type AutomaticUpsellRecommendations } from "@/lib/upsell/recommendations";
+import GalleryArrow from "./GalleryArrow";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
 import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
@@ -141,6 +142,84 @@ function CheckoutPriceSummary({
                 <span>{formatPrice(totalCents)}</span>
             </div>
         </>
+    );
+}
+
+function CartSuggestions({ items, onSelect }: { items: Item[]; onSelect: (item: Item) => void }) {
+    const strip = useRef<HTMLDivElement>(null);
+    const [canGoBack, setCanGoBack] = useState(false);
+    const [canGoForward, setCanGoForward] = useState(false);
+
+    useLayoutEffect(() => {
+        const el = strip.current;
+        if (!el) return;
+        const update = () => {
+            setCanGoBack(el.scrollLeft > 1);
+            setCanGoForward(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        el.addEventListener("scroll", update, { passive: true });
+        return () => {
+            el.removeEventListener("scroll", update);
+            observer.disconnect();
+        };
+    }, [items.length]);
+
+    const move = (direction: -1 | 1) => {
+        const el = strip.current;
+        if (!el) return;
+        const second = el.children[1] as HTMLElement | undefined;
+        if (!second) return;
+        el.scrollBy({ left: direction * second.offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    };
+
+    return (
+        <div className="mb-10 md:mb-13">
+            <h3 className="text-base font-semibold mb-3">Peça também</h3>
+            <div className="relative">
+                <div ref={strip} className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-2 hidden-x-scroll">
+                    {items.map(item => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => onSelect(item)}
+                            className="w-[calc((100%_-_1.5rem)/3)] shrink-0 snap-start text-left"
+                        >
+                            <div className="relative">
+                                <Image
+                                    src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
+                                    onError={event => { const fallback = item.image_public_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
+                                    alt={item.name}
+                                    width={320}
+                                    height={320}
+                                    className="w-full h-28 md:h-40 aspect-square object-cover rounded-xl"
+                                />
+
+                                <div className="absolute bottom-2 right-2 cursor-pointer bg-[var(--im-menu-surface,#fff)] rounded-full w-8 h-8 flex items-center justify-center shadow">
+                                    <FontAwesomeIcon icon={icons.faPlus} className="text-sm" />
+                                </div>
+                            </div>
+                            <p className="text-sm font-semibold mt-2 ">
+                                <MenuDisplayPrice item={item} undiscounted />
+                            </p>
+                            <p className="text-sm mt-1 leading-tight line-clamp-2">
+                                {item.name}
+                            </p>
+
+                        </button>
+                    ))}
+                </div>
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-25 md:h-40">
+                    {canGoForward && (
+                        <div className="absolute top-0 right-0 h-28 w-10 rounded-r-xl md:h-40" style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }} />
+                    )}
+                    <GalleryArrow compact direction={-1} label="Sugestão anterior" disabled={!canGoBack} onClick={() => move(-1)} />
+                    <GalleryArrow compact direction={1} label="Próxima sugestão" disabled={!canGoForward} onClick={() => move(1)} />
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -890,44 +969,7 @@ export default function CartModal({
                         </CollapsibleContent>
                     </div>
 
-                    {upsells.length > 0 && (
-                    <div className="relative overflow-hidden mb-10 md:mb-13">
-                        <h3 className="text-base font-semibold mb-3">Peça também</h3>
-                        <div className={"pointer-events-none w-[20%] h-full absolute -right-1 -top-1 z-232"} style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }}></div>
-
-                        <div className="flex relative gap-3 overflow-x-auto pb-2 items-start hidden-x-scroll">
-                            {upsells.map(item => (
-                                <button
-                                    key={item.id}
-                                    onClick={() => onSelectItem(item)}
-                                    className="w-[28.3vw] md:w-[33%] h-auto aspect-square flex-shrink-0 text-left"
-                                >
-                                    <div className="relative">
-                                        <Image
-                                            src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
-                                            onError={event => { const fallback = item.image_public_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
-                                            alt={item.name}
-                                            width={320}
-                                            height={320}
-                                            className="w-full h-28 md:h-40 aspect-square object-cover rounded-xl"
-                                        />
-
-                                        <div className="absolute bottom-2 right-2 cursor-pointer bg-[var(--im-menu-surface,#fff)] rounded-full w-8 h-8 flex items-center justify-center shadow">
-                                            <FontAwesomeIcon icon={icons.faPlus} className="text-sm" />
-                                        </div>
-                                    </div>
-                                    <p className="text-sm font-semibold mt-2 ">
-                                        <MenuDisplayPrice item={item} undiscounted />
-                                    </p>
-                                    <p className="text-sm mt-1 leading-tight line-clamp-2">
-                                        {item.name}
-                                    </p>
-
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    )}
+                    {upsells.length > 0 && <CartSuggestions items={upsells} onSelect={onSelectItem} />}
 
                 </div>
 
