@@ -244,14 +244,14 @@ export function useCheckoutDeliveryAddress({
         }
     }
 
-    const missingDeliveryRanges = !neighborhoodMode && !isTableOrder && !isPickup && (() => {
+    const missingDeliveryRanges = !neighborhoodMode && !isTableOrder && (() => {
         const configured = getDeliveryTiers();
         const ranges = Array.isArray(configured)
             ? configured
             : Array.isArray(configured?.entrega) ? configured.entrega : [];
         return ranges.length === 0;
     })();
-    const missingNeighborhoods = neighborhoodMode && !isTableOrder && !isPickup &&
+    const missingNeighborhoods = neighborhoodMode && !isTableOrder &&
         !neighborhoodDeliveryRules?.some((rule) => Boolean(normalizeNeighborhoodName(rule.neighborhood)));
     const missingDeliveryConfig = missingDeliveryRanges || missingNeighborhoods;
 
@@ -622,15 +622,45 @@ export function useCheckoutDeliveryAddress({
     };
 }
 
-export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOptional = false, showCalculationWarning = false }: {
+export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOptional = false, showCalculationWarning = false, warningAfterFields = false }: {
     delivery: ReturnType<typeof useCheckoutDeliveryAddress>;
     placeholderOnlyOptional?: boolean;
     showCalculationWarning?: boolean;
+    warningAfterFields?: boolean;
 }) {
     const { cep, rua, bairro, numero, complemento, referencia, setField, neighborhoodMode,
         neighborhoodDeliveryRules, smallCityMode, isPickup, missingDeliveryOrigin, missingDeliveryConfig,
         missingNeighborhoods, unknownNeighborhood, showAddressWarning, cepLocationError, citywideAddressError,
         loadingUseMyLocation, handleCepInput, handleUseMyLocation } = delivery;
+    const showAddressError = (citywideAddressError || showAddressWarning || showCalculationWarning) &&
+        !isPickup && !missingDeliveryOrigin && !missingDeliveryConfig;
+    const addressWarningText = !showAddressError ? "" : citywideAddressError
+        ? "Este é um CEP geral da cidade. Se a sua cidade usa um único CEP, peça ao restaurante para ativar o Modo sem CEP nas configurações da loja."
+        : unknownNeighborhood && !cepLocationError
+            ? "Bairro não encontrado, verifique a grafia."
+            : !neighborhoodMode && !cepLocationError
+                ? "O restaurante está muito longe deste endereço para entrega!"
+                : placeholderOnlyOptional ? "Verifique se o endereço está correto." : "Verifique se o endereço está correto ou tente usar sua localização.";
+    const addressKey = JSON.stringify([cep, rua, bairro, numero]);
+    const [previousWarning, setPreviousWarning] = useState<{ addressKey: string; text: string } | null>(null);
+    useEffect(() => {
+        if (!warningAfterFields) return;
+        if (addressWarningText) setPreviousWarning({ addressKey, text: addressWarningText });
+        else setPreviousWarning(previous => previous?.addressKey === addressKey ? previous : null);
+    }, [addressKey, addressWarningText, warningAfterFields]);
+
+    // Retain the trailing warning's height while switching fulfillment or rechecking the same address.
+    const warningText = addressWarningText || (warningAfterFields && previousWarning?.addressKey === addressKey ? previousWarning.text : "");
+    const addressWarning = warningText && (
+        <WarningBox
+            role={showAddressError && citywideAddressError ? "alert" : undefined}
+            aria-hidden={!showAddressError || undefined}
+            icon={icons.faTriangleExclamation}
+            className={`${placeholderOnlyOptional ? "" : "mt-2 mb-8 p-4 2xl:text-lg"}${showAddressError ? "" : " invisible"}`}
+        >
+            {warningText}
+        </WarningBox>
+    );
     return (
         <>
                         {!placeholderOnlyOptional && (
@@ -651,7 +681,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             </div>
                         )}
 
-                        {!missingDeliveryOrigin && missingDeliveryConfig && (
+                        {!missingDeliveryOrigin && missingDeliveryConfig && (!isPickup || warningAfterFields) && (
                             <WarningBox
                                 role="alert"
                                 icon={icons.faTriangleExclamation}
@@ -663,21 +693,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             </WarningBox>
                         )}
 
-                        {(citywideAddressError || showAddressWarning || showCalculationWarning) && !isPickup && !missingDeliveryOrigin && !missingDeliveryConfig &&
-                            <WarningBox
-                                role={citywideAddressError ? "alert" : undefined}
-                                icon={icons.faTriangleExclamation}
-                                className={placeholderOnlyOptional ? "" : "mt-2 mb-8 p-4 2xl:text-lg"}
-                            >
-                                {citywideAddressError
-                                    ? "Este é um CEP geral da cidade. Se a sua cidade usa um único CEP, peça ao restaurante para ativar o Modo sem CEP nas configurações da loja."
-                                    : unknownNeighborhood && !cepLocationError
-                                        ? "Bairro não encontrado, verifique a grafia."
-                                        : !neighborhoodMode && !cepLocationError
-                                            ? "O restaurante está muito longe deste endereço para entrega!"
-                                            : placeholderOnlyOptional ? "Verifique se o endereço está correto." : "Verifique se o endereço está correto ou tente usar sua localização."}
-                            </WarningBox>
-                        }
+                        {!warningAfterFields && addressWarning}
 
                         <div className={placeholderOnlyOptional ? "min-w-0" : "flex-1 2xl:mt-2 md:text-sm "}>
                             <Input
@@ -754,6 +770,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                                 />
                             </div>
                         )}
+                        {warningAfterFields && addressWarning}
 
         </>
     );

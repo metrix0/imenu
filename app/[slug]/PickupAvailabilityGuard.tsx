@@ -21,9 +21,9 @@ export default function PickupAvailabilityGuard({ enabled }: Props) {
         checkout.setField?.("delivery_time_minutes", null);
 
         const hidePickupOption = () => {
-            document.querySelectorAll<HTMLLabelElement>('label[data-ui="checkout-pickup"]').forEach((label) => {
-                label.style.display = "none";
-                label.setAttribute("aria-hidden", "true");
+            document.querySelectorAll<HTMLElement>('[data-ui="checkout-pickup"]').forEach((option) => {
+                option.style.display = "none";
+                option.setAttribute("aria-hidden", "true");
             });
         };
 

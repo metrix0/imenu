@@ -3,6 +3,7 @@
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
+import PickupOption from "./PickupOption";
 import ServiceFeeSelect from "@/components/costumer/ServiceFeeSelect";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
@@ -351,13 +352,13 @@ export default function CartModal({
         ].filter(Boolean).join(" • ")
         : "";
     const pickupCep = String(restaurantAddress?.cep ?? "").replace(/^(\d{5})(\d{3})$/, "$1-$2");
-    const pickupAddress = !isPickup && pickupAddressStart.length
-        ? pickupAddressStart.join(" · ")
-        : [
-            ...pickupAddressStart,
-            [restaurantAddress?.city, restaurantAddress?.state].filter(Boolean).join(" – "),
-            pickupCep && `CEP ${pickupCep}`,
-        ].filter(Boolean).join(" · ");
+    const pickupAddress = [
+        ...pickupAddressStart,
+        [restaurantAddress?.city, restaurantAddress?.state].filter(Boolean).join(" – "),
+        pickupCep && `CEP ${pickupCep}`,
+    ].filter(Boolean).join(" · ");
+    const showPickupOption = !deliveryDisabled && pickupAvailable && (hasRestaurantAddress || missingDeliveryOrigin);
+    const deliveryNeedsCpf = deliveryCpfRequired && !deliveryDisabled && !missingDeliveryOrigin;
 
     const deliveryAddress = useCheckoutDeliveryAddress({
         store: useCheckoutStore, restaurant, neighborhoodDeliveryRules, smallCityMode,
@@ -922,7 +923,7 @@ export default function CartModal({
 
                 </div>
 
-                <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
+                <form className={`w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:pb-10 2xl:px-8 ${showPickupOption ? "[scrollbar-gutter:stable]" : ""}`} autoComplete="on" inert={step !== "info"}>
                     {(visitedInfo || step !== "cart") && (isTableOrder ? (
                         <>
                             <div className="space-y-3">
@@ -980,7 +981,12 @@ export default function CartModal({
                         </>
                     ) : (
                         <>
-                    <CheckoutCustomerFields restaurantId={String(restaurant.id)} requiresFiscalCpf={deliveryCpfRequired && !isPickup && !missingDeliveryOrigin} />
+                    <CheckoutCustomerFields
+                        restaurantId={String(restaurant.id)}
+                        requiresFiscalCpf={deliveryNeedsCpf && !isPickup}
+                        reserveFiscalCpfSpace={showPickupOption && deliveryNeedsCpf}
+                        compactBottom={showPickupOption}
+                    />
                     {deliveryDisabled && (
                         <div className="mb-5 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
                             <p className="font-semibold text-md 2xl:text-lg">{restaurant.name} aceita apenas retiradas.</p>
@@ -989,27 +995,8 @@ export default function CartModal({
                             )}
                         </div>
                     )}
-                    {!deliveryDisabled && pickupAvailable && (hasRestaurantAddress || missingDeliveryOrigin) && (
-                        <label data-ui="checkout-pickup" className="mb-4 flex cursor-pointer items-center gap-3 py-2">
-                            <input
-                                type="checkbox"
-                                checked={isPickup}
-                                onChange={(event) => handlePickupChange(event.target.checked)}
-                                className="peer sr-only"
-                            />
-                            <span
-                                aria-hidden="true"
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--im-menu-action,#f14400)] ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)]" : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-surface,#fff)]"}`}
-                            >
-                                {isPickup && <FontAwesomeIcon icon={icons.faCheck} className="text-[11px] text-white" />}
-                            </span>
-                            <span className="flex min-w-0 flex-col">
-                                <span className="font-semibold text-md 2xl:text-lg">Retirar no balcão</span>
-                                {pickupAddress && (
-                                    <span className="mt-1 text-sm text-[var(--im-menu-muted,#6b7280)] 2xl:text-base">{pickupAddress}</span>
-                                )}
-                            </span>
-                        </label>
+                    {showPickupOption && (
+                        <PickupOption address={pickupAddress} checked={isPickup} onChange={handlePickupChange} />
                     )}
 
                     {missingDeliveryOrigin && (
@@ -1024,9 +1011,9 @@ export default function CartModal({
                     {!deliveryDisabled && (
                     <fieldset
                         disabled={isPickup || missingDeliveryOrigin}
-                        className={`transition-opacity ${isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}`}
+                        className={`motion-safe:transition-opacity ${isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}`}
                     >
-                        <CheckoutDeliveryFields delivery={deliveryAddress} />
+                        <CheckoutDeliveryFields delivery={deliveryAddress} warningAfterFields={showPickupOption} />
                     </fieldset>
                     )}
 
