@@ -2,14 +2,13 @@ import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 
-export default function GalleryArrow({ direction, label, disabled, onClick }: {
+export default function GalleryArrow({ direction, label, disabled, onClick, position = direction === -1 ? "left-3" : "right-3" }: {
     direction: -1 | 1;
     label: string;
     disabled: boolean;
     onClick: () => void;
+    position?: string;
 }) {
-    const position = direction === -1 ? "left-3" : "right-3";
-
     return (
         <button
             type="button"
