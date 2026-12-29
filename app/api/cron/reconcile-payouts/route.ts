@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { query } from "@/lib/database/sql";
 import { sendNtfyNotification } from "@/lib/services/ntfy";
-import { alarmUnnotifiedPayoutFailures } from "@/lib/services/payoutNotifications";
 import { getPayoutCutoffAt, hasDuePayouts, reconcileProcessingPayouts } from "@/lib/services/payouts";
 
 export const runtime = "nodejs";
@@ -21,35 +20,40 @@ async function checkDailyPayout(now = new Date()): Promise<void> {
     // Match the existing VPS schedule: daily payout 14:30 UTC, reconciliation 15:05 UTC.
     if (now < new Date(`${day}T15:05:00Z`)) return;
 
-    const { rows } = await query<{ status: string; failed_count: number; error_message: string | null; has_pending_payouts: boolean; failed_payout_ids: string[] }>(
-        `SELECT run.status, run.failed_count, run.error_message,
-                EXISTS (SELECT 1 FROM public.payouts p
-                        WHERE p.automation_run_id = run.id
-                          AND p.status = 'pending'
-                          AND p.order_count > 0 AND p.amount_cents > 0) AS has_pending_payouts,
-                ARRAY(SELECT p.id FROM public.payouts p
-                      WHERE p.automation_run_id = run.id
-                        AND p.status IN ('failed', 'cancelled')
-                        AND p.order_count > 0 AND p.amount_cents > 0) AS failed_payout_ids
-         FROM public.payout_automation_runs run WHERE run.run_date = $1`,
+    const { rows } = await query<{
+        status: string;
+        error_message: string | null;
+        processing: number;
+        failed: number;
+        cancelled: number;
+        pending: number;
+    }>(
+        `SELECT run.status, run.error_message,
+                COUNT(*) FILTER (WHERE p.status = 'processing')::int AS processing,
+                COUNT(*) FILTER (WHERE p.status = 'failed')::int AS failed,
+                COUNT(*) FILTER (WHERE p.status = 'cancelled')::int AS cancelled,
+                COUNT(*) FILTER (WHERE p.status = 'pending')::int AS pending
+         FROM public.payout_automation_runs run
+         LEFT JOIN public.payouts p ON p.automation_run_id = run.id
+              AND p.order_count > 0 AND p.amount_cents > 0
+         WHERE run.run_date = $1
+         GROUP BY run.id, run.status, run.error_message`,
         [day]
     );
     const run = rows[0];
     let reason: string;
-    if (!run) {
-        reason = "O repasse automático não foi executado e ainda há pagamentos elegíveis.";
+    // A restaurant notice does not settle a payout or replace the daily operator alarm.
+    if (run && run.processing + run.failed + run.cancelled + run.pending > 0) {
+        reason = `Em processamento: ${run.processing} · Falhas: ${run.failed} · Cancelados: ${run.cancelled} · Pendentes: ${run.pending}`;
+        if (run.error_message) reason += `\n${run.error_message}`;
     } else {
-        const incomplete = ["failed", "partial", "blocked", "running"].includes(run.status) ||
-            (run.status === "processing" && (Number(run.failed_count) > 0 || Boolean(run.error_message)));
-        if (!incomplete) return;
-        // Individual failures use the existing notice-aware alarm and incident key.
-        await alarmUnnotifiedPayoutFailures(run.failed_payout_ids);
-        reason = `Status: ${run.status}. ${run.error_message || "O repasse automático não foi concluído."}`;
+        if (run?.status === "completed") return;
+        const cutoff = getPayoutCutoffAt(new Date(`${day}T14:30:00Z`));
+        if (!(await hasDuePayouts(cutoff))) return;
+        reason = run
+            ? `Status: ${run.status}. ${run.error_message || "O repasse automático não foi concluído."}`
+            : "O repasse automático não foi executado e ainda há pagamentos elegíveis.";
     }
-
-    // Reserved failed payouts are handled above; only pending or unreserved payments need a run-level alarm.
-    const cutoff = getPayoutCutoffAt(new Date(`${day}T14:30:00Z`));
-    if (!run?.has_pending_payouts && !(await hasDuePayouts(cutoff))) return;
 
     await sendNtfyNotification({
         source: "cron/reconcile-payouts",
