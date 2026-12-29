@@ -848,7 +848,9 @@ function operationCopy(
       hideDetails: false,
     };
 
-  if (field === "name")
+  if (field === "name") {
+    if (op.entity === "items" && typeof previous === "string" && previous)
+      return { heading, summary: strong(previous), hideDetails: false };
     return {
       heading,
       summary: (
@@ -858,6 +860,7 @@ function operationCopy(
       ),
       hideDetails: true,
     };
+  }
   if (field === "price_cents")
     return {
       heading,
