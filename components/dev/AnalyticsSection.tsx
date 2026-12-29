@@ -9,12 +9,13 @@ import { MetricCard, MetricChart, ProductChurnCard, ProductOverviewSections } fr
 import { devJson } from "@/lib/dev/client";
 import { conversion, formatCurrencyFromCents, formatCount, formatAverage, formatRatio } from "@/lib/dev/dashboardFormat";
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
-import type { ProductOverview } from "@/lib/analytics/productOverview";
+import type { ProductChurn, ProductOverview } from "@/lib/analytics/productOverview";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 type Point = { label: string; value: number };
 type Analytics = {
     productOverview: ProductOverview;
+    plusChurn30d: { current: ProductChurn; previous: ProductChurn };
     traffic: { landing: number | null; blog: number | null; previousLanding: number | null };
     previousProductOverview?: ProductOverview;
     previousCards?: Analytics["cards"];
@@ -43,19 +44,20 @@ function AnalyticsSummary({ data }: { data: Analytics }) {
     const { landing, blog, previousLanding } = data.traffic;
 
     return <section aria-label="Resumo do período" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard inlineChange truncateTitle title="Tráfego"
+        <MetricCard inlineChange truncateTitle title="Tráfego iMenu"
             value={landing === null ? "—" : formatCount(landing)}
             description={`Visitantes únicos na LP · ${blog === null ? "—" : formatCount(blog)} no blog`}
             {...(landing === null ? {} : change(landing, previousLanding))}
             info="Visitantes únicos da página inicial e do blog no período, contados separadamente no PostHog." />
-        <MetricCard inlineChange truncateTitle title="Conversão"
+        <MetricCard inlineChange truncateTitle title="Conversão Ativo/Plus"
             value={rate === null ? "—" : formatRatio(rate)}
             description={`${formatCount(plus.buyers)} compras Plus · ${formatCount(imenu.buyers)} ativados`}
             {...(rate === null ? {} : change(rate, previousRate))}
             info="Primeiras compras confirmadas do iMenu Plus divididas pelas contas que registraram o primeiro pedido no mesmo período." />
         <MetricCard inlineChange truncateTitle title="Mensalidade"
             value={`${IA_PLUS_PRICE_LABEL}/m`} info="Mensalidade do iMenu Plus." />
-        <ProductChurnCard metric={plus} previous={previous?.ia_plus} paid />
+        <ProductChurnCard title="Churn Plus" periodLabel="Últimos 30 dias"
+            metric={data.plusChurn30d.current} previous={data.plusChurn30d.previous} paid />
     </section>;
 }
 

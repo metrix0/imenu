@@ -1,13 +1,15 @@
 export type ProductKey = "imenu" | "ia_plus" | "qr_code_mesa";
 export type ProductPageViews = Record<ProductKey, number | null>;
-export type ProductOverviewMetrics = {
+export type ProductChurn = {
+    churnedUsers: number;
+    churnBase: number;
+    churn: number | null;
+};
+export type ProductOverviewMetrics = ProductChurn & {
     pageViews: number | null;
     trafficSource: "pageviews" | "tab_opens" | "plus_exposures";
     buyers: number;
     conversion: number | null;
-    churnedUsers: number;
-    churnBase: number;
-    churn: number | null;
 };
 export type ProductOverview = Record<ProductKey, ProductOverviewMetrics>;
 export type AddonProductMetricsRow = {
@@ -90,6 +92,14 @@ function ratio(part: number, total: number | null): number | null {
     return total === null || total <= 0 ? null : Number(((part / total) * 100).toFixed(1));
 }
 
+function buildChurn(churnedUsers: number, churnBase: number): ProductChurn {
+    return { churnedUsers, churnBase, churn: ratio(churnedUsers, churnBase) };
+}
+
+export function buildAddonChurn(row?: AddonProductMetricsRow): ProductChurn {
+    return buildChurn(Number(row?.churned_users) || 0, Number(row?.churn_base) || 0);
+}
+
 export function buildProductOverview(
     pageViews: ProductPageViews,
     activatedUsers: number,
@@ -97,7 +107,7 @@ export function buildProductOverview(
     addons: AddonProductMetricsRow[],
     panelTabs?: { available: boolean; tabs: { tab: string; opens: number }[] }
 ): ProductOverview {
-    const metric = (key: ProductKey, buyers: number, count: number, base: number): ProductOverviewMetrics => {
+    const metric = (key: ProductKey, buyers: number, churn: ProductChurn): ProductOverviewMetrics => {
         const labels = key === "qr_code_mesa" ? ["Mesas"] : [];
         const opens = panelTabs?.available
             ? panelTabs.tabs.reduce((sum, tab) => sum + (labels.includes(tab.tab) ? tab.opens : 0), 0)
@@ -110,17 +120,15 @@ export function buildProductOverview(
             trafficSource: key === "ia_plus" ? "plus_exposures" : useTabOpens ? "tab_opens" : "pageviews",
             buyers,
             conversion: ratio(buyers, traffic),
-            churnedUsers: count,
-            churnBase: base,
-            churn: ratio(count, base),
+            ...churn,
         };
     };
     const addonMetric = (key: "ia_plus" | "qr_code_mesa") => {
         const row = addons.find((row) => row.product_key === key);
-        return metric(key, Number(row?.buyers) || 0, Number(row?.churned_users) || 0, Number(row?.churn_base) || 0);
+        return metric(key, Number(row?.buyers) || 0, buildAddonChurn(row));
     };
     return {
-        imenu: metric("imenu", activatedUsers, imenuChurn.count, imenuChurn.base),
+        imenu: metric("imenu", activatedUsers, buildChurn(imenuChurn.count, imenuChurn.base)),
         ia_plus: addonMetric("ia_plus"),
         qr_code_mesa: addonMetric("qr_code_mesa"),
     };

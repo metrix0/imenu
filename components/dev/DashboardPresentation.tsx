@@ -10,7 +10,7 @@ import { CHART_CATEGORY_AXIS, CHART_VALUE_AXIS, STANDARD_CHART_TOOLTIP, createBr
 import { Chart as ChartJS, Filler } from "chart.js";
 import { Line } from "react-chartjs-2";
 import type { ReactNode } from "react";
-import type { ProductOverview, ProductOverviewMetrics } from "@/lib/analytics/productOverview";
+import type { ProductChurn, ProductOverview } from "@/lib/analytics/productOverview";
 import { formatAverage, formatCount, formatCurrency, formatRatio, conversion } from "@/lib/dev/dashboardFormat";
 import InfoTooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -194,18 +194,23 @@ const difference = (current: number | null | undefined, previous: number | null 
     return { change: (current - previous) / previous * 100 };
 };
 
-export function ProductChurnCard({ metric, previous, paid = false }: {
-    metric: ProductOverviewMetrics;
-    previous?: ProductOverviewMetrics;
+export function ProductChurnCard({ metric, previous, paid = false, title = "Churn", periodLabel }: {
+    metric: ProductChurn;
+    previous?: ProductChurn;
     paid?: boolean;
+    title?: string;
+    periodLabel?: string;
 }) {
     const lost = formatCount(metric.churnedUsers);
     const retained = formatCount(metric.churnBase - metric.churnedUsers);
-    return <MetricCard inlineChange truncateTitle title="Churn"
+    const counts = paid
+        ? periodLabel
+            ? `${periodLabel} · ${lost} de ${formatCount(metric.churnBase)} pagantes`
+            : `${formatCount(metric.churnBase)} pagantes no início · ${lost} perdas`
+        : `${retained} ativos · ${lost} abandonados`;
+    return <MetricCard inlineChange truncateTitle title={title}
         value={metric.churn === null ? "—" : formatRatio(metric.churn)}
-        description={paid
-            ? `${formatCount(metric.churnBase)} pagantes no início · ${lost} perdas`
-            : `${retained} ativos · ${lost} abandonados`}
+        description={counts}
         {...(previous?.churn == null
             ? difference(metric.churnedUsers, previous?.churnedUsers)
             : difference(metric.churn, previous.churn, true))}
