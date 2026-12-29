@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
     ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
@@ -41,7 +41,7 @@ const FINAL_STEP = CHECKOUT_STEPS.length - 1;
 
 const PHONE_STEP = {
     title: "Onde receber os avisos?",
-    description: "Hoje, os avisos de repasses e de renovação do Plus vão para o WhatsApp da loja. Use seu número pessoal para que esses avisos não se percam entre os pedidos.",
+    description: "Os avisos importantes do iMenu vão para o WhatsApp da loja. Use seu número pessoal para não perder essas mensagens entre os pedidos.",
 };
 type Step = number | "phone";
 
@@ -183,13 +183,13 @@ type IMenuPlusSetupProps = {
 };
 
 export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, onLayoutChange }: IMenuPlusSetupProps) {
-    const [step, setStep] = useState<Step>(0);
+    const [{ step, reverse, animate }, setNavigation] = useState<{ step: Step; reverse: boolean; animate: boolean }>({
+        step: 0, reverse: false, animate: false,
+    });
     const [phone, setPhone] = useState("");
     const [phoneError, setPhoneError] = useState("");
     const [savingPhone, setSavingPhone] = useState(false);
     const [phoneUpdated, setPhoneUpdated] = useState(false);
-    const [reverse, setReverse] = useState(false);
-    const [animate, setAnimate] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [setup, setSetup] = useState<Setup | null>(null);
     const [loadError, setLoadError] = useState("");
@@ -203,6 +203,10 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
             if (!active) return;
             persisted.current = { ...data.values };
             setSetup(data);
+            if (data.sharedPhone) {
+                // The owner may have continued or gone back while settings were loading.
+                setNavigation(current => current.step === 0 ? current : { step: "phone", reverse: false, animate: false });
+            }
             if (!data.menuOrderingConfigured) {
                 delete persisted.current.menuOrdering;
                 save.schedule(data.values);
@@ -235,8 +239,12 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
         onSavingChange(saving);
     }, [onSavingChange, saving]);
 
+    useLayoutEffect(() => {
+        onLayoutChange(step === 1 ? "marketing" : step === 3 ? "personalize" : step === FINAL_STEP ? "explore" : "default");
+    }, [step, onLayoutChange]);
+
     useEffect(() => {
-        if (animate) heading.current?.focus({ preventScroll: true });
+        if (animate || step === "phone") heading.current?.focus({ preventScroll: true });
     }, [animate, step]);
 
     const steps: Step[] = CHECKOUT_STEPS.map((_, index) => index);
@@ -246,11 +254,8 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
         let next = steps[position + direction];
         // After saving, the numbers no longer match. Keep the original progress count.
         if (next === "phone" && phoneUpdated) next = steps[position + 2 * direction];
-        setReverse(direction < 0);
         setPhoneError("");
-        setAnimate(true);
-        onLayoutChange(next === 1 ? "marketing" : next === 3 ? "personalize" : next === FINAL_STEP ? "explore" : "default");
-        setStep(next);
+        setNavigation({ step: next, reverse: direction < 0, animate: true });
     };
     const scheduleSettings = (next: Setup) => {
         setSetup(next);
@@ -314,7 +319,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
     return (
         <div className="h-full min-h-0 overflow-hidden">
             <ModalFlowStep key={step} animate={animate} reverse={reverse}>
-                <div className={`min-h-0 flex-1 overflow-y-auto sm:px-8 ${step === 3 ? "px-4 pb-2 pt-6" : final ? "px-4 pb-4 pt-7 sm:pt-8" : "px-6 pb-5 pt-7 sm:pt-8"}`}>
+                <div className={`min-h-0 flex-1 overflow-y-auto sm:px-8 ${step === 1 ? "[scrollbar-gutter:stable]" : ""} ${step === 3 ? "px-4 pb-2 pt-6" : final ? "px-4 pb-4 pt-7 sm:pt-8" : "px-6 pb-5 pt-7 sm:pt-8"}`}>
                     <div className={step === 0 ? "flex min-h-full flex-col justify-center text-center" : "relative"}>
                         {step === 0 && (
                             <div className="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-brand/10">
@@ -461,7 +466,8 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             leftIcon={<ArrowLeft size={16} aria-hidden="true" />}>Voltar</Button>
                     )}
                     <Button type="button"
-                        disabled={(final && saving) || ((step === 0 || step === 1) && loading) || (step === "phone" && (savingPhone || digits.length !== 11))}
+                        disabled={(final && saving) || (step === 1 && loading) || (step === "phone" && (savingPhone || digits.length !== 11))}
+                        className={step === 1 ? "min-w-[188px]" : undefined}
                         aria-busy={savingPhone}
                         rightIcon={final ? undefined : <ArrowRight size={16} aria-hidden="true" />}
                         onClick={advance}>
