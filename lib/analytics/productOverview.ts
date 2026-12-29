@@ -32,7 +32,9 @@ export const ADDON_PRODUCT_METRICS_CTE = `
                 END
             ) AS first_paid_at,
             CASE
-                -- Prepaid access is saved as canceled even while its paid validity remains.
+                -- Plus follows the same paid validity and card grace period as access checks.
+                WHEN addon.product_key = 'ia_plus' THEN public.imenu_plus_effective_end(addon)
+                -- Legacy prepaid QR access can be marked canceled during its paid validity.
                 WHEN addon.payment_provider = 'mercadopago' OR (
                     addon.payment_provider = 'payzu'
                     AND UPPER(addon.payzu_payment_method) = 'PIX'

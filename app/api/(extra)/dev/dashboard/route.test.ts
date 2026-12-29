@@ -33,7 +33,7 @@ beforeEach(() => {
         if (sql.includes("WITH paid_addons AS")) return { rows: [{ product_key: "ia_plus", buyers: 1, churn_base: 2, churned_users: 1 }] };
         return { rows: [] };
     });
-    (loadPostHogMetrics as jest.Mock).mockResolvedValue({ available: true, productPageViews: { imenu: 20, ia_plus: 10, qr_code_mesa: null }, landingViews: 20, registerClicks: 4 });
+    (loadPostHogMetrics as jest.Mock).mockResolvedValue({ available: true, productPageViews: { imenu: 20, ia_plus: 10, qr_code_mesa: null }, landingViews: 15, uniqueBlogViews: 8, registerClicks: 4 });
     (loadPostHogPanelTabUsage as jest.Mock).mockResolvedValue({ available: true, totalOpens: 0, tabs: [] });
     (loadPostHogConsumerMetrics as jest.Mock).mockResolvedValue({ available: false, menuViews: null, itemViews: null, addedToCart: null, averageCartCents: null, informationStarted: null, addressStarted: null, paymentStarted: null });
     (loadPostHogConsumerTimeline as jest.Mock).mockResolvedValue({ menuViews: [], cartAdds: [], averageCartCents: [] });
@@ -64,6 +64,7 @@ test("Analytics skips legacy-only queries, while preserving its displayed metric
     for (const key of ["activatedUsersPerDay", "activeUsers", "activeCustomerUsers", "moneyHandledCents", "onlineMoneyHandledCents"]) {
         expect(data.series[key]).toEqual(full.series[key]);
     }
+    expect(data.traffic).toEqual({ landing: 15, blog: 8, previousLanding: 15 });
     expect(data.previousProductOverview.ia_plus).toBeDefined();
     expect(data.acquisitions).toBeDefined();
     expect(data.consumerPipeline).toBeUndefined();

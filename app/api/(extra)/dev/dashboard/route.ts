@@ -702,6 +702,11 @@ export async function GET(request: Request) {
                     bucket: range === "90d" ? "week" : "day",
                 },
                 acquisitions,
+                traffic: {
+                    landing: postHog.landingViews,
+                    blog: postHog.uniqueBlogViews,
+                    previousLanding: previousMetrics?.[0].landingViews ?? null,
+                },
                 previousProductOverview,
                 previousCards,
                 cards,

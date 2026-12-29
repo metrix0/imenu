@@ -21,7 +21,7 @@ afterAll(() => {
 test.each([true, false])("Plus counts the sales modal and only uses historical pageviews before the cutover (rolling=%s)", async rolling => {
     const request = jest.fn(async (_url: string, _options: RequestInit) => ({
         ok: true,
-        json: async () => ({ results: [[0, 0, 0, 0, 0, 0, 42, 0, 0]] }),
+        json: async () => ({ results: [[0, 0, 0, 100, 0, 0, 42, 0, 0, 25]] }),
     }));
     globalThis.fetch = request as unknown as typeof fetch;
 
@@ -31,6 +31,8 @@ test.each([true, false])("Plus counts the sales modal and only uses historical p
         rolling,
     );
     expect(result.productPageViews.ia_plus).toBe(42);
+    expect(result.blogViews).toBe(100);
+    expect(result.uniqueBlogViews).toBe(25);
 
     const options = request.mock.calls[0][1];
     const hogql = (JSON.parse(String(options.body)) as { query: { query: string } }).query.query;

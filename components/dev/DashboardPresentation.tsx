@@ -10,7 +10,7 @@ import { CHART_CATEGORY_AXIS, CHART_VALUE_AXIS, STANDARD_CHART_TOOLTIP, createBr
 import { Chart as ChartJS, Filler } from "chart.js";
 import { Line } from "react-chartjs-2";
 import type { ReactNode } from "react";
-import type { ProductOverview } from "@/lib/analytics/productOverview";
+import type { ProductOverview, ProductOverviewMetrics } from "@/lib/analytics/productOverview";
 import { formatAverage, formatCount, formatCurrency, formatRatio, conversion } from "@/lib/dev/dashboardFormat";
 import InfoTooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -186,6 +186,35 @@ export function qrTableStatusLabel(status: string): string {
     return status;
 }
 
+const difference = (current: number | null | undefined, previous: number | null | undefined, rate = false) => {
+    if (current == null || previous == null) return {};
+    if (previous === 0) return current === 0
+        ? { change: 0 }
+        : { change: current, changeLabel: rate ? `+${formatRatio(current)} pp` : `+${formatCount(current)}` };
+    return { change: (current - previous) / previous * 100 };
+};
+
+export function ProductChurnCard({ metric, previous, paid = false }: {
+    metric: ProductOverviewMetrics;
+    previous?: ProductOverviewMetrics;
+    paid?: boolean;
+}) {
+    const lost = formatCount(metric.churnedUsers);
+    const retained = formatCount(metric.churnBase - metric.churnedUsers);
+    return <MetricCard inlineChange truncateTitle title="Churn"
+        value={metric.churn === null ? "—" : formatRatio(metric.churn)}
+        description={paid
+            ? `${formatCount(metric.churnBase)} pagantes no início · ${lost} perdas`
+            : `${retained} ativos · ${lost} abandonados`}
+        {...(previous?.churn == null
+            ? difference(metric.churnedUsers, previous?.churnedUsers)
+            : difference(metric.churn, previous.churn, true))}
+        reverseChangeColors
+        info={paid
+            ? "Contas pagantes no início que ficaram sem acesso ao Plus até o fim do período, após a validade e eventual carência do cartão."
+            : "Contas com pedidos em 2 dias do último mês, mas sem pedidos há 14 dias."} />;
+}
+
 export type PlusExposureBreakdown = { exposures: number | null; sources: Record<string, number> | null };
 export function ProductOverviewSections({ metrics, previousMetrics, productsOnly, compact = false, plusExposureData }: { metrics: ProductOverview; previousMetrics?: ProductOverview; productsOnly?: (keyof ProductOverview)[]; compact?: boolean; plusExposureData?: PlusExposureBreakdown | null }) {
     const products = [
@@ -193,13 +222,6 @@ export function ProductOverviewSections({ metrics, previousMetrics, productsOnly
         { key: "ia_plus", name: "iMenu Plus", paths: "Planos + Limite IA + Vendas IA + Marketing + Cadastro + Modal", price: "R$ 49,99/m", priceInfo: "Marketing, Assistente IA e Vendas IA.", },
         { key: "qr_code_mesa", name: "iMenu QR", paths: "/painel/mesas", price: "Grátis", priceInfo: "QR Code Mesa gratuito; pagamentos antigos são apenas históricos.", },
     ] as const;
-    const difference = (current: number | null | undefined, previous: number | null | undefined, rate = false) => {
-        if (current == null || previous == null) return {};
-        if (previous === 0) return current === 0
-            ? { change: 0 }
-            : { change: current, changeLabel: rate ? `+${formatRatio(current)} pp` : `+${formatCount(current)}` };
-        return { change: (current - previous) / previous * 100 };
-    };
     if (compact) return (
         <div className="grid gap-5">
             {products.filter(p => !productsOnly || productsOnly.includes(p.key)).map(product => {
@@ -241,16 +263,7 @@ export function ProductOverviewSections({ metrics, previousMetrics, productsOnly
                         <MetricCard inlineChange truncateTitle title="Mensalidade"
                             value={product.price === "-" ? "Gratuito" : product.price}
                             info={product.priceInfo} />
-                        <MetricCard inlineChange truncateTitle title="Churn"
-                            value={metric.churn === null ? "—" : formatRatio(metric.churn)}
-                            description={`${formatCount(Math.max(0, metric.churnBase - metric.churnedUsers))} ativos · ${formatCount(metric.churnedUsers)} abandonados`}
-                            {...(previous?.churn == null
-                                ? difference(metric.churnedUsers, previous?.churnedUsers)
-                                : difference(metric.churn, previous.churn, true))}
-                            reverseChangeColors
-                            info={product.key === "imenu"
-                                ? "Contas com pedidos em 2 dias do último mês, mas sem pedidos há 14 dias."
-                                : "Pagantes no início que perderam acesso ao Plus até o fim do período."} />
+                        <ProductChurnCard metric={metric} previous={previous} paid={product.key !== "imenu"} />
                     </div>
                 </section>;
             })}
@@ -291,7 +304,7 @@ export function ProductOverviewSections({ metrics, previousMetrics, productsOnly
                                 value={metric.churn === null ? "—" : formatRatio(metric.churn)}
                                 info={product.key === "imenu"
                                     ? `Pedidos · ${churned} ÷ ${base} × 100. Base: pelo menos 2 dias com pedidos concluídos nos últimos 30 dias; abandono: nenhum dia com pedido concluído nos últimos 14 dias.`
-                                    : `Pagamentos/add-ons · ${churned} ÷ ${base} × 100. Base: pagantes no início. Cartão: cancelamento/vencimento; Pix pré-pago: fim da validade.`}
+                                    : `Pagamentos/add-ons · ${churned} ÷ ${base} × 100. Base: pagantes no início. A perda de acesso ao Plus segue a validade do período pago e a carência aplicável.`}
                             />
                         </div>
                     </section>
