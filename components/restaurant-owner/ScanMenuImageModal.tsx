@@ -11,6 +11,7 @@ import {
     useState,
 } from "react";
 import { usePathname } from "next/navigation";
+import { clearGuestMenu, getBlockedMenuLinkProvider, type GuestDraft } from "@/lib/menu/guestMenuDraft";
 import Badge from "@/components/ui/Badge";
 import { PanelBackButton } from "@/components/ui/ModalCloseButton";
 import Button from "@/components/ui/Button";
@@ -114,28 +115,7 @@ const normalizeItemName = (name: string) =>
 const MAX_MENU_FILES = 8;
 const SLOW_SCAN_NOTICE_MS = 120_000;
 
-function getBlockedMenuLinkProvider(value: string): "iFood" | "Claude" | "ChatGPT" | "Google Maps" | null {
-    const url = value.trim();
-    if (!url) return null;
-
-    try {
-        const parsedUrl = new URL(/^https?:/i.test(url) ? url : `https://${url}`);
-        const hostname = parsedUrl.hostname.replace(/\.$/, "");
-        const matchesDomain = (domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
-        if (matchesDomain("ifood.com.br")) return "iFood";
-        if (hostname.startsWith("maps.google.") || hostname === "maps.app.goo.gl" ||
-            (hostname === "goo.gl" && /^\/maps(?:\/|$)/i.test(parsedUrl.pathname)) ||
-            (/^(?:www\.)?google\.(?:com(?:\.[a-z]{2})?|co\.[a-z]{2}|[a-z]{2,3})$/.test(hostname) &&
-                /^\/maps(?:\/|$)/i.test(parsedUrl.pathname))) return "Google Maps";
-        if (matchesDomain("claude.ai")) return "Claude";
-        if (matchesDomain("chatgpt.com") || matchesDomain("chat.openai.com")) return "ChatGPT";
-    } catch {
-        return null;
-    }
-    return null;
-}
-
-export type ScanMenuSource = { files?: File[]; menuUrl?: string };
+export type ScanMenuSource = { files?: File[]; menuUrl?: string; draft?: GuestDraft };
 
 function ReviewTextField({
     value,
@@ -254,6 +234,7 @@ function ScanModal({
     const previewUrlsRef = useRef<Set<string>>(new Set());
     const scanAttempt = useRef<ScanAttempt | null>(null);
     const initialSourceStarted = useRef(false);
+    const [readingDraft, setReadingDraft] = useState(Boolean(initialSource?.draft));
 
     const [uploads, setUploads] = useState<SelectedUpload[]>([]);
     const [menuUrl, setMenuUrl] = useState("");
@@ -676,7 +657,13 @@ function ScanModal({
         initialSourceStarted.current = true;
         let active = true;
         const start = async () => {
-            if (initialSource.menuUrl) {
+            if (initialSource.draft) {
+                // The owner access check above must finish before opening the draft for review.
+                const attempt: ScanAttempt = { id: crypto.randomUUID(), restaurantId, inputType: "files", stage: "review" };
+                scanAttempt.current = attempt;
+                await showScanResult(initialSource.draft, attempt);
+                setReadingDraft(false);
+            } else if (initialSource.menuUrl) {
                 setMenuUrl(initialSource.menuUrl);
                 setShowLinkField(true);
                 if (!getBlockedMenuLinkProvider(initialSource.menuUrl)) await runScan([], initialSource.menuUrl);
@@ -1005,6 +992,7 @@ function ScanModal({
             }
 
             if (scanAttempt.current !== attempt) return;
+            if (initialSource?.draft) clearGuestMenu();
             const firstCreatedItem = imported[0];
             if (firstCreatedItem) trackScanProgress(attempt, { event: "saved", itemId: firstCreatedItem.itemId });
             scanAttempt.current = null;
@@ -1090,7 +1078,7 @@ function ScanModal({
 
     return (
         <>
-            <Modal height={scanResult ? 700 : 420} className={scanResult ? "!overflow-hidden" : "!max-w-lg"} bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
+            <Modal height={scanResult ? 700 : 420} className={scanResult ? "!overflow-hidden" : "!max-w-lg"} bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined} open={open && ((access?.allowed === true && !readingDraft) || Boolean(accessError))} onClose={handleClose} showCloseButton>
                 <div className={`p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto ${scanResult ? "min-h-0 flex-1" : ""}`}>
                     {!access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
                     {accessError && <div className="space-y-4">

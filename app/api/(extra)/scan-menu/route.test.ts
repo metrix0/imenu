@@ -1261,3 +1261,58 @@ describe("interrupted scan retry drafts", () => {
         expect(mockOpenAiCreate).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("guest menu preview", () => {
+    function preview(body: FormData, ip: string) {
+        return POST(new Request(url, { method: "POST", body, headers: {
+            "x-imenu-scan": "preview", host: "example.test", origin: "https://example.test",
+            "x-real-ip": ip, "content-length": "2048",
+        } }));
+    }
+
+    it("reads an inline photo with no restaurant, media storage or writes", async () => {
+        const png = await sharp({ create: { width: 32, height: 32, channels: 3, background: "white" } }).png().toBuffer();
+        const body = new FormData();
+        body.append("files", new Blob([new Uint8Array(png)], { type: "image/png" }), "menu.png");
+        mockOpenAiCreate.mockResolvedValueOnce({ output_text: JSON.stringify({
+            items: [{ name: "Pastel", category_name: "Lanches", price_cents: 1500, image_path: "forbidden" }], categories: [],
+        }) });
+        const response = await preview(body, "photo");
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        const data = await response.json();
+        expect(data.items[0]).toMatchObject({ name: "Pastel", price_cents: 1500, image_path: null });
+        expect(data.items[0]).not.toHaveProperty("restaurant_id");
+        expect(data.categories).toEqual([{ name: "Lanches" }]);
+        expect(mockOpenAiCreate.mock.calls[0][0].input[1].content.at(-1).image_url).toMatch(/^data:image\/jpeg;base64,/);
+        expect(query).not.toHaveBeenCalled();
+        expect(importScannedMenuPhotos).not.toHaveBeenCalled();
+    });
+
+    it("reads a public menu through the existing reader, closes it and returns an empty-menu error", async () => {
+        const close = jest.fn();
+        (readPublicMenuLink as jest.Mock).mockResolvedValueOnce({ text: "Cardápio", close });
+        mockOpenAiCreate.mockResolvedValueOnce({ output_text: '{"items":[],"categories":[]}' });
+        const body = new FormData();
+        body.set("link", "https://example.test/menu");
+        expect((await preview(body, "link")).status).toBe(422);
+        expect(close).toHaveBeenCalled();
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    it("rejects owner inputs, broken PDFs, blocked links and excessive attempts before AI", async () => {
+        const body = new FormData();
+        body.set("restaurantId", restaurantId);
+        expect((await preview(body, "bad")).status).toBe(400);
+        body.delete("restaurantId");
+        body.set("files", new Blob(["bogus"]), "menu.pdf");
+        expect((await preview(body, "bad")).status).toBe(400);
+        body.delete("files");
+        body.set("link", "https://www.ifood.com.br/shop");
+        expect((await preview(body, "bad")).status).toBe(400);
+        expect((await preview(body, "bad")).status).toBe(429);
+        expect(mockOpenAiCreate).not.toHaveBeenCalled();
+        expect(readPublicMenuLink).not.toHaveBeenCalled();
+        expect(query).not.toHaveBeenCalled();
+    });
+});

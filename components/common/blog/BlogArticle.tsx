@@ -152,6 +152,8 @@ export default function BlogArticle({
             {signup.label}
         </FreeMenuSignupLink>
     );
+    // Keep the headline still when scanner validation expands the adjacent card.
+    const heroAlignment = article.slug === "criar-cardapio-com-ia" ? "items-start lg:[&>div:first-child]:pt-11" : "items-center";
     const relatedTool = RELATED_TOOL_BY_ARTICLE[article.slug];
     const usesQrCodeMesaHero = [
         "cardapio-digital-qr-code-restaurante",
@@ -212,7 +214,7 @@ export default function BlogArticle({
             />
 
             <header className="overflow-hidden border-b border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50/60">
-                <div className={`mx-auto grid max-w-6xl items-center px-6 md:grid-cols-[1.18fr_0.82fr] ${heroMedia ? "gap-6 py-7 md:gap-10 md:py-10" : "gap-10 py-14 md:py-20"}`}>
+                <div className={`mx-auto grid max-w-6xl ${heroAlignment} px-6 md:grid-cols-[1.18fr_0.82fr] ${heroMedia ? "gap-6 py-7 md:gap-10 md:py-10" : "gap-10 py-14 md:py-20"}`}>
                     <div className={heroMedia ? "min-w-0 max-md:[&>*+*]:mt-4 [&>h1]:text-balance" : signup ? "min-w-0 [&>h1]:text-balance" : "min-w-0"}>
                         <nav aria-label="Navegação estrutural" className="text-sm text-gray-500">
                             <Link href="/blog" className="hover:text-brand hover:underline">Blog</Link>
