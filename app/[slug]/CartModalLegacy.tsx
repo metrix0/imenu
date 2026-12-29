@@ -753,7 +753,7 @@ export default function CartModal({
                     >
 
                 <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 " inert={step !== "cart"}>
-                    <div className="flex items-center gap-3 mt-2 mb-4">
+                    <div className="flex items-center gap-3 mt-0.5 mb-4">
                         {restaurant?.logo_url && (
                             <Image
                                 src={restaurant.logo_url}
@@ -797,20 +797,20 @@ export default function CartModal({
                         return (
                         <div
                             key={it.id}
-                            className="flex items-start justify-between py-4 2xl:py-6 w-full"
+                            className="flex items-center justify-between py-3 2xl:py-6 w-full"
                         >
-                            <div className="flex items-start gap-3 2xl:gap-5">
+                            <div className="flex min-w-0 items-center gap-3 2xl:gap-5">
                                 <Image
                                     src={it.image || "/placeholders/item.png"}
                                     alt={it.name}
                                     width={80}
                                     height={80}
-                                    className="w-14 h-14 2xl:w-20 2xl:h-20 rounded-xl object-cover"
+                                    className="w-14 h-14 shrink-0 2xl:w-20 2xl:h-20 rounded-xl object-cover"
                                 />
-                                <div>
-                                    <RewardItemName name={it.name} isReward={it.is_reward} nameClassName={`font-semibold 2xl:text-lg leading-normal ${it.pizza ? "break-words" : "line-clamp-2"}`} />
+                                <div className="min-w-0 [overflow-wrap:anywhere]">
+                                    <RewardItemName name={it.name} isReward={it.is_reward} nameClassName={`font-semibold text-[15px] leading-5 2xl:text-lg ${it.pizza ? "block" : "line-clamp-2"}`} />
 
-                                    <p className="font-semibold 2xl:text-base sm:text-sm mt-0.5">
+                                    <p className="font-medium text-sm leading-5 2xl:text-base mt-[3px]">
                                         {freeItem ? <><span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">{discountedTotal === 0 ? "GRÁTIS" : formatPrice(discountedTotal)}</span> <span className="font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs">{formatPrice(it.unit_price_cents * it.qty)}</span></> : (it.promotion && it.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}>{formatPrice(promotionPrice(it) || it.unit_price_cents*it.qty)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(it.unit_price_cents*it.qty)}</span></>
                                             : formatPrice(it.unit_price_cents*it.qty)
                                         }
@@ -821,7 +821,7 @@ export default function CartModal({
                                     )}
 
                                     {(it.selectedSubitems?.length > 0 || it.observation) && (
-                                        <div className="text-sm text-[var(--im-menu-muted,#6b7280)] mt-2">
+                                        <div className="text-[13px] leading-[18px] 2xl:text-sm text-[var(--im-menu-muted,#6b7280)] mt-1">
                                             {it.selectedSubitems?.map((s) => (
                                                 <p key={s.subitemId}>+ {(s.quantity ?? 1) > 1 ? `${s.quantity}x ` : ""}{s.subitemName}</p>
                                             ))}
@@ -834,7 +834,8 @@ export default function CartModal({
                             </div>
 
                             <QuantityStepper
-                                className="ml-2 mt-[0.33rem]"
+                                compact
+                                className="ml-2"
                                 quantity={it.qty}
                                 removeOnDecrease={it.qty === 1}
                                 decreaseLabel={it.qty === 1 ? `Remover ${it.name}` : `Diminuir quantidade de ${it.name}`}
@@ -876,13 +877,13 @@ export default function CartModal({
                             )}
                         </CollapsibleContent>
                         <CollapsibleContent id={`${cartContentId}-add-items`} expanded={!showLoyaltyCard} className="motion-safe:[transition-duration:200ms,100ms]">
-                            <div aria-hidden="true" className={`pt-14 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
+                            <div aria-hidden="true" className={`pt-6 text-[14px] 2xl:text-lg ${upsells.length > 0 ? "pb-10 md:pb-7" : "pb-20"}`}>
                                 <div className="h-[1lh]" />
                             </div>
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="absolute inset-x-0 top-14 cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full"
+                                className="absolute inset-x-0 top-6 cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full"
                             >
                                 Adicionar mais itens
                             </button>

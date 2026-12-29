@@ -13,6 +13,7 @@ type QuantityStepperProps = {
     increaseLabel?: string;
     collapseAtZero?: boolean;
     removeOnDecrease?: boolean;
+    compact?: boolean;
     className?: string;
 };
 
@@ -28,25 +29,36 @@ export default function QuantityStepper({
     increaseLabel = "Aumentar quantidade",
     collapseAtZero,
     removeOnDecrease,
+    compact = false,
     className = "",
 }: QuantityStepperProps) {
     const collapsed = collapseAtZero && quantity === 0;
 
+    // Inset the compact border while keeping both buttons 44px square.
+    const isCompact = compact && !collapsed;
+    const buttonClass = isCompact
+        ? `${stepButtonClass} text-[13px] first:-ml-[5px] last:-mr-[5px]`
+        : stepButtonClass;
+    const size = collapsed ? "text-[15px] 2xl:text-lg" : isCompact
+        ? "h-9 min-w-24 rounded-[10px] text-sm"
+        : "min-w-28 rounded-xl text-[15px] 2xl:text-lg";
+    const frame = collapsed ? "" : "justify-between border border-[var(--im-menu-border,#e5e7eb)]";
+
     return (
-        <div className={`flex shrink-0 items-center text-[15px] 2xl:text-lg ${collapsed ? "" : "min-w-28 justify-between rounded-xl border border-[var(--im-menu-border,#e5e7eb)]"} ${className}`}>
+        <div className={`flex shrink-0 items-center ${size} ${frame} ${className}`}>
             {!collapsed && (
                 <>
-                    <button type="button" className={stepButtonClass} aria-label={decreaseLabel} disabled={decreaseDisabled} onClick={onDecrease}>
+                    <button type="button" className={buttonClass} aria-label={decreaseLabel} disabled={decreaseDisabled} onClick={onDecrease}>
                         <FontAwesomeIcon icon={removeOnDecrease ? icons.faTrash : icons.faMinus} />
                     </button>
-                    <span className="min-w-5 text-center tabular-nums">{quantity}</span>
+                    <span className={`text-center tabular-nums ${compact ? "min-w-4" : "min-w-5"}`}>{quantity}</span>
                 </>
             )}
             <button
                 type="button"
                 className={collapsed
                     ? "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-xs text-[var(--im-menu-muted,#6b7280)] disabled:cursor-default disabled:opacity-40 2xl:text-lg"
-                    : stepButtonClass}
+                    : buttonClass}
                 aria-label={increaseLabel}
                 disabled={increaseDisabled}
                 onClick={onIncrease}
