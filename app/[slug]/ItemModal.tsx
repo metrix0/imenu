@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import {formatPrice, formatPriceNoRS, promotionPrice} from "@/lib/utils/formatPrice";
 import ModalMobile from "@/components/ui/HybridModal";
+import { MenuModalButton } from "@/components/ui/ModalCloseButton";
 import Loader from "@/components/ui/Loader";
 import Tooltip from "@/components/ui/Tooltip";
 import QuantityStepper from "@/components/costumer/QuantityStepper";
@@ -626,15 +627,14 @@ export default function ItemModal({
             <div className="relative w-full h-[clamp(132px,100dvh_-_436px,260px)] max-md:[container:product-photo/size] md:h-auto md:aspect-square">
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
-                <button
-                    type="button"
-                    aria-label="Fechar item"
+                <MenuModalButton
+                    label="Fechar item"
                     onClick={closeWithAnimation}
-                    className="absolute z-40 left-4 2xl:text-xl 2xl:w-15 2xl:h-10 cursor-pointer top-6 w-10 h-10 bg-white/95 text-[#1d1d1d] shadow-sm rounded-full flex items-center justify-center"
+                    className="z-40 left-4 top-6 bg-white/95 text-[#1d1d1d] shadow-sm 2xl:text-xl"
                 >
                     <FontAwesomeIcon icon={icons.faChevronDown} className={"block md:!hidden"} />
                     <FontAwesomeIcon icon={icons.faTimes} className={"!hidden md:!block"} />
-                </button>
+                </MenuModalButton>
 
                 <div className="absolute left-4 bottom-4 [@container_product-photo_(height<260px)]:hidden bg-[var(--im-menu-surface,#fff)] shadow-md rounded-full px-3 2xl:px-5 pr-4 2xl:pr-8 py-2 2xl:py-2 flex items-center gap-2 leading-none">
                     {restaurant.logo_url && (

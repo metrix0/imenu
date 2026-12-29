@@ -29,6 +29,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress } from "@/components/costumer/CheckoutDeliveryFields";
 import Dropdown from "@/components/ui/Dropdown";
 import ModalMobile from "@/components/ui/HybridModal";
+import { MenuModalButton } from "@/components/ui/ModalCloseButton";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import WarningBox from "@/components/ui/WarningBox";
 import Toast from "@/components/ui/Toast";
@@ -767,39 +768,25 @@ export default function CartModal({
                 )}
                 
                 <div className="sticky top-[0.1%] z-60 flex items-center bg-[var(--im-menu-surface,#fff)] rounded-2xl justify-center pb-3 pt-4 2xl:pt-6 2xl:pb-6 pointer-events-none">
-                    <button
-                        aria-label={step === "cart" ? "Fechar sacola" : "Voltar"}
-                        className="md:hidden absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
+                    <MenuModalButton
+                        label={step === "cart" ? "Fechar sacola" : "Voltar"}
+                        className="left-1.5 text-sm md:hidden"
                         onClick={goBack}
                     >
-                        <FontAwesomeIcon
-                            icon={icons.faChevronDown}
-                            className={`md:!hidden duration-200 ${step === "cart" ? "rotate-0" : "rotate-90" }`}
-                        />
-                    </button>
-                    <button
-                        aria-label="Fechar sacola"
-                        className="hidden md:block absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
+                        <FontAwesomeIcon icon={icons.faChevronDown} className={`motion-safe:transition-transform motion-safe:duration-200 ${step === "cart" ? "" : "rotate-90"}`} />
+                    </MenuModalButton>
+                    <MenuModalButton
+                        label="Fechar sacola"
+                        className="right-2.5 max-md:hidden 2xl:right-5 text-[var(--im-menu-text-soft,#374151)] hover:text-[var(--im-menu-text,#030712)]"
                         onClick={onClose}
                     >
-                        <FontAwesomeIcon
-                            icon={icons.faTimes}
-                            className={`hidden md:block text-[var(--im-menu-text-soft,#374151)] hover:text-[var(--im-menu-text,#030712)] text-lg 2xl:text-xl duration-200`}
-                        />
-                    </button>
+                        <FontAwesomeIcon icon={icons.faTimes} className="text-lg 2xl:text-xl" />
+                    </MenuModalButton>
 
                     {step !== "cart" && (
-                        <button
-                            aria-label="Voltar"
-                            className="hidden md:block absolute left-8 text-xl pointer-events-auto cursor-pointer "
-                            onClick={goBack}
-
-                        >
-                        <FontAwesomeIcon
-                            icon={icons.faChevronDown}
-                            className={`md:block duration-200 rotate-90`}
-                        />
-                        </button>
+                        <MenuModalButton label="Voltar" className="left-5 text-xl max-md:hidden" onClick={goBack}>
+                            <FontAwesomeIcon icon={icons.faChevronDown} className="rotate-90" />
+                        </MenuModalButton>
                     )}
 
                     <h1 className="text-[17px] 2xl:text-lg font-semibold ">

@@ -8,3 +8,22 @@ export default function ModalCloseButton({ onClose }: { onClose: () => void }) {
         <PanelIcon icon={X} iconSize={18} aria-hidden="true" />
     </button>;
 }
+
+/** Storefront controls share a touch target while each dialog positions its own icons. */
+export function MenuModalButton({ label, onClick, className, children }: {
+    label: string;
+    onClick: () => void;
+    className: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <button
+            type="button"
+            aria-label={label}
+            onClick={onClick}
+            className={`absolute grid size-11 cursor-pointer place-items-center rounded-full pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2 ${className}`}
+        >
+            {children}
+        </button>
+    );
+}

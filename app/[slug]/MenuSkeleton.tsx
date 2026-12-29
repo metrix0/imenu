@@ -7,7 +7,7 @@ export default function MenuSkeleton() {
             {/* ============================
                 BANNER
             ============================ */}
-            <div className="relative w-full h-[21vh] overflow-hidden">
+            <div className="relative w-full h-[max(110px,17.8vh)] md:h-[max(110px,16vh)] overflow-hidden">
                 <div className="w-full h-full bg-[var(--im-menu-raised,#e5e7eb)]" />
             </div>
 

@@ -14,6 +14,9 @@ import Button from "@/components/ui/Button"; // Reutilizando seu botão
 import Modal from "@/components/ui/Modal";
 import { ZoomOut as LucideZoomOut, ZoomIn as LucideZoomIn, Check as LucideCheck, Pencil as LucidePencil, Store as LucideStore } from "lucide-react"; // Reutilizando seu modal
 
+const coverWidth = 1920;
+const coverHeight = 384;
+
 interface StoreVisualsProps {
     restaurantId: string;
     logoUrl: string | null;
@@ -122,7 +125,7 @@ export default function StoreVisuals({
                                 image={cropImage}
                                 crop={crop}
                                 zoom={zoom}
-                                aspect={cropType === "logo" ? 1 / 1 : 4 / 1} // 1:1 para Logo, 4:1 para Banner
+                                aspect={cropType === "logo" ? 1 : coverWidth / coverHeight}
                                 onCropChange={setCrop}
                                 onCropComplete={onCropComplete}
                                 onZoomChange={setZoom}
@@ -192,7 +195,7 @@ export default function StoreVisuals({
                 
                 {/* Dica de Resolução Banner */}
                 <div className="absolute top-3 right-3 rounded bg-black/60 px-2 py-1 text-xs panel-type-xs text-white pointer-events-none">
-                    Recomendado: 1920x480px
+                    Recomendado: {coverWidth} × {coverHeight} px
                 </div>
             </div>
 

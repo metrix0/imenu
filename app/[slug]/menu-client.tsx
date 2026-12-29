@@ -35,7 +35,7 @@ import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import type { LoyaltyOffer } from "@/lib/types/types";
 import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import PromotionBanner from "@/components/costumer/PromotionBanner";
-import { evaluateAutomaticPromotions, parseAutomaticPromotions, promotionAvailable, promotionCartSubtotal } from "@/lib/promotions/automatic";
+import { evaluateAutomaticPromotions, FREE_DELIVERY_BENEFIT_LABEL, parseAutomaticPromotions, promotionAvailable, promotionCartSubtotal } from "@/lib/promotions/automatic";
 import { parseNeighborhoodDeliveryRules } from "@/lib/delivery/neighborhood";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
@@ -79,12 +79,11 @@ function formatStoreWhatsapp(value: unknown) {
 function formatStoreReopening(opening: Date, now: Date): string {
     const days = Math.round((Date.parse(getOrderScheduleDate(opening)) - Date.parse(getOrderScheduleDate(now))) / 86_400_000);
     const time = opening.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-    if (days === 0) return `Abre hoje às ${time}`;
+    if (days === 0) return `Abre às ${time}`;
     if (days === 1) return `Abre amanhã às ${time}`;
     if (days >= 7) return `Abre em ${formatVacationDate(getOrderScheduleDate(opening))} às ${time}`;
     const weekday = opening.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long" });
-    const preposition = weekday === "sábado" || weekday === "domingo" ? "no" : "na";
-    return `Abre ${preposition} ${weekday} às ${time}`;
+    return `Abre ${weekday.replace(/-feira$/, "")} às ${time}`;
 }
 
 // Runs with the server HTML, before the menu's React handlers are attached.
@@ -373,10 +372,15 @@ export default function MenuClientPage({
         : allowedServicePercentage ? requestedServicePercentage : serviceSettings.defaultPercentage;
     const deliveryCents = isTableOrder || promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0;
     const serviceCoupon = isTableOrder || (promotionIsPickup && coupon_type === "delivery") ? 0 : Number(coupon_discount_cents) || 0;
+    const deliveryDiscount = promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0;
+    const freeDelivery = !readOnly && !isTableOrder && !promotionIsPickup && promotionCart.length > 0 && (
+        Boolean(promotionResult?.promotion?.benefits.some(b => b.label === FREE_DELIVERY_BENEFIT_LABEL)) ||
+        (deliveryCents > 0 && deliveryDiscount >= deliveryCents)
+    );
     const serviceBase = serviceFeeBaseCents(
         promotionResult?.total_cents ?? promotionCartSubtotal(promotionCart) + deliveryCents - serviceCoupon,
         deliveryCents,
-        promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0,
+        deliveryDiscount,
     );
     const serviceAmount = serviceFeeCents(serviceBase, servicePercentage);
     const visiblePromotions = automaticPromotions.filter(p => p.show_on_menu &&
@@ -703,15 +707,6 @@ export default function MenuClientPage({
         setActiveTab(firstCategory);
         scrollToMenuStart();
     }, [mobileQuery, firstCategory, scrollToMenuStart]);
-    const taxText = () => {
-        if (!deliveryTax) return null;
-
-        if(deliveryTax.lowest === deliveryTax.highest){
-            return `R$ ${formatPriceNoRS(deliveryTax.lowest)}`
-        }
-        return `R$ ${formatPriceNoRS(deliveryTax.lowest)}-${formatPriceNoRS(deliveryTax.highest )}`
-    }
-
     useEffect(() => {
         const hScroll = document.querySelector('.scroll-wrapper');
         if (!hScroll) return;
@@ -739,6 +734,11 @@ export default function MenuClientPage({
 
         return { lowest, highest };
     })();
+
+    const feeText = !deliveryTax ? null : deliveryTax.lowest === deliveryTax.highest
+        ? formatPrice(deliveryTax.lowest)
+        : `R$ ${formatPriceNoRS(deliveryTax.lowest)}–${formatPriceNoRS(deliveryTax.highest)}`;
+    const originalFee = deliveryCents > 0 ? formatPrice(deliveryCents) : feeText;
 
     const deliveryTime = (() => {
         const times = deliveryRules
@@ -944,7 +944,9 @@ export default function MenuClientPage({
         }
     }
 
-    const showClosedStatus = !readOnly && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
+    const closed = !isRestaurantOpen || closedForToday;
+    const showClosedStatus = !readOnly && (onVacation || (restaurant.preorder_only !== true && closed));
+    const reopening = nextStoreOpening ? formatStoreReopening(nextStoreOpening, now) : null;
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : onVacation
         ? (canScheduleFuture ? "Agende seu pedido para quando voltarmos." : null)
@@ -958,7 +960,7 @@ export default function MenuClientPage({
                 ?
                 <div key={cat.id}>
 
-                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
+                    <h2 className={`text-lg leading-[1.3] 2xl:text-2xl font-semibold mb-2.5 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
@@ -985,7 +987,7 @@ export default function MenuClientPage({
                 :
                 <div key={cat.id}>
 
-                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
+                    <h2 className={`text-lg leading-[1.3] 2xl:text-2xl font-semibold mb-2.5 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
@@ -1041,7 +1043,7 @@ export default function MenuClientPage({
 
     return (
         <div className="imenu-menu-canvas min-h-screen bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)] pb-10">
-            <div className="relative w-full h-[21vh] overflow-hidden">
+            <div className="relative w-full h-[max(110px,17.8vh)] md:h-[max(110px,16vh)] overflow-hidden">
                 {restaurant.banner_url && (
                     <>
                         <Image
@@ -1093,10 +1095,11 @@ export default function MenuClientPage({
                     </div>
 
                     <p className="text-[var(--im-menu-muted,#4b5563)] text-sm 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
-                        {onVacation ? "Em férias" : (isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
+                        {onVacation ? "Em férias" : closed ? "Fechado" : "Aberto"}
+                        {showClosedStatus && !onVacation && reopening && ` • ${reopening}`}
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
-                        ) : restaurant.min_order_cents > 0 ? (
+                        ) : !closed && restaurant.min_order_cents > 0 ? (
                             <> • Min {formatPrice(restaurant.min_order_cents)}</>
                         ) : null}
                     </p>
@@ -1117,19 +1120,34 @@ export default function MenuClientPage({
                                     </>
                                 )}
                             </div>
-                        ) : (deliveryText() || taxText()) ? (
-                            <div className="flex items-center flex-wrap gap-2 text-sm 2xl:text-[1rem] font-medium">
-                                <span>Entrega</span>
-                                {deliveryText() && (
+                        ) : (deliveryText() || feeText) ? (
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm 2xl:text-[1rem] font-medium">
+                                {/* Reserve text widths so the fee stays put during the font swap. */}
+                                <span className="min-w-[3.8em]">Entrega</span>
+                                {deliveryTime && (
                                     <>
-                                        <span>•</span>
-                                        <span>{deliveryText()}</span>
+                                        <span className="w-[.36em] shrink-0 text-center">•</span>
+                                        <span className={`whitespace-nowrap tabular-nums ${deliveryTime.lowest === deliveryTime.highest ? "min-w-[3.4em]" : "min-w-[5em]"}`}>
+                                            {deliveryText()}
+                                        </span>
                                     </>
                                 )}
-                                {taxText() && (
+                                {feeText && (
                                     <>
-                                        <span>•</span>
-                                        <span className={"text-[var(--im-menu-success-text,#15803d)]"}>{taxText()}</span>
+                                        <span className="w-[.36em] shrink-0 text-center">•</span>
+                                        <span className="@container/fee grid min-w-0 flex-1 items-center text-[var(--im-menu-success-text,#15803d)]">
+                                            <span aria-hidden={freeDelivery} className={`col-start-1 row-start-1 motion-safe:transition-opacity motion-safe:duration-200 ${freeDelivery ? "opacity-0" : ""}`}>
+                                                {feeText}
+                                            </span>
+                                            <span aria-hidden={!freeDelivery} className={`col-start-1 row-start-1 flex items-center gap-1.5 whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 ${freeDelivery ? "" : "opacity-0"}`}>
+                                                {deliveryTax && deliveryTax.highest > 0 && (
+                                                    <del className={`hidden text-xs font-normal leading-none text-[var(--im-menu-muted,#6b7280)] ${originalFee && originalFee.length > 9 ? "@min-[11rem]/fee:inline" : "@min-[6.75rem]/fee:inline"}`}>
+                                                        {originalFee}
+                                                    </del>
+                                                )}
+                                                <span className="font-semibold">Grátis</span>
+                                            </span>
+                                        </span>
                                     </>
                                 )}
                             </div>
@@ -1145,7 +1163,7 @@ export default function MenuClientPage({
                 </div>
             </div>
             {!readOnly && !isTableOrder && (!promotionResult?.promotion || promotionResult.coupon_discount_cents > 0) && coupon_code && (
-            <div className={"mt-6 -mb-4 mx-5 flex md:hidden justify-center"}>
+            <div className={`mt-6 mx-5 flex md:hidden justify-center ${showClosedStatus || (!query && visiblePromotions.length > 0) ? "-mb-4" : ""}`}>
                     <div className="px-2.5 py-1.5 rounded-lg bg-[var(--im-menu-accent-soft,#f144001a)] text-[var(--im-menu-link,#f14400)] text-xs 2xl:text-sm font-normal">
                         <FontAwesomeIcon icon={icons.faTicket} /> CUPOM {coupon_code} APLICADO - <b>{couponLabel()}</b>
                     </div>
@@ -1164,9 +1182,6 @@ export default function MenuClientPage({
                                 ? `Voltaremos a atender em ${formatVacationDate(getOrderScheduleDate(vacationReturn))}.`
                                 : `Atendimento suspenso até ${formatVacationDate(vacation.endDate)}.`}</p>
                         )}
-                        {!onVacation && nextStoreOpening && (
-                            <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>
-                        )}
                         {!onVacation && !hasOpeningHours && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">Horário de funcionamento não informado.</p>
                         )}
@@ -1178,9 +1193,9 @@ export default function MenuClientPage({
             <div
                 inert={mobileSearchVisible}
                 className={`
-        top-7 right-5 absolute flex gap-4 md:hidden
+        top-7 right-5 max-[320px]:right-3 absolute flex gap-4 max-[340px]:gap-2 md:hidden
         transition-all duration-300 ease-out
-        ${restaurant.logo_url && !readOnly && !isTableOrder && loyaltyOffer ? "[@media(max-width:450px)_and_(max-height:700px)]:left-5 [@media(max-width:450px)_and_(max-height:700px)]:gap-2" : ""}
+        ${restaurant.logo_url && !readOnly && !isTableOrder && loyaltyOffer ? "[@media(max-width:450px)_and_(max-height:820px)]:left-5 [@media(max-width:450px)_and_(max-height:820px)]:gap-2" : ""}
         ${mobileSearchVisible
                     ? "opacity-0 translate-y-2 pointer-events-none"
                     : "opacity-100 translate-y-0"}
@@ -1189,7 +1204,7 @@ export default function MenuClientPage({
                 {!readOnly && !isTableOrder && loyaltyOffer && (
                     <button type="button" aria-label="Fidelidade"
                         onClick={() => openHistory("loyalty")}
-                        className={`cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center ${restaurant.logo_url ? "[@media(max-width:450px)_and_(max-height:700px)]:mr-auto" : ""}`}>
+                        className={`cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center ${restaurant.logo_url ? "[@media(max-width:450px)_and_(max-height:820px)]:mr-auto" : ""}`}>
                         <FontAwesomeIcon icon={faGift} />
                     </button>
                 )}
@@ -1276,7 +1291,7 @@ export default function MenuClientPage({
                 </div>
             )}
 
-            <div ref={menuCards} className={`mt-8 mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl space-y-10 pb-28 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
+            <div ref={menuCards} className={`mt-[18px] mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl space-y-10 pb-28 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
                 <div className="absolute top-0 right-0 hidden md:flex justify-end gap-2">
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
@@ -1480,7 +1495,7 @@ export default function MenuClientPage({
                 restaurant={restaurant}
                 now={now}
                 isOpen={isRestaurantOpen && !closedForToday}
-                nextOpening={nextStoreOpening ? formatStoreReopening(nextStoreOpening, now) : null}
+                nextOpening={reopening}
                 whatsapp={restaurantWhatsapp}
                 tableOrder={isTableOrder}
                 showOrders={!readOnly && !isTableOrder}
