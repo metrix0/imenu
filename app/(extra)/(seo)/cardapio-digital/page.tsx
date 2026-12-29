@@ -58,13 +58,13 @@ const comparisonRows = [
         price: "Sem mensalidade ou comissão por pedido. Pix Online opcional com taxa de 0,99%.",
     },
     {
-        name: "WhatsApp Business",
-        href: "/blog/como-vender-delivery-pelo-whatsapp",
-        // https://play.google.com/store/apps/details?id=com.whatsapp.w4b
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://whatsapp.com",
-        offer: "Catálogo grátis no app",
-        price: "Você confirma o pedido na conversa.",
-        features: "O cliente escolhe os itens no catálogo e envia o carrinho por mensagem.",
+        name: "Saipos",
+        href: "/saipos",
+        // https://saipos.com/planos-e-precos
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://saipos.com",
+        offer: "Sistema a partir de R$ 240,79/mês",
+        price: "Demonstração grátis. Preço do módulo sob consulta.",
+        features: "Cardápio por QR Code para consulta no Standard e pedidos na mesa no Premium.",
     },
     {
         name: "Goomer",
@@ -81,7 +81,7 @@ const comparisonRows = [
         // https://loja.consumer.com.br/home/comparemenudino
         logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://consumer.com.br",
         offer: "30 pedidos grátis por mês",
-        price: "Acima do limite, é preciso assinar um plano.",
+        price: "Depois, R$ 249,90/mês no Profissional.",
         features: "Cardápio MenuDino com link para WhatsApp e QR Code para consulta.",
     },
     {
@@ -117,17 +117,10 @@ const otherPlans = [
         offer: "Delivery por R$ 209,99/mês",
         price: "Plano para mesas a R$ 169,99/mês.",
     },
-    {
-        name: "Saipos",
-        href: "/saipos",
-        // https://saipos.com/planos-e-precos
-        offer: "A partir de R$ 240,79/mês",
-        price: "Valor do módulo de QR Code sob consulta.",
-    },
 ];
 
 const title = "5 Melhores Cardápios Digitais Grátis | iMenu";
-const description = "Compare preços e limites de 4 cardápios digitais grátis e um teste de 7 dias. Simule o custo mensal e crie seu cardápio para WhatsApp e QR Code.";
+const description = "Compare 3 planos grátis, o teste da Anota AI e a demonstração da Saipos. Simule o custo mensal e crie seu cardápio para WhatsApp e QR Code.";
 const url = "https://www.imenuapp.com.br/cardapio-digital";
 const image = "https://www.imenuapp.com.br/images/Top-5-Cardapios-Digitais.png";
 
@@ -164,7 +157,7 @@ export default function Page() {
 
             <FreeMenuHero
                 heading={<>5 Melhores Cardápios Digitais <span className="text-[#c43700]">Grátis</span></>}
-                description="Compare quatro planos grátis e um teste de 7 dias. No iMenu, importe seu cardápio com IA e receba pedidos ilimitados por link ou QR Code, sem mensalidade nem comissão por pedido."
+                description="Compare três planos grátis, o teste de 7 dias da Anota AI e a demonstração da Saipos. No iMenu, importe seu cardápio com IA e receba pedidos ilimitados por link ou QR Code, sem mensalidade nem comissão por pedido."
                 signupLabel="Criar meu cardápio grátis"
                 comparisonHref="#comparacao"
             />

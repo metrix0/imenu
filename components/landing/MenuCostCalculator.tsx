@@ -27,7 +27,7 @@ export default function MenuCostCalculator() {
                     </div>
                     <div role="status" aria-atomic="true" className="contents">
                         <ResultItem label="iMenu" value={valid ? formatCurrency(0) : "—"} description="Pedidos ilimitados" highlight />
-                        <ResultItem label="WhatsApp Business" value={valid ? formatCurrency(0) : "—"} description="Catálogo no app" />
+                        <ResultItem label="Saipos" value={valid ? formatCurrency(240.79) : "—"} description="Preço inicial do sistema" />
                         <ResultItem
                             label="Goomer"
                             value={valid ? formatCurrency(Math.min(goomerExtra, goomerBasic) / 100) : "—"}
@@ -35,7 +35,7 @@ export default function MenuCostCalculator() {
                         />
                         <ResultItem
                             label="MenuDino"
-                            value={!valid ? "—" : orders <= 30 ? formatCurrency(0) : "Plano pago"}
+                            value={valid ? formatCurrency(orders <= 30 ? 0 : 249.90) : "—"}
                             description="Até 30 pedidos grátis"
                         />
                         <ResultItem label="Anota AI" value={valid ? formatCurrency(anota / 100) : "—"} description="Mensalidade após o teste" />
