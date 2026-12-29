@@ -353,9 +353,9 @@
     .fitTable.plusAdoptionTable :global(table) { table-layout: fixed; }
     .fitTable.plusAdoptionTable :global(th:nth-child(1)) { width: 31%; }
     .fitTable.plusAdoptionTable :global(th:nth-child(2)) { width: 12%; }
-    .fitTable.plusAdoptionTable :global(th:nth-child(3)) { width: 10%; }
-    .fitTable.plusAdoptionTable :global(th:nth-child(4)) { width: 17%; }
-    .fitTable.plusAdoptionTable :global(th:nth-child(5)) { width: 12%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(3)) { width: 17%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(4)) { width: 12%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(5)) { width: 10%; }
     .fitTable.plusAdoptionTable :global(th:nth-child(6)) { width: 18%; }
     .fitTable.plusAdoptionTable :global(:is(th, td)) { padding-inline: 10px; }
 }

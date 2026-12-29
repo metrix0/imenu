@@ -11,7 +11,8 @@ export type UsageRow = { id: string; name: string; activated_at: string | null; 
 const activeUsageSource = `
 WITH plus AS (
     SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
-        r.dark_menu_enabled, NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
+        r.dark_menu_enabled, r.onboarding_completed_at,
+        NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(NOW() - INTERVAL '30 days', COALESCE(a.activated_at, NOW() - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a
     JOIN public.restaurants r ON r.id = a.restaurant_id
@@ -100,7 +101,7 @@ ORDER BY p.restaurant_id
 `;
 }
 
-export const usageSql = buildPlusUsageSql();
+export const usageSql = buildPlusUsageSql(activeUsageSource, "p.onboarding_completed_at,");
 
 // The individual restaurant profile also includes the last confirmed paid period.
 const profileUsageSource = `

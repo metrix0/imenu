@@ -99,9 +99,9 @@ export default function PlusUsageSection() {
             columns={[
                 { key: "restaurant", label: "Restaurante", render: row => <span className="font-medium">{row.name}</span> },
                 { key: "usage", label: "Adoção", sortable: true, render: row => <PlusAdoptionBadge restaurant={row} /> },
-                { key: "features", label: "Recursos", render: row => row.used + " / " + row.total },
                 { key: "gmv", label: "GMV 30d", sortable: true, className: "whitespace-nowrap", render: row => formatCurrencyFromCents(row.gmvCents) },
-                { key: "activated", label: "Ativado há", className: "whitespace-nowrap", render: row => <span title={row.activatedAt ? formatDateTime(row.activatedAt) : undefined}>{formatCompactAge(row.activatedAt)}</span> },
+                { key: "activated", label: "Ativado há", className: "whitespace-nowrap", render: row => <span title={row.onboardingCompletedAt ? formatDateTime(row.onboardingCompletedAt) : undefined}>{formatCompactAge(row.onboardingCompletedAt)}</span> },
+                { key: "plus", label: "Plus há", className: "whitespace-nowrap", render: row => <span title={row.activatedAt ? formatDateTime(row.activatedAt) : undefined}>{formatCompactAge(row.activatedAt)}</span> },
                 { key: "blast", label: "Blast enviado", render: row => row.activationBlast ? <span title={formatDateTime(row.activationBlast.sentAt)}>{row.activationBlast.label}</span> : "—" },
             ]} />
         </div>

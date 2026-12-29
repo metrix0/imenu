@@ -16,12 +16,13 @@ export async function GET(request: Request) {
         if (restaurantId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(restaurantId)) {
             return NextResponse.json({ error: "Restaurante inválido." }, { status: 400 });
         }
-        const { rows } = await query<UsageRow>(restaurantId ? profileUsageSql : usageSql, [restaurantId ? [restaurantId] : null]);
+        const { rows } = await query<UsageRow & { onboarding_completed_at?: string | null }>(restaurantId ? profileUsageSql : usageSql, [restaurantId ? [restaurantId] : null]);
         const sentBlasts = await getSentPlusActivationBlasts(rows.map(row => row.id));
         return NextResponse.json({ restaurants: rows.map(row => ({
             id: row.id,
             name: row.name,
             activatedAt: row.activated_at,
+            onboardingCompletedAt: row.onboarding_completed_at ?? null,
             gmvCents: Number(row.gmv),
             previousGmvCents: Number(row.previous_gmv),
             activationBlast: sentBlasts.get(row.id) ?? null,
