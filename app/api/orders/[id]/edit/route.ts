@@ -1,6 +1,7 @@
 import { isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { getStaffRestaurant, assertStaffRestaurant, assertStaffTableOrder } from "@/lib/auth/staffAccess";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
+import { serviceFeeBaseCents, serviceFeeCents } from "@/lib/menu/serviceFee";
 import { NextResponse } from "next/server";
 import { withTransaction } from "@/lib/database/sql";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
@@ -166,7 +167,10 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
             });
             if (pricing.result.promotion) items = pricing.items;
             const finalSubtotal = pricing.result.promotion ? pricing.subtotal_cents : subtotal;
-            const finalTotal = pricing.result.promotion ? pricing.result.total_cents : subtotal + fee;
+            const totalBeforeService = pricing.result.promotion ? pricing.result.total_cents : subtotal + fee;
+            const servicePercentage = Number(current.service_fee_percentage) || 0;
+            const serviceFee = serviceFeeCents(serviceFeeBaseCents(totalBeforeService, fee, pricing.result.delivery_discount_cents ?? 0), servicePercentage);
+            const finalTotal = totalBeforeService + serviceFee;
             const expected = body.expected_promotion;
             if (!expected || Number(expected.total_cents) !== finalTotal ||
                 (expected.id || null) !== (pricing.result.promotion?.id || null)) {
@@ -208,12 +212,12 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
             const customerAddress = destination === "mesa" || destination === "balcao" || destination === "retirada"
                 ? null : typeof body.customer_address === "string" ? body.customer_address.trim() || null : null;
             await client.query(
-                "UPDATE orders SET customer_name = $1, customer_phone = $2, customer_address = $3, subtotal_cents = $4, delivery_cents = $5, total_cents = $6, coupon_discount_cents = $7, applied_promotion = $8::jsonb, is_delivery = $9, table_id = $10, table_name_snapshot = $11, payment_method = $12, updated_at = NOW() WHERE id = $13 AND restaurant_id = $14",
+                "UPDATE orders SET customer_name = $1, customer_phone = $2, customer_address = $3, subtotal_cents = $4, delivery_cents = $5, total_cents = $6, coupon_discount_cents = $7, applied_promotion = $8::jsonb, is_delivery = $9, table_id = $10, table_name_snapshot = $11, payment_method = $12, updated_at = NOW(), service_fee_cents = $15 WHERE id = $13 AND restaurant_id = $14",
                 [body.customer_name.trim() || null, destination === "mesa" ? null : customerPhone, customerAddress,
                     finalSubtotal, fee, finalTotal,
                     pricing.result.promotion ? pricing.result.discount_cents : null,
                     pricing.result.promotion ? JSON.stringify(pricing.result.promotion) : null,
-                    destination, table?.id || null, table?.name || null, paymentMethod, id, restaurantId]
+                    destination, table?.id || null, table?.name || null, paymentMethod, id, restaurantId, servicePercentage ? serviceFee : null]
             );
 
             await client.query("DELETE FROM order_items WHERE order_id = $1", [id]);

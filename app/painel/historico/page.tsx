@@ -251,7 +251,7 @@ export default function HistoricoPage() {
         try {
             let query = supabase
                 .from("orders")
-                .select("id, display_id, created_at, customer_name, customer_phone, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents, whatsapp_chat_id", { count: 'exact' })
+                .select("id, display_id, created_at, customer_name, customer_phone, customer_address, status, payment_method, pix_auto_refund_status, is_delivery, table_name_snapshot, total_cents, whatsapp_chat_id", { count: 'exact' })
                 .eq("restaurant_id", restId)
                 .neq("status", "pending_online_payment")
                 .order("created_at", { ascending: false })

@@ -1,15 +1,54 @@
-// Manual PDF receipts are deliberately independent of the automatic printer queue.
-export const RECEIPT_FIELDS = {
-    showCustomerName: "Nome do cliente", showCustomerPhone: "Telefone",
-    showAddress: "Endereço", showPayment: "Pagamento", showItemPrices: "Preços",
-    showTotals: "Totais",
+export const RECEIPT_SECTIONS = {
+    orderNumber: "Número do pedido",
+    customerName: "Nome do cliente",
+    customerPhone: "Telefone",
+    address: "Endereço",
+    items: "Itens",
+    totals: "Totais",
+    payment: "Pagamento",
+    footer: "Texto personalizado",
+    orderTime: "Horário do pedido",
 } as const;
-type Field = keyof typeof RECEIPT_FIELDS;
-type Size = "normal" | "large";
-type ExtendedSize = Size | "extra";
-export type MobilePrintSettings = Record<Field, boolean> & {
+export type ReceiptSection = keyof typeof RECEIPT_SECTIONS;
+export type ReceiptTextSize = "normal" | "large";
+export type ReceiptSize = ReceiptTextSize | "extra";
+type ReceiptLayout = {
+    sections: ReceiptSection[];
+    spacing: "compact" | "normal" | "spacious";
+    orderSize: ReceiptSize;
+    itemSize: ReceiptSize;
+    totalSize: ReceiptSize;
+    showOrderNumber: boolean;
+    showSubitems: boolean;
+    showObservations: boolean;
+    showFooter: boolean;
+    showOrderTime: boolean;
+};
+export type MobilePrintSettings = {
     enabled: boolean; paper: "58" | "80" | "a4"; title: string; footer: string;
-    textSize: Size;
+    textSize: ReceiptTextSize;
+    showCustomerName: boolean;
+    showCustomerPhone: boolean;
+    showAddress: boolean;
+    showItemPrices: boolean;
+    showTotals: boolean;
+    showPayment: boolean;
+    layout: ReceiptLayout;
+};
+// Saved browser snapshots from before the editor expansion have no layout.
+type ReceiptRenderSettings = Omit<MobilePrintSettings, "layout"> & { layout?: ReceiptLayout };
+const sectionOrder = Object.keys(RECEIPT_SECTIONS) as ReceiptSection[];
+const defaultLayout: ReceiptLayout = {
+    sections: sectionOrder,
+    spacing: "normal",
+    orderSize: "extra",
+    itemSize: "large",
+    totalSize: "extra",
+    showOrderNumber: true,
+    showSubitems: true,
+    showObservations: true,
+    showFooter: true,
+    showOrderTime: true,
 };
 export const DEFAULT_MOBILE_PRINT: MobilePrintSettings = {
     enabled: false, paper: "58", title: "COZINHA", footer: "",
@@ -17,19 +56,44 @@ export const DEFAULT_MOBILE_PRINT: MobilePrintSettings = {
     showCustomerName: true,
     showCustomerPhone: true, showAddress: true, showPayment: true, showItemPrices: true,
     showTotals: true,
+    layout: defaultLayout,
 };
+function settingRecord(raw: unknown): Record<string, unknown> {
+    return raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+}
+function receiptSize(value: unknown, fallback: ReceiptSize): ReceiptSize {
+    return value === "normal" || value === "large" || value === "extra" ? value : fallback;
+}
 export function parseMobilePrintSettings(raw: unknown): MobilePrintSettings {
-    const v = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-    const size = (value: unknown, fallback: Size): Size => value === "normal" || value === "large" ? value : fallback;
-    const result: MobilePrintSettings = {
+    const v = settingRecord(raw);
+    const layout = settingRecord(v.layout);
+    const configured = Array.isArray(layout.sections) ? layout.sections : [];
+    const sections = [...new Set(configured.filter((section): section is ReceiptSection => sectionOrder.includes(section)))];
+    return {
         ...DEFAULT_MOBILE_PRINT, enabled: v.enabled === true,
         paper: v.paper === "80" || v.paper === "a4" ? v.paper : "58",
         title: typeof v.title === "string" ? v.title.slice(0, 24) : "COZINHA",
         footer: typeof v.footer === "string" ? v.footer.slice(0, 120) : "",
-        textSize: size(v.textSize, "normal"),
+        textSize: v.textSize === "large" ? "large" : "normal",
+        showCustomerName: v.showCustomerName !== false,
+        showCustomerPhone: v.showCustomerPhone !== false,
+        showAddress: v.showAddress !== false,
+        showItemPrices: v.showItemPrices !== false,
+        showTotals: v.showTotals !== false,
+        showPayment: v.showPayment !== false,
+        layout: {
+            sections: [...sections, ...sectionOrder.filter(section => !sections.includes(section))],
+            spacing: layout.spacing === "compact" || layout.spacing === "spacious" ? layout.spacing : "normal",
+            orderSize: receiptSize(layout.orderSize, defaultLayout.orderSize),
+            itemSize: receiptSize(layout.itemSize, defaultLayout.itemSize),
+            totalSize: receiptSize(layout.totalSize, defaultLayout.totalSize),
+            showOrderNumber: layout.showOrderNumber !== false,
+            showSubitems: layout.showSubitems !== false,
+            showObservations: layout.showObservations !== false,
+            showFooter: layout.showFooter !== false,
+            showOrderTime: layout.showOrderTime !== false,
+        },
     };
-    for (const field of Object.keys(RECEIPT_FIELDS) as Field[]) result[field] = v[field] !== false;
-    return result;
 }
 type Cents = number | string | null;
 export type ReceiptData = {
@@ -37,7 +101,7 @@ export type ReceiptData = {
         display_id: number | string | null; created_at: string; scheduled_for?: string | null;
         customer_name?: string | null; customer_phone?: string | null; customer_address?: string | null;
         payment_method?: string | null; is_delivery?: string | null; table_name_snapshot?: string | null;
-        subtotal_cents: Cents; delivery_cents: Cents; coupon_discount_cents?: Cents; total_cents: Cents;
+        subtotal_cents: Cents; delivery_cents: Cents; coupon_discount_cents?: Cents; service_fee_cents?: Cents; total_cents: Cents;
     };
     items: { id: string; name: string; quantity: number; observation?: string | null; price_cents: Cents; total_cents: Cents }[];
     subitems: { order_item_id: string; name: string; quantity: number; price_cents: Cents }[];
@@ -76,20 +140,21 @@ function paymentLabel(method: string) {
     return labels[method] || method;
 }
 // Courier/WinAnsi provides predictable character widths and Portuguese accents without a new dependency.
-export function layoutMobileReceipt(data: ReceiptData, settings: MobilePrintSettings) {
+export function layoutMobileReceipt(data: ReceiptData, settings: ReceiptRenderSettings) {
+    const { layout = defaultLayout } = settings;
     const width = settings.paper === "a4" ? 595.28 : settings.paper === "80" ? 226.77 : 164.41;
     const margin = settings.paper === "a4" ? 42 : 9;
     const available = width - margin * 2;
     const base = (settings.paper === "a4" ? 11 : 7.5) * (settings.textSize === "large" ? 1.2 : 1);
-    const font = (size: ExtendedSize) => base * (size === "extra" ? 1.8 : size === "large" ? 1.35 : 1);
+    const font = (size: ReceiptSize) => base * (size === "extra" ? 1.8 : size === "large" ? 1.35 : 1);
+    const [lineSpacing, sectionSpacing] = { compact: [1.16, 0.45], normal: [1.32, 0.75], spacious: [1.52, 1.15] }[layout.spacing];
     const columns = (size: number) => Math.max(1, Math.floor(available / (size * 0.6)));
     const lines: Line[] = [];
     const add = (text: unknown, size = font("normal"), bold = false, align: Line["align"] = "left") => {
-        for (const line of wrap(printable(text), columns(size))) lines.push({ text: line, size, bold, align, height: size * 1.32 });
+        for (const line of wrap(printable(text), columns(size))) lines.push({ text: line, size, bold, align, height: size * lineSpacing });
     };
     const gap = () => {
-        const height = base * 0.75;
-        if (height) lines.push({ text: "", size: base, bold: false, align: "left", height });
+        lines.push({ text: "", size: base, bold: false, align: "left", height: base * sectionSpacing });
     };
     const separator = () => { gap(); add("-".repeat(columns(base)), base); gap(); };
     const row = (left: string, right: string, size = font("normal"), bold = false) => {
@@ -97,7 +162,7 @@ export function layoutMobileReceipt(data: ReceiptData, settings: MobilePrintSett
         if (!b) { add(a, size, bold); return; }
         if (a.length + b.length + 1 <= count) {
             // Preserve alignment spaces directly rather than using the wrapping normalizer.
-            lines.push({ text: a + " ".repeat(count - a.length - b.length) + b, size, bold, align: "left", height: size * 1.32 });
+            lines.push({ text: a + " ".repeat(count - a.length - b.length) + b, size, bold, align: "left", height: size * lineSpacing });
         } else { add(a, size, bold); add(b, size, bold, "right"); }
     };
     const { order, items, subitems } = data;
@@ -105,46 +170,84 @@ export function layoutMobileReceipt(data: ReceiptData, settings: MobilePrintSett
     const table = destination === "mesa";
     const pickup = ["retirada", "pickup", "balcao", "balcão", "false", "0"].includes(destination);
     if (settings.title.trim()) { add(settings.title.trim(), base, true, "center"); gap(); }
-    add("PEDIDO #" + (order.display_id ?? "-"), font("extra"), true, "center");
-    const scheduled = dateLabel(order.scheduled_for);
-    if (scheduled && !table) {
-        separator(); add("AGENDADO", font("extra"), true, "center");
-        add((pickup ? "RETIRADA: " : "ENTREGA: ") + scheduled, base, true, "center"); separator();
-    }
-    if (table) { add("Tipo: Mesa"); add("Mesa: " + (order.table_name_snapshot || "Mesa")); }
-    else if (pickup) add("Tipo: Retirada");
-    if (settings.showCustomerName && order.customer_name) add(order.customer_name, font("large"), true);
-    if (settings.showCustomerPhone && !table) add(order.customer_phone);
-    if (settings.showAddress && !table && !pickup) add(order.customer_address);
-    separator();
-    const grouped = new Map<string, ReceiptData["subitems"]>();
-    for (const sub of subitems) { const group = grouped.get(sub.order_item_id) || []; group.push(sub); grouped.set(sub.order_item_id, group); }
-    for (const item of items) {
-        const qty = quantity(item.quantity);
-        const label = qty + "x " + item.name;
-        row(label, settings.showItemPrices ? money(numeric(item.total_cents, numeric(item.price_cents) * qty)) : "", font("large"), true);
-        for (const sub of grouped.get(item.id) || []) {
-            const qty = quantity(sub.quantity), price = numeric(sub.price_cents);
-            row("  " + qty + "x " + sub.name, settings.showItemPrices && price > 0 ? "+" + money(price * qty) : "");
-        }
-        if (item.observation) add("OBS: " + item.observation, font("normal"), true);
-    }
-    separator();
     const subtotal = numeric(order.subtotal_cents), delivery = pickup || table ? 0 : numeric(order.delivery_cents);
     const storedDiscount = numeric(order.coupon_discount_cents);
-    const discount = storedDiscount > 0 ? storedDiscount : Math.max(subtotal + delivery - numeric(order.total_cents), 0);
-    const total = numeric(order.total_cents, subtotal + delivery - discount);
-    if (settings.showTotals) {
-        row("Subtotal", money(subtotal));
-        if (delivery > 0) row("Entrega", money(delivery));
-        if (discount > 0) row("Desconto", "-" + money(discount));
-        gap();
-        const size = font("extra");
-        row("TOTAL", money(total), size === font("extra") && ("TOTAL".length + money(total).length + 1 > columns(size) || settings.paper === "58") ? font("large") : size, true);
-    }
-    if (settings.showPayment && !table && order.payment_method) row(paymentLabel(order.payment_method), money(total));
-    gap(); add(settings.footer, font("normal"), false, "center");
-    add(dateLabel(order.created_at), font("normal"), false, "center");
+    const service = numeric(order.service_fee_cents);
+    const discount = storedDiscount > 0 ? storedDiscount : Math.max(subtotal + delivery + service - numeric(order.total_cents), 0);
+    const total = numeric(order.total_cents, subtotal + delivery + service - discount);
+    const renderSection: Record<ReceiptSection, () => void> = {
+        orderNumber() {
+            if (layout.showOrderNumber) add("PEDIDO #" + (order.display_id ?? "-"), font(layout.orderSize), true, "center");
+            const scheduled = dateLabel(order.scheduled_for);
+            if (scheduled && !table) {
+                separator();
+                add("AGENDADO", font("extra"), true, "center");
+                add((pickup ? "RETIRADA: " : "ENTREGA: ") + scheduled, base, true, "center");
+                separator();
+            }
+            if (table) { add("Tipo: Mesa"); add("Mesa: " + (order.table_name_snapshot || "Mesa")); }
+            else if (pickup) add("Tipo: Retirada");
+        },
+        customerName() {
+            if (settings.showCustomerName) add(order.customer_name, font("large"), true);
+        },
+        customerPhone() {
+            if (settings.showCustomerPhone && !table) add(order.customer_phone);
+        },
+        address() {
+            if (settings.showAddress && !table && !pickup) add(order.customer_address);
+        },
+        items() {
+            if (!items.length) return;
+            if (lines.length) separator();
+            const grouped = new Map<string, ReceiptData["subitems"]>();
+            if (layout.showSubitems) {
+                for (const sub of subitems) {
+                    const group = grouped.get(sub.order_item_id) ?? [];
+                    group.push(sub);
+                    grouped.set(sub.order_item_id, group);
+                }
+            }
+            for (const item of items) {
+                const qty = quantity(item.quantity);
+                const price = settings.showItemPrices ? money(numeric(item.total_cents, numeric(item.price_cents) * qty)) : "";
+                row(qty + "x " + item.name, price, font(layout.itemSize), true);
+                for (const sub of grouped.get(item.id) ?? []) {
+                    const qty = quantity(sub.quantity), price = numeric(sub.price_cents);
+                    row(qty + "x " + sub.name, settings.showItemPrices && price > 0 ? "+" + money(price * qty) : "");
+                }
+                if (layout.showObservations && item.observation) add("OBS: " + item.observation, base, true);
+            }
+            separator();
+        },
+        totals() {
+            if (!settings.showTotals) return;
+            row("Subtotal", money(subtotal));
+            if (delivery > 0) row("Entrega", money(delivery));
+            if (discount > 0) row("Desconto", "-" + money(discount));
+            if (service > 0) row("Taxa de serviço", money(service));
+            gap();
+            const amount = money(total);
+            const size = font(layout.totalSize);
+            const fit = layout.totalSize === "extra" && "TOTAL".length + amount.length + 1 > columns(size)
+                ? font("large") : size;
+            row("TOTAL", amount, fit, true);
+        },
+        payment() {
+            if (settings.showPayment && !table && order.payment_method) {
+                row(paymentLabel(order.payment_method), money(total));
+            }
+        },
+        footer() {
+            if (!layout.showFooter || !settings.footer.trim()) return;
+            gap();
+            add(settings.footer, base, false, "center");
+        },
+        orderTime() {
+            if (layout.showOrderTime) add(dateLabel(order.created_at), base, false, "center");
+        },
+    };
+    for (const section of layout.sections) renderSection[section]();
     // Fixed A4 pages, or variable-height thermal pages with a bounded maximum for mobile PDF viewers.
     const maxHeight = settings.paper === "a4" ? 841.89 : 1800;
     const pages: { lines: Line[]; used: number }[] = [{ lines: [], used: 0 }];
@@ -168,7 +271,7 @@ export function layoutMobileReceipt(data: ReceiptData, settings: MobilePrintSett
     });
 }
 
-export function buildMobileReceiptPdf(data: ReceiptData, settings: MobilePrintSettings): Uint8Array<ArrayBuffer> {
+export function buildMobileReceiptPdf(data: ReceiptData, settings: ReceiptRenderSettings): Uint8Array<ArrayBuffer> {
     const pages = layoutMobileReceipt(data, settings);
     const objects: string[] = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -203,3 +306,16 @@ export const SAMPLE_RECEIPT: ReceiptData = {
     items: [{ id: "sample", name: "X-Burger", quantity: 2, price_cents: 1900, total_cents: 3800, observation: "Sem cebola" }],
     subitems: [{ order_item_id: "sample", name: "Bacon", quantity: 1, price_cents: 300 }],
 };
+
+const sampleOrder = SAMPLE_RECEIPT.order;
+export const RECEIPT_EXAMPLES = {
+    Entrega: SAMPLE_RECEIPT,
+    Retirada: {
+        ...SAMPLE_RECEIPT,
+        order: { ...sampleOrder, is_delivery: "retirada", scheduled_for: "2026-09-26T16:45:00Z", delivery_cents: 0, total_cents: sampleOrder.subtotal_cents },
+    },
+    Mesa: {
+        ...SAMPLE_RECEIPT,
+        order: { ...sampleOrder, is_delivery: "mesa", table_name_snapshot: "Mesa 5", delivery_cents: 0, total_cents: sampleOrder.subtotal_cents },
+    },
+} satisfies Record<string, ReceiptData>;

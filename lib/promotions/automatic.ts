@@ -52,10 +52,13 @@ export type AppliedPromotion = {
   benefits: { label: string; discount_cents: number }[];
 };
 
+export const FREE_DELIVERY_BENEFIT_LABEL = "Entrega grátis";
+
 export type PromotionResult = {
   promotion: AppliedPromotion | null;
   coupon_discount_cents: number;
   discount_cents: number;
+  delivery_discount_cents?: number;
   total_cents: number;
   free_items?: {
     cart_index: number;
@@ -291,6 +294,9 @@ export function evaluateAutomaticPromotions(
     promotion: null,
     coupon_discount_cents: coupon,
     discount_cents: coupon,
+    ...(input.coupon_type === "delivery" && coupon > 0
+      ? { delivery_discount_cents: Math.min(coupon, delivery) }
+      : {}),
     total_cents: Math.max(0, subtotal + delivery - coupon),
   };
   let bestValue = coupon;
@@ -457,7 +463,7 @@ export function evaluateAutomaticPromotions(
       if (benefit.type === "delivery") {
         value = remainingDelivery;
         remainingDelivery = 0;
-        label = "Entrega grátis";
+        label = FREE_DELIVERY_BENEFIT_LABEL;
       }
       if (benefit.type === "fixed") {
         value = Math.min(remainingSubtotal, benefit.cents);
@@ -506,6 +512,7 @@ export function evaluateAutomaticPromotions(
         },
         coupon_discount_cents: appliedCoupon,
         discount_cents: discount,
+        ...(remainingDelivery < delivery ? { delivery_discount_cents: delivery - remainingDelivery } : {}),
         total_cents: Math.max(0, subtotal + delivery - discount),
         ...(freeItems.length ? { free_items: freeItems } : {}),
         ...(freeProducts.length ? { free_products: freeProducts } : {}),

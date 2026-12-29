@@ -43,6 +43,7 @@ import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { applyMenuOrder, type MenuOrder } from "@/lib/menu/automaticOrder";
 import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
+import { readServiceFeeSettings, serviceFeeBaseCents, serviceFeeCents, serviceFeeChannel, type ServiceFeeChannel } from "@/lib/menu/serviceFee";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { useMenuBackNavigation } from "@/lib/menu/useMenuBackNavigation";
@@ -220,12 +221,25 @@ export default function MenuClientPage({
     const coupon_id = useCheckoutStore((s) => s.coupon_id);
     const coupon_discount_cents = useCheckoutStore((s) => s.coupon_discount_cents);
     const setField = useCheckoutStore((s) => s.setField);
+    const cartBarRef = useRef<HTMLDivElement>(null);
+    const [cartClosing, setCartClosing] = useState(false);
     const [cartOpen, setCartOpen] = useState(false);
+    const [serviceSelection, setServiceSelection] = useState<{ channel: ServiceFeeChannel; percentage: number } | null>(null);
     const cartStep = useCheckoutStore(s => s.step);
     const setCartStep = useCallback<React.Dispatch<React.SetStateAction<"cart" | "info" | "checkout">>>((next) => {
         const checkout = useCheckoutStore.getState();
         checkout.setStep(typeof next === "function" ? next(checkout.step) : next);
     }, []);
+    const closeCart = useCallback(() => {
+        setCartOpen(false);
+        setCartClosing(false);
+        setCartStep("cart");
+    }, [setCartStep]);
+    useEffect(() => {
+        if (!cartClosing) return;
+        const timeout = window.setTimeout(closeCart, 300);
+        return () => window.clearTimeout(timeout);
+    }, [cartClosing, closeCart]);
     const [cartBackLayers, setCartBackLayers] = useState<MenuBackLayer[]>([]);
     const [flavorSearch, setFlavorSearch] = useState(false);
     const [nextOpening, setNextOpening] = useState<Date | null>(null);
@@ -346,6 +360,24 @@ export default function MenuClientPage({
         pickup: promotionIsPickup,
         channel: isTableOrder ? "mesa" : "delivery", at: promotionDate,
     }) : undefined;
+    const serviceChannel = serviceFeeChannel(isTableOrder, promotionIsPickup);
+    const serviceSettings = readServiceFeeSettings(restaurant.service_fee_settings);
+    const serviceOptions = serviceSettings.channels.includes(serviceChannel) ? serviceSettings.percentages : [];
+    const serviceFeeRequired = serviceSettings.required && serviceOptions.length > 0;
+    const requestedServicePercentage = serviceSelection?.channel === serviceChannel ? serviceSelection.percentage : undefined;
+    const allowedServicePercentage = requestedServicePercentage !== undefined && (
+        serviceOptions.includes(requestedServicePercentage) || (requestedServicePercentage === 0 && !serviceFeeRequired)
+    );
+    const servicePercentage = serviceOptions.length === 0 ? 0
+        : allowedServicePercentage ? requestedServicePercentage : serviceSettings.defaultPercentage;
+    const deliveryCents = isTableOrder || promotionIsPickup ? 0 : Number(promotionDeliveryFee) || 0;
+    const serviceCoupon = isTableOrder || (promotionIsPickup && coupon_type === "delivery") ? 0 : Number(coupon_discount_cents) || 0;
+    const serviceBase = serviceFeeBaseCents(
+        promotionResult?.total_cents ?? promotionCartSubtotal(promotionCart) + deliveryCents - serviceCoupon,
+        deliveryCents,
+        promotionResult ? promotionResult.delivery_discount_cents ?? 0 : coupon_type === "delivery" ? serviceCoupon : 0,
+    );
+    const serviceAmount = serviceFeeCents(serviceBase, servicePercentage);
     const visiblePromotions = promotionNow ? automaticPromotions.filter(p => p.show_on_menu &&
         promotionAvailable(p, isTableOrder ? "mesa" : "delivery", promotionNow) &&
         [...p.rules, ...p.benefits].every(r =>
@@ -1083,10 +1115,7 @@ export default function MenuClientPage({
         if (flavorSearch) backLayers.push({ close: () => setFlavorSearch(false) });
     }
     if (!readOnly && canOrderFromMenu && cartOpen) {
-        backLayers.push({ close: () => {
-            setCartOpen(false);
-            setCartStep("cart");
-        } });
+        backLayers.push({ close: closeCart });
         if (cartStep !== "cart") backLayers.push({ close: () => setCartStep("cart") });
         if (cartStep === "checkout") backLayers.push({ close: () => setCartStep("info") });
     }
@@ -1116,14 +1145,14 @@ export default function MenuClientPage({
                 )}
             </div>
 
-            <div className="relative -mt-8 ">
+            <div className="relative -mt-8 md:[--menu-logo-size:5.75rem] 2xl:[--menu-logo-size:7.5rem]">
                 {restaurant.logo_url && (
                     <div className="absolute left-1/2 -translate-x-1/2 -top-10 md:-top-8 z-20">
                         <Image
                             src={restaurant.logo_url}
                             width={120}
                             height={120}
-                            className="h-[78px] w-[78px] md:w-23 md:h-23 2xl:h-30 2xl:w-30 rounded-full border-1 border-[var(--im-menu-border,#e5e7eb)] object-cover"
+                            className="h-[78px] w-[78px] md:size-(--menu-logo-size) rounded-full border-1 border-[var(--im-menu-border,#e5e7eb)] object-cover"
                             alt="Logo"
                         />
                     </div>
@@ -1143,8 +1172,8 @@ export default function MenuClientPage({
                     }}
                     className="bg-[var(--im-menu-surface,#fff)] mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl px-5 py-4 2xl:py-7 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] cursor-pointer"
                 >
-                    <div className={`flex items-center justify-between gap-4 ${restaurant.logo_url ? "mt-7 md:mt-12" : ""}`}>
-                        <h1 className="text-[1.2rem] 2xl:text-2xl font-semibold break-words min-w-0">
+                    <div className={`flex items-center justify-between gap-4 ${restaurant.logo_url ? "mt-7 md:mt-6" : ""}`}>
+                        <h1 className={`text-[1.2rem] 2xl:text-2xl font-semibold break-words min-w-0 ${restaurant.logo_url ? "md:max-w-[calc(50%-var(--menu-logo-size)/2-1rem)]" : ""}`}>
                             {restaurant.name}
                         </h1>
                         <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-sm text-[var(--im-menu-subtle,#9ca3af)] 2xl:text-base" />
@@ -1416,7 +1445,7 @@ export default function MenuClientPage({
                 <MenuVideoPreviews
                     menu={menuCards}
                     visibleItems={filteredItemsByCat}
-                    enabled={!openedItem && !cartOpen && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
+                    enabled={!openedItem && !cartOpen && !cartClosing && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
                 />
             </div>
 
@@ -1446,15 +1475,22 @@ export default function MenuClientPage({
 
             {!readOnly && canOrderFromMenu && (
                 <CartBar
+                    barRef={cartBarRef}
                     promotionResult={promotionResult}
+                    serviceFee={servicePercentage > 0 ? { percentage: servicePercentage, cents: serviceAmount } : undefined}
+                    serviceFeeRequired={serviceFeeRequired}
                     onOpenCartAction={() => {
                         if (!cartOpen) {
+                            setServiceSelection(null);
                             setCartOpen(true);
+                            setCartClosing(false);
+                            setCartStep("cart");
                         } else {setCartStep("info");
                         }
                     }}
                     cartOpen={cartOpen}
-                    setCartOpenAction={setCartOpen}
+                    cartClosing={cartClosing}
+                    onCloseCartAction={closeCart}
                     restaurant={restaurant}
                     deliveryCpfRequired={deliveryCpfRequired}
                     requiresSchedule={requiresSchedule}
@@ -1472,23 +1508,30 @@ export default function MenuClientPage({
             )}
 
 
-            {!readOnly && canOrderFromMenu && cartOpen && (
+            {!readOnly && canOrderFromMenu && (cartOpen || cartClosing) && (
                 <CartModal
+                    open={cartOpen}
+                    cartBarRef={cartBarRef}
                     catalogItemsByCategory={itemsByCategory}
                     requiresSchedule={requiresSchedule}
                     manuallyClosedToday={closedForToday}
                     promotionResult={promotionResult}
+                    serviceFeeOptions={serviceOptions}
+                    serviceFeePercentage={servicePercentage}
+                    serviceFeeBase={serviceBase}
+                    serviceFeeAmount={serviceAmount}
+                    serviceFeeRequired={serviceFeeRequired}
+                    onServiceFeeChange={percentage => setServiceSelection({ channel: serviceChannel, percentage })}
                     loyaltyOffer={loyaltyOffer}
                     onOpenLoyalty={() => {
-                        setCartOpen(false);
-                        setCartStep("cart");
+                        closeCart();
                         openHistory("loyalty");
                     }}
                     restaurant={restaurant}
                     deliveryCpfRequired={deliveryCpfRequired}
                     onClose={() => {
                         setCartOpen(false);
-                        setCartStep("cart");
+                        setCartClosing(true);
                     }}
                     step={cartStep}
                     setStep={setCartStep}
@@ -1502,8 +1545,7 @@ export default function MenuClientPage({
 
 
                     onSelectItem={(item: Item) => {
-                        setCartOpen(false);
-                        setCartStep("cart");
+                        closeCart();
                         handleItemClick(item);
                     }}
                 />
@@ -1545,10 +1587,10 @@ export default function MenuClientPage({
                 onClose={() => setRestaurantCartWarningVisible(false)}
                 height={0.30}
                 handle={true}
-                contentClassName="!overflow-y-hidden !pb-0"
-                className={"md:!py-4 md:!pb-6 2xl:!w-4xl 2xl:!max-w-4xl"}
+                contentClassName="!h-auto min-h-0 !pb-0"
+                className="flex !h-auto max-h-[90dvh] flex-col md:!py-4 md:!pb-6 2xl:!w-4xl 2xl:!max-w-4xl"
             >
-                <div className="text-center px-6 pt-2 2xl:px-12">
+                <div className="px-6 pt-2 text-center max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] 2xl:px-12">
                     <div className="text-[var(--im-menu-text,#1d1d1d)] text-md 2xl:text-xl font-medium mb-2 2xl:mb-4 mt-2">{pendingPixPayment ? "Seu pedido está quase pronto!" : "Pedido identificado."}</div>
 
                     <p className="text-[var(--im-menu-muted,#6b7280)] mb-4 2xl:mb-8 text-sm 2xl:text-lg">
@@ -1558,7 +1600,7 @@ export default function MenuClientPage({
                     </p>
 
                     <button
-                        className="bg-[var(--im-menu-action,#f14400)] cursor-pointer text-white w-full py-3 rounded-lg text-sm 2xl:text-lg mb-3"
+                        className="bg-[var(--im-menu-action,#f14400)] cursor-pointer text-white w-full py-3 rounded-lg text-sm 2xl:text-lg mb-2"
                         onClick={() => {
                             setRestaurantCartWarningVisible(false);
 
@@ -1580,12 +1622,13 @@ export default function MenuClientPage({
                         {pendingPixPayment ? "Finalizar pagamento" : "Ir ao pedido"}
                     </button>
 
-                    <p
-                        className="text-[var(--im-menu-link,#f14400)] text-sm mt-4 2xl:text-lg md:mt-0 cursor-pointer"
+                    <button
+                        type="button"
+                        className="mx-auto flex min-h-11 cursor-pointer items-center px-4 text-sm text-[var(--im-menu-link,#f14400)] 2xl:text-lg"
                         onClick={() => setRestaurantCartWarningVisible(false)}
                     >
                         {pendingPixPayment ? "Agora não" : "Não, obrigado"}
-                    </p>
+                    </button>
                 </div>
             </ModalMobile>
 

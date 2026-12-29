@@ -2,7 +2,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { getWhatsAppAiReply } from "@/lib/services/whatsappAi";
 import { getCrmReply } from "@/lib/services/crmAutomations";
-import { sendWahaText, sendWahaList, sendWahaPoll, startWahaTyping, stopWahaTyping, resolveWahaChatPhone } from "@/lib/services/wahaClient";
+import { sendWahaText, sendWahaList, sendWahaPoll, findWahaSentTextSince, startWahaTyping, stopWahaTyping, resolveWahaChatPhone, WahaPollVotesUnavailableError } from "@/lib/services/wahaClient";
 import { buildDeliveryDetails, DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getRestaurantTemplateData, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
 import { sendOwnerPush } from "@/lib/push/server";
 import { recordAiRequestFailure } from "@/lib/dev/health";
@@ -16,7 +16,18 @@ jest.mock("@/lib/services/crmAutomations", () => ({ getCrmReply: jest.fn() }));
 jest.mock("@/lib/services/whatsappNotification", () => ({ handleOrderNotificationReply: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/push/server", () => ({ sendOwnerPush: jest.fn() }));
 jest.mock("@/lib/dev/health", () => ({ recordAiRequestFailure: jest.fn().mockResolvedValue(undefined) }));
-jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), sendWahaList: jest.fn(), sendWahaPoll: jest.fn(), isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status, isWahaListRejected473: (error: { providerCode?: number }) => error?.providerCode === 473, startWahaTyping: jest.fn(), stopWahaTyping: jest.fn(), resolveWahaChatPhone: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({
+    WahaPollVotesUnavailableError: jest.requireActual("@/lib/services/wahaClient").WahaPollVotesUnavailableError,
+    sendWahaText: jest.fn(),
+    sendWahaList: jest.fn(),
+    sendWahaPoll: jest.fn(),
+    findWahaSentTextSince: jest.fn(),
+    isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status,
+    isWahaListRejected473: (error: { providerCode?: number }) => error?.providerCode === 473,
+    startWahaTyping: jest.fn(),
+    stopWahaTyping: jest.fn(),
+    resolveWahaChatPhone: jest.fn(),
+}));
 jest.mock("@/lib/services/whatsappMessageTemplates", () => {
     const actual = jest.requireActual("@/lib/services/whatsappMessageTemplates");
     return { ...actual, getRestaurantTemplateData: jest.fn().mockResolvedValue({ name: "Loja" }),
@@ -40,7 +51,10 @@ beforeEach(() => {
     (resolveWahaChatPhone as jest.Mock).mockResolvedValue("5511888888888");
     (sendWahaText as jest.Mock).mockResolvedValue({ id: "provider" });
     (sendWahaList as jest.Mock).mockResolvedValue({ id: "provider" });
-    (sendWahaPoll as jest.Mock).mockResolvedValue({ id: "poll-provider" });
+    jest.mocked(sendWahaPoll).mockImplementation(async (_session, _chat, _question, _options, beforeSend) => {
+        await beforeSend?.();
+        return { id: "poll-provider" };
+    });
     (startWahaTyping as jest.Mock).mockResolvedValue(undefined);
     (stopWahaTyping as jest.Mock).mockResolvedValue(undefined);
     (query as jest.Mock).mockImplementation(async (sql: string) => {
@@ -153,7 +167,8 @@ test.each([false, true])("records a poll fallback after confirmed 473 (welcome=%
     (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { status: 500, providerCode: 473 }));
     await processIncomingWhatsAppMessage(input);
     const [session, chatId, rows, options] = (sendWahaList as jest.Mock).mock.calls[0];
-    expect(sendWahaPoll).toHaveBeenCalledWith(session, chatId, options.description, rows.map((row: { title: string }) => row.title));
+    expect(sendWahaPoll).toHaveBeenCalledWith(session, chatId, options.description,
+        rows.map((row: { title: string }) => row.title), expect.any(Function));
     expect(sendWahaText).not.toHaveBeenCalled();
     const dedupeKey = isWelcome ? "message:welcome" : "message:fallback";
     expect(query).toHaveBeenCalledWith(expect.stringContaining("menu_poll_rows"), [dedupeKey, JSON.stringify(rows)]);
@@ -161,6 +176,45 @@ test.each([false, true])("records a poll fallback after confirmed 473 (welcome=%
         dedupeKey, "sent", "poll-provider", null,
     ]);
 });
+test.each([
+    { state: "fallback", body: input.body, prefix: "Não entendi essa mensagem." },
+    { state: "welcome", body: input.body, prefix: "Peça online, clique aqui:" },
+    { state: "main_menu", body: "menu", prefix: "1. Ver o cardápio" },
+])("sends a linked text menu when the $state poll cannot receive votes", async ({ state, body, prefix }) => {
+    aiEnabled = false;
+    welcome = state === "welcome";
+    jest.mocked(sendWahaList).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { providerCode: 473 }));
+    jest.mocked(sendWahaPoll).mockRejectedValueOnce(new WahaPollVotesUnavailableError());
+    await processIncomingWhatsAppMessage({ ...input, body });
+
+    const menuLink = "https://example.com/loja";
+    const dedupeKey = `message:${state}`;
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining(prefix));
+    const [, , text] = jest.mocked(sendWahaText).mock.calls[0];
+    expect(text).toContain("1. Ver o cardápio");
+    expect(text.split(menuLink)).toHaveLength(2);
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining("menu_poll_rows"), expect.anything());
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("provider_message_id"), [dedupeKey, "sent", "provider", null]);
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining("INSERT INTO whatsapp_outbound_messages"),
+        [dedupeKey, "restaurant", "chat", "text", false]);
+});
+
+test("confirms a timed-out text menu from WhatsApp history using the existing send record", async () => {
+    aiEnabled = false;
+    jest.mocked(sendWahaList).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { providerCode: 473 }));
+    jest.mocked(sendWahaPoll).mockRejectedValueOnce(new WahaPollVotesUnavailableError());
+    jest.mocked(sendWahaText).mockRejectedValueOnce(Object.assign(new Error("Timed out"), { name: "TimeoutError" }));
+    jest.mocked(findWahaSentTextSince).mockResolvedValueOnce({
+        id: "confirmed-text", timestamp: Date.now() / 1000, fromMe: true, body: "confirmed",
+    });
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(findWahaSentTextSince).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("provider_message_id"),
+        ["message:fallback", "sent", "confirmed-text", null]);
+});
+
 test("records a failed poll fallback for the existing alert and does not send numbered text", async () => {
     aiEnabled = false;
     (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { status: 500, providerCode: 473 }));

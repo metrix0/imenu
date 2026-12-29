@@ -9,6 +9,7 @@ import {
     QR_TABLE_PRICE_CENTS,
     savePayZuQrTablePayment,
 } from "@/lib/qr-table/payzuBilling";
+import { confirmPendingOrderPixRefund } from "@/lib/payments/orderPixRefund";
 import { notifyOrderReady } from "@/lib/push/server";
 import { autoAcceptNewOrder, runAutomaticAcceptanceEffects } from "@/lib/services/autoAcceptOrders";
 
@@ -184,6 +185,10 @@ export async function POST(req: Request) {
                 received: transaction.amount,
             });
             return NextResponse.json({ ok: true });
+        }
+
+        if (transaction.status === "REFUNDED") {
+            await confirmPendingOrderPixRefund(order.id, String(transaction.id));
         }
 
         const supabase = createSupabaseServerClient();

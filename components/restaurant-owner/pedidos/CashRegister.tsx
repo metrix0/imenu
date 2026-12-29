@@ -49,7 +49,7 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
     reportError: string;
 }) {
     const [balance, setBalance] = useState<number | null>(null);
-    const [balanceError, setBalanceError] = useState("");
+    const [balanceUnavailable, setBalanceUnavailable] = useState(false);
     const [entries, setEntries] = useState<CashEntry[]>([]);
     const [movementsLoading, setMovementsLoading] = useState(true);
     const [movementsError, setMovementsError] = useState("");
@@ -65,12 +65,12 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
     useEffect(() => {
         let canceled = false;
         setBalance(null);
-        setBalanceError("");
+        setBalanceUnavailable(false);
         void (async () => {
             const { data, error } = await supabase.rpc("get_cash_balance", { p_restaurant_id: restaurantId });
             if (canceled) return;
             if (error || data === null || !Number.isSafeInteger(Number(data))) {
-                setBalanceError("Não foi possível carregar o saldo.");
+                setBalanceUnavailable(true);
             } else {
                 setBalance(Number(data));
             }
@@ -170,12 +170,10 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <Card className="min-w-0">
                         <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">Caixa atual</p>
-                        {balanceError ? (
-                            <p className="mt-3 text-sm panel-type-sm text-red-600">{balanceError}</p>
-                        ) : balance === null ? (
+                        {balance === null && !balanceUnavailable ? (
                             <div className="mt-3"><Loader /></div>
                         ) : (
-                            <p className="mt-3 break-words text-2xl panel-type-2xl font-semibold panel-weight-medium tracking-tight tabular-nums text-gray-900 panel-text-primary 2xl:text-3xl">{formatMoney(balance)}</p>
+                            <p className="mt-3 break-words text-2xl panel-type-2xl font-semibold panel-weight-medium tracking-tight tabular-nums text-gray-900 panel-text-primary 2xl:text-3xl">{balance === null ? "—" : formatMoney(balance)}</p>
                         )}
                         <p className="mt-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">Dinheiro recebido e entradas, menos retiradas</p>
                     </Card>

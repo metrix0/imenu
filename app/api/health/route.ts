@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { query } from "@/lib/database/sql";
+import { readReleaseSha } from "@/lib/dev/visual-release";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -119,13 +120,15 @@ export async function GET() {
         console.error("[HEALTH] iMenu health check failed:", failures);
     }
 
+    const headers: Record<string, string> = { "Cache-Control": "no-store, max-age=0" };
+    const sha = await readReleaseSha();
+    if (sha) headers["X-iMenu-Revision"] = sha;
+
     return NextResponse.json(
         { ok },
         {
             status: ok ? 200 : 503,
-            headers: {
-                "Cache-Control": "no-store, max-age=0",
-            },
+            headers,
         }
     );
 }

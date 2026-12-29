@@ -3,6 +3,7 @@
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
+import ServiceFeeSelect from "@/components/costumer/ServiceFeeSelect";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
 
@@ -10,10 +11,11 @@ import PromotionSummary from "@/components/costumer/PromotionSummary";
 import { RewardItemName } from "@/components/common/RewardBadge";
 import { faGift } from "@fortawesome/free-solid-svg-icons";
 import type { LoyaltyOffer } from "@/lib/types/types";
+import QuantityStepper from "@/components/costumer/QuantityStepper";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
-import type { PromotionResult } from "@/lib/promotions/automatic";
+import { FREE_DELIVERY_BENEFIT_LABEL, type PromotionResult } from "@/lib/promotions/automatic";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useMemo, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -42,12 +44,12 @@ import { CARD_AT_DELIVERY_LABELS, CARD_AT_DELIVERY_METHODS, cardAtDeliveryLabel,
 const PAYMENT_OPTIONS = [
     {
         value: "pix",
-        label: "Pix (Online)",
+        label: "Pix",
         icon: faPix,
     },
     {
         value: "pix-entrega",
-        label: "Pix (Na entrega)",
+        label: "Pix (na entrega)",
         icon: faPix,
     },
     {
@@ -57,7 +59,7 @@ const PAYMENT_OPTIONS = [
     },
     ...CARD_AT_DELIVERY_METHODS.map(value => ({
         value,
-        label: CARD_AT_DELIVERY_LABELS[value],
+        label: CARD_AT_DELIVERY_LABELS[value].replace("(Na entrega)", "(na entrega)"),
         icon: icons.faCreditCard,
     })),
 ];
@@ -106,19 +108,64 @@ const loadAutomaticUpsells = createMenuRequestCache(async (restaurantId: string)
     return (data?.recommendations as AutomaticUpsellRecommendations | null) ?? null;
 });
 
+function CheckoutPriceSummary({
+    subtotalCents,
+    totalCents,
+    promotion,
+    fulfillmentRow,
+    couponRow,
+    serviceFeeRow,
+}: {
+    subtotalCents: number;
+    totalCents: number;
+    promotion?: PromotionResult["promotion"];
+    fulfillmentRow?: ReactNode;
+    couponRow?: ReactNode;
+    serviceFeeRow?: ReactNode;
+}) {
+    return (
+        <>
+            <h2 className="font-semibold text-md mb-4 mt-5 2xl:text-lg">Resumo de valores</h2>
+            <div className="flex justify-between text-[15px] mb-2 has-[+[data-ui=service-fee-row]]:mb-0 2xl:text-lg">
+                <span>Subtotal</span>
+                <span>{formatPrice(subtotalCents)}</span>
+            </div>
+            {fulfillmentRow}
+            {promotion?.benefits.length ? <PromotionSummary promotion={promotion} /> : null}
+            {couponRow}
+            {serviceFeeRow}
+            <div className="flex justify-between font-semibold text-[18px] 2xl:text-xl mt-4">
+                <span>Total</span>
+                <span>{formatPrice(totalCents)}</span>
+            </div>
+        </>
+    );
+}
+
 export default function CartModal({
+                                       open,
                                        onClose,
                                        restaurant,
+    cartBarRef,
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
-    selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false
+    selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
+    serviceFeeOptions = [], serviceFeePercentage = 0, serviceFeeBase = 0, serviceFeeAmount = 0, serviceFeeRequired = false, onServiceFeeChange,
                                    }: {
+    cartBarRef: RefObject<HTMLDivElement | null>;
     promotionResult?: PromotionResult;
+    serviceFeeOptions?: number[];
+    serviceFeePercentage?: number;
+    serviceFeeBase?: number;
+    serviceFeeAmount?: number;
+    serviceFeeRequired?: boolean;
+    onServiceFeeChange?: (percentage: number) => void;
     loyaltyOffer?: LoyaltyOffer | null;
     onOpenLoyalty?: () => void;
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
     manuallyClosedToday: boolean;
+    open: boolean;
     onClose: () => void;
     restaurant: any;
     catalogItemsByCategory: ItemsByCategory;
@@ -157,9 +204,25 @@ export default function CartModal({
         address: restaurantAddress, hasAddress: hasRestaurantAddress,
         deliveryDisabled, missingDeliveryOrigin, pickupAvailable, pickupRequired, isPickup,
     } = getCheckoutFulfillment(restaurant, isTableOrder, savedPickup, neighborhoodMode);
-    const [openModal, setOpenModal] = useState(false);
+    const [readyToOpen, setReadyToOpen] = useState(false);
     const [visitedInfo, setVisitedInfo] = useState(false);
     const [visitedCheckout, setVisitedCheckout] = useState(false);
+    const modalRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const cartBar = cartBarRef.current;
+        const modal = modalRef.current;
+        if (!cartBar || !modal) return;
+
+        const updateFooterSpace = () => {
+            modal.style.setProperty("--checkout-footer-height", `${cartBar.getBoundingClientRect().height}px`);
+        };
+        updateFooterSpace();
+
+        const observer = new ResizeObserver(updateFooterSpace);
+        observer.observe(cartBar, { box: "border-box" });
+        return () => observer.disconnect();
+    }, [cartBarRef]);
 
     useEffect(() => {
         if (step !== "cart") setVisitedInfo(true);
@@ -389,7 +452,8 @@ export default function CartModal({
     }, [automaticRecommendations, catalogById, items, manualUpsells]);
 
     useEffect(() => {
-        requestAnimationFrame(() => setOpenModal(true));
+        const frame = requestAnimationFrame(() => setReadyToOpen(true));
+        return () => cancelAnimationFrame(frame);
     }, []);
 
     useEffect(() => {
@@ -411,23 +475,15 @@ export default function CartModal({
         }
     }, [step, isPickup, isTableOrder]);
 
-    const closeWithAnimation = () => {
-        setOpenModal(false);
-        setTimeout(() => {
-            setStep("cart");
-            onClose();
-        }, 200);
-    };
-
     const goBack = () => {
         if (step === "info") setStep("cart");
         else if (step === "checkout") setStep("info");
-        else closeWithAnimation();
+        else onClose();
     };
 
     function clearItems() {
         clear();
-        setTimeout(closeWithAnimation, 150);
+        setTimeout(onClose, 150);
     }
 
     useEffect(() => {
@@ -486,9 +542,17 @@ export default function CartModal({
         [restaurant?.allowed_payment_methods],
     );
 
-    const availablePaymentOptions = PAYMENT_OPTIONS.filter((option) =>
-        allowedPaymentMethods.includes(option.value)
-    );
+    const showOnlinePixLabel = allowedPaymentMethods.includes("pix-entrega");
+    const availablePaymentOptions = PAYMENT_OPTIONS
+        .filter((option) => allowedPaymentMethods.includes(option.value))
+        .map((option) => {
+            if (option.value === "pix" && showOnlinePixLabel) return { ...option, label: "Pix (online)" };
+            if (isPickup && option.value === "pix-entrega") return { ...option, label: "Pix (Na retirada)" };
+            if (isPickup && isCardAtDeliveryMethod(option.value)) {
+                return { ...option, label: cardAtDeliveryLabel(option.value, "retirada") };
+            }
+            return option;
+        });
 
     useEffect(() => {
         if (isTableOrder) return;
@@ -505,17 +569,38 @@ export default function CartModal({
 
     const effectiveDeliveryFeeCents =
         isPickup || isTableOrder ? 0 : deliveryFeeCents;
+    const appliedPromotion = promotionResult?.promotion;
+    const deliveryBenefit = !isPickup && !isTableOrder
+        ? appliedPromotion?.benefits.find(benefit => benefit.label === FREE_DELIVERY_BENEFIT_LABEL)
+        : undefined;
+    const deliveryFeeAfterPromotion = effectiveDeliveryFeeCents === null
+        ? null
+        : Math.max(0, effectiveDeliveryFeeCents - (deliveryBenefit?.discount_cents ?? 0));
+    const remainingPromotion = appliedPromotion && deliveryBenefit
+        ? { ...appliedPromotion, benefits: appliedPromotion.benefits.filter(benefit => benefit.label !== FREE_DELIVERY_BENEFIT_LABEL) }
+        : appliedPromotion;
 
     const currentStamps = useHistoryStore(state => state.restaurantId === String(restaurant.id)
         ? (state.loyaltyBalance?.expires_at && Date.parse(state.loyaltyBalance.expires_at) <= Date.now()
             ? 0 : state.loyaltyBalance?.current_count ?? (state.step === "view_history" ? 0 : null)) : null);
-    const eligibleTotal = Math.max(0,
-        items.reduce((total, item) => total + (promotionPrice(item) || item.total_cents), 0)
-            + (effectiveDeliveryFeeCents ?? 0) - Number(coupon_discount_cents || 0)
-            - (promotionResult?.promotion?.discount_cents || 0));
+    const subtotalCents = items.reduce((total, item) => total + (promotionPrice(item) || item.total_cents), 0);
+    const deliveryTotalCents = subtotalCents + (effectiveDeliveryFeeCents ?? 0)
+        - Number(coupon_discount_cents || 0) - (appliedPromotion?.discount_cents || 0);
+    const serviceFeeRow = onServiceFeeChange && (
+        <ServiceFeeSelect
+            options={serviceFeeOptions}
+            value={serviceFeePercentage}
+            baseCents={serviceFeeBase}
+            required={serviceFeeRequired}
+            onChange={onServiceFeeChange}
+        />
+    );
+    const eligibleTotal = Math.max(0, deliveryTotalCents);
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
+    const showLoyaltyCard = !isTableOrder && items.length > 0 && loyaltyOffer
+        && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty;
     const [rewardToast, setRewardToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [checkingReward, setCheckingReward] = useState(false);
     const rewardCheck = useRef<AbortController | null>(null);
@@ -559,14 +644,16 @@ export default function CartModal({
     const showMinimumOrderWarning = !isTableOrder && items.length > 0 && items.reduce((acc,i)=>acc+(promotionPrice(i) || i.total_cents),0) < restaurant.min_order_cents;
 
     return (
-        <div className={`fixed inset-0 z-41 flex justify-center items-end`}>
+        <div ref={modalRef} className="fixed inset-0 z-41 flex justify-center items-end">
             <ModalMobile
-                open={openModal}
-                onClose={closeWithAnimation}
+                open={open && readyToOpen}
+                onClose={onClose}
+                compensateScrollbar
+                notifyCloseImmediately
                 height={0.93}
                 handle={false}
                 xPadding={false}
-                contentClassName="!overflow-y-hidden flex flex-col"
+                contentClassName="!overflow-y-hidden !pb-[var(--checkout-footer-height,8rem)] flex flex-col"
                 className={"md:!h-[80vh] md:!mb-[12vh] md:!overflow-hidden"}
             >
 
@@ -593,7 +680,7 @@ export default function CartModal({
                     </button>
                     <button
                         className="hidden md:block absolute left-5 md:left-auto md:right-5 2xl:right-8 text-sm pointer-events-auto cursor-pointer"
-                        onClick={()=>{setStep("cart");closeWithAnimation()}}
+                        onClick={onClose}
                     >
                         <FontAwesomeIcon
                             icon={icons.faTimes}
@@ -662,12 +749,12 @@ export default function CartModal({
                         )}
 
                         <div className="flex flex-col">
-                                <span className="font-semibold text-md 2xl:text-lg">
-                                    {restaurant?.name}
-                                </span>
-
+                            <span className="font-semibold text-md 2xl:text-lg">
+                                {restaurant?.name}
+                            </span>
                             <button
-                                onClick={closeWithAnimation}
+                                type="button"
+                                onClick={onClose}
                                 className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[13px] 2xl:text-lg text-left"
                             >
                                 Adicionar mais itens
@@ -686,10 +773,6 @@ export default function CartModal({
                                 .replace(".", ",")}</b>
                         </WarningBox>
                     }
-
-                    <h2 className={`font-semibold text-md 2xl:text-lg ${showMinimumOrderWarning ? "mt-4" : "mt-8"}`}>
-                        Itens adicionados
-                    </h2>
 
                     {items.map((it, cartIndex) => {
                         const freeItem = promotionResult?.free_items?.find(item => item.cart_index === cartIndex);
@@ -734,32 +817,20 @@ export default function CartModal({
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-5 bg-[var(--im-menu-soft,#f3f4f6)] px-3 py-3 rounded-lg text-sm 2xl:text-lg mt-[0.33rem]">
-                                <button
-                                    onClick={() =>
-                                        it.qty > 1
-                                            ? changeQty(it.id, it.qty - 1)
-                                            : removeItem(it.id)
-                                    }
-                                    className="text-[var(--im-menu-link,#f14400)] cursor-pointer"
-                                >
-                                    <FontAwesomeIcon icon={it.qty > 1 ? icons.faMinus : icons.faTrash} />
-                                </button>
-
-                                <span className="font-medium">{it.qty}</span>
-
-                                <button
-                                    onClick={() => changeQty(it.id, it.qty + 1)}
-                                    className="text-[var(--im-menu-link,#f14400)] cursor-pointer"
-                                >
-                                    <FontAwesomeIcon icon={icons.faPlus} />
-                                </button>
-                            </div>
+                            <QuantityStepper
+                                className="ml-2 mt-[0.33rem]"
+                                quantity={it.qty}
+                                removeOnDecrease={it.qty === 1}
+                                decreaseLabel={it.qty === 1 ? `Remover ${it.name}` : `Diminuir quantidade de ${it.name}`}
+                                increaseLabel={`Aumentar quantidade de ${it.name}`}
+                                onDecrease={() => it.qty > 1 ? changeQty(it.id, it.qty - 1) : removeItem(it.id)}
+                                onIncrease={() => changeQty(it.id, it.qty + 1)}
+                            />
                         </div>
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
-                    {!isTableOrder && items.length > 0 && loyaltyOffer && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty && (
+                    {showLoyaltyCard && (
                         <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
                             className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
                             <span className="flex shrink-0 -space-x-2">
@@ -785,17 +856,19 @@ export default function CartModal({
                             </span>
                         </button>
                     )}
-                    <div className="mt-6 mb-20">
-                        <button
-                            onClick={closeWithAnimation}
-                            className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full mt-8"
-                        >
-                            Adicionar mais itens
-                        </button>
-                    </div>
+                    {!showLoyaltyCard && (
+                        <div className="mt-6 mb-20">
+                            <button
+                                onClick={onClose}
+                                className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full mt-8"
+                            >
+                                Adicionar mais itens
+                            </button>
+                        </div>
+                    )}
 
                     {upsells.length > 0 && (
-                    <div className="-mt-10 mb-10 md:-mt-13 md:mb-13 relative overflow-hidden">
+                    <div className={`relative overflow-hidden mb-10 md:mb-13 ${showLoyaltyCard ? "mt-6" : "-mt-10 md:-mt-13"}`}>
                         <h3 className="text-base font-semibold mb-3">Peça também</h3>
                         <div className={"pointer-events-none w-[20%] h-full absolute -right-1 -top-1 z-232"} style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }}></div>
 
@@ -835,88 +908,62 @@ export default function CartModal({
 
                 </div>
 
-                <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
+                <form className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-4 md:pb-32 2xl:pb-10 2xl:px-8" autoComplete="on" inert={step !== "info"}>
                     {(visitedInfo || step !== "cart") && (isTableOrder ? (
-                        <div className="space-y-6">
-                            {tableOrder?.requiresTableSelection ? (
-                                <Dropdown
-                                    label="Mesa"
-                                    value={selectedTableId || ""}
-                                    onChange={(event) =>
-                                        onTableChange?.(event.target.value)
-                                    }
-                                    options={[
-                                        {
-                                            value: "",
-                                            label: "Selecione sua mesa",
-                                        },
-                                        ...(tableOrder.tables || []).map(
-                                            (table) => ({
-                                                value: table.id,
-                                                label: table.name,
-                                            })
-                                        ),
-                                    ]}
-                                />
-                            ) : (
+                        <>
+                            <div className="space-y-3">
+                                {tableOrder?.requiresTableSelection ? (
+                                    <Dropdown
+                                        label="Mesa"
+                                        value={selectedTableId || ""}
+                                        onChange={(event) =>
+                                            onTableChange?.(event.target.value)
+                                        }
+                                        options={[
+                                            {
+                                                value: "",
+                                                label: "Selecione sua mesa",
+                                            },
+                                            ...(tableOrder.tables || []).map(
+                                                (table) => ({
+                                                    value: table.id,
+                                                    label: table.name,
+                                                })
+                                            ),
+                                        ]}
+                                    />
+                                ) : (
+                                    <Input
+                                        label="Mesa"
+                                        value={
+                                            selectedTableName ||
+                                            tableOrder?.tableName ||
+                                            ""
+                                        }
+                                        readOnly
+                                        locked
+                                        className="md:text-sm"
+                                    />
+                                )}
+
                                 <Input
-                                    label="Mesa"
-                                    value={
-                                        selectedTableName ||
-                                        tableOrder?.tableName ||
-                                        ""
+                                    autoComplete="name"
+                                    label="Nome"
+                                    placeholder="Rafael"
+                                    value={nome}
+                                    onChange={(event) =>
+                                        setField("nome", event.target.value)
                                     }
-                                    readOnly
-                                    locked
+                                    className="2xl:text-lg md:text-sm"
                                 />
-                            )}
-
-                            <Input
-                                autoComplete="name"
-                                label="Nome"
-                                placeholder="Rafael"
-                                value={nome}
-                                onChange={(event) =>
-                                    setField("nome", event.target.value)
-                                }
-                                className="2xl:text-lg md:text-sm"
-                            />
-
-                            <div className="rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
-                                <h2 className="mb-4 font-semibold text-[var(--im-menu-text,#111827)] 2xl:text-lg">
-                                    Resumo de valores
-                                </h2>
-                                <div className="flex justify-between text-[15px] text-[var(--im-menu-muted,#4b5563)] 2xl:text-lg">
-                                    <span>Subtotal</span>
-                                    <span>
-                                        {formatPrice(
-                                            items.reduce(
-                                                (total, item) =>
-                                                    total +
-                                                    (promotionPrice(item) ||
-                                                        item.total_cents),
-                                                0
-                                            )
-                                        )}
-                                    </span>
-                                </div>
-                                <PromotionSummary promotion={promotionResult?.promotion} />
-                                <div className="mt-3 flex justify-between border-t border-[var(--im-menu-border,#e5e7eb)] pt-3 text-lg font-bold text-[var(--im-menu-text,#111827)] 2xl:text-xl">
-                                    <span>Total</span>
-                                    <span>
-                                        {formatPrice(
-                                            promotionResult?.total_cents ?? items.reduce(
-                                                (total, item) =>
-                                                    total +
-                                                    (promotionPrice(item) ||
-                                                        item.total_cents),
-                                                0
-                                            )
-                                        )}
-                                    </span>
-                                </div>
                             </div>
-                        </div>
+                            <CheckoutPriceSummary
+                                subtotalCents={subtotalCents}
+                                totalCents={(promotionResult?.total_cents ?? subtotalCents) + serviceFeeAmount}
+                                promotion={appliedPromotion}
+                                serviceFeeRow={serviceFeeRow}
+                            />
+                        </>
                     ) : (
                         <>
                     <CheckoutCustomerFields restaurantId={String(restaurant.id)} requiresFiscalCpf={deliveryCpfRequired && !isPickup && !missingDeliveryOrigin} />
@@ -973,7 +1020,7 @@ export default function CartModal({
                     ))}
                 </form>
 
-                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 md:pb-32 2xl:px-8" inert={step !== "checkout"}>
+                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 overflow-y-auto pt-4 pb-6 md:pb-32 2xl:px-8" inert={step !== "checkout"}>
                     {(visitedCheckout || step === "checkout") && <>
                         {hasSchedulingChoice && (
                             <div
@@ -1143,9 +1190,7 @@ export default function CartModal({
                                         onClick={() => setField("pagamento", option.value)}
                                     >
                                         <FontAwesomeIcon icon={option.icon} />
-                                        {isCardAtDeliveryMethod(option.value)
-                                            ? cardAtDeliveryLabel(option.value, isPickup ? "retirada" : null)
-                                            : option.value === "pix-entrega" && isPickup ? "Pix (Na retirada)" : option.label}
+                                        {option.label}
                                     </button>
 
                                     {option.value === "dinheiro" && (
@@ -1177,7 +1222,7 @@ export default function CartModal({
                             Math.max(
                                 items.reduce((acc, i) => acc + (promotionPrice(i) || i.total_cents), 0) +
                                 (effectiveDeliveryFeeCents ?? 0) -
-                                (coupon_discount_cents ? Number(coupon_discount_cents) : 0) - (promotionResult?.promotion?.discount_cents || 0),
+                                (coupon_discount_cents ? Number(coupon_discount_cents) : 0) - (promotionResult?.promotion?.discount_cents || 0) + serviceFeeAmount,
                                 0
                             ) < 100 && (
                             <WarningBox
@@ -1212,60 +1257,36 @@ export default function CartModal({
                             />
                         </div>)}
 
-                            <h2 className="font-semibold text-md mb-4 mt-5 2xl:text-lg">
-                            Resumo de valores
-                        </h2>
-
-                        <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
-                            <span>Subtotal</span>
-                            <span>
-                                R$
-                                {(items.reduce(
-                                        (acc, i) => acc + (promotionPrice(i) || i.total_cents),
-                                        0
-                                    ) /
-                                    100)
-                                    .toFixed(2)
-                                    .replace(".", ",")}
-                            </span>
-                        </div>
-
-                        <div className="flex justify-between text-[15px] mb-2 2xl:text-lg">
-                            <span>{isPickup ? "Retirada" : "Taxa de entrega"}</span>
-
-                            <span className="text-[var(--im-menu-success-text,#15803d)]">
-                                {effectiveDeliveryFeeCents === null
-                                    ? "—"
-                                    : `R$ ${(effectiveDeliveryFeeCents / 100).toFixed(2).replace(".", ",")}`}
-                            </span>
-                        </div>
-
-                        <PromotionSummary promotion={promotionResult?.promotion} />
-
-                        { (coupon_code && coupon_discount_cents) && (
-                        <div className="flex justify-between text-[15px] mb-2 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
-                            <span>Cupom: {coupon_code}</span>
-                            <span>
-
-                                - R$ {formatPriceNoRS(coupon_discount_cents ? coupon_discount_cents : 0)}
-                            </span>
-                        </div>)}
-
-                        <div className="flex justify-between font-semibold text-[18px] 2xl:text-xl mt-4">
-                            <span>Total</span>
-                            <span>
-                                R$
-                                {(items.reduce(
-                                        (acc, i) => acc + (promotionPrice(i) || i.total_cents),
-                                        0
-                                    ) /
-                                    100 +
-                                    (((effectiveDeliveryFeeCents ?? 0) / 100)-(coupon_discount_cents ? coupon_discount_cents / 100 : 0)) - (promotionResult?.promotion?.discount_cents || 0) / 100
-                                )
-                                    .toFixed(2)
-                                    .replace(".", ",")}
-                            </span>
-                        </div>
+                        <CheckoutPriceSummary
+                            subtotalCents={subtotalCents}
+                            totalCents={deliveryTotalCents + serviceFeeAmount}
+                            promotion={remainingPromotion}
+                            serviceFeeRow={!isTableOrder && serviceFeeRow}
+                            fulfillmentRow={(
+                                <div className="flex justify-between text-[15px] mb-2 has-[+[data-ui=service-fee-row]]:mb-0 2xl:text-lg">
+                                    <span>{isPickup ? "Retirada" : "Taxa de entrega"}</span>
+                                    <span className="flex items-baseline gap-2">
+                                        {effectiveDeliveryFeeCents !== null && deliveryFeeAfterPromotion !== null && deliveryFeeAfterPromotion < effectiveDeliveryFeeCents && (
+                                            <del className="text-xs text-[var(--im-menu-muted,#4b5563)] 2xl:text-sm">
+                                                <span className="sr-only">Taxa original </span>
+                                                {formatPrice(effectiveDeliveryFeeCents)}
+                                            </del>
+                                        )}
+                                        {deliveryFeeAfterPromotion === null
+                                            ? "—"
+                                            : deliveryBenefit && deliveryFeeAfterPromotion === 0
+                                                ? <span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">Grátis</span>
+                                                : formatPrice(deliveryFeeAfterPromotion)}
+                                    </span>
+                                </div>
+                            )}
+                            couponRow={coupon_code && coupon_discount_cents ? (
+                                <div className="flex justify-between text-[15px] mb-2 has-[+[data-ui=service-fee-row]]:mb-0 2xl:text-lg border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
+                                    <span>Cupom: {coupon_code}</span>
+                                    <span>- R$ {formatPriceNoRS(coupon_discount_cents)}</span>
+                                </div>
+                            ) : null}
+                        />
                     </>}
                 </div>
                     </div>

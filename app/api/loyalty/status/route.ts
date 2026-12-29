@@ -98,6 +98,7 @@ export async function POST(request: Request) {
                 loyalty_points_used,
                 subtotal_cents,
                 delivery_cents,
+                service_fee_cents,
                 is_delivery,
                 ARRAY(
                     SELECT json_build_object(

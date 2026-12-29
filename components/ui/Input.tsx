@@ -20,6 +20,12 @@ type InputProps = Omit<
     onClear?: () => void;
 };
 
+export const publicFieldClasses = {
+    wrapper: "flex flex-col gap-1 2xl:gap-2",
+    label: "text-sm panel-type-sm font-medium md:text-xs 2xl:text-base",
+    control: "w-full border panel-control-border border-[var(--im-menu-border,#d1d5db)] rounded-md panel-control-radius px-3 py-3 text-[var(--im-menu-text,#1d1d1d)] focus:border-[var(--im-menu-link,#f14400)] focus:outline-none focus:ring-0 2xl:text-lg",
+};
+
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
     (
         {
@@ -144,17 +150,16 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
         const wrapperClassName = panel
             ? "flex min-w-0 flex-col gap-1.5"
-            : "flex flex-col gap-1 2xl:gap-2";
+            : publicFieldClasses.wrapper;
         const labelClassName = panel
             ? "text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]"
-            : "text-sm panel-type-sm font-medium md:text-xs 2xl:text-base";
+            : publicFieldClasses.label;
         const inputClassName = panel
             ? `min-h-11 w-full rounded-[8px] border panel-control-border border-[#e2e5e9] px-3 py-[11px] text-sm panel-type-sm leading-5 text-[#1d1d1d] outline-none shadow-none transition-[border-color,background-color,color] focus-visible:!border-[#d93d00] focus-visible:!outline-none placeholder:text-[#818994] disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#626973] aria-[invalid=true]:border-[#be2626]
                 ${iconPadding} ${rightPadding} ${clearAppearance}
                 ${className}
                 ${locked ? "cursor-not-allowed bg-[#f1f3f5] text-[#626973]" : "bg-white"}`
-            : `w-full border panel-control-border border-[var(--im-menu-border,#d1d5db)] rounded-md panel-control-radius px-3 py-3 text-[var(--im-menu-text,#1d1d1d)]
-                focus:border-[var(--im-menu-link,#f14400)] focus:outline-none focus:ring-0 2xl:text-lg
+            : `${publicFieldClasses.control}
                 ${iconPadding} ${rightPadding} ${clearAppearance}
                 ${className}
                 ${locked ? "bg-[var(--im-menu-soft,#f3f4f6)] cursor-not-allowed text-[var(--im-menu-muted,#6b7280)]" : "bg-[var(--im-menu-soft,#fff)]"}`;

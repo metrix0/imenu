@@ -449,6 +449,12 @@ export default function PedidoPage({
                     ))
                 )}
                 <PromotionSummary promotion={order.applied_promotion} />
+                {Number(order.service_fee_cents) > 0 && (
+                    <div className="flex items-center justify-between text-sm text-gray-600">
+                        <span>Taxa de serviço ({Number(order.service_fee_percentage).toLocaleString("pt-BR")}%)</span>
+                        <span>{formatPrice(order.service_fee_cents)}</span>
+                    </div>
+                )}
                 {isTableOrder && (
                     <div className="flex items-center justify-between border-t border-gray-200 pt-4 text-lg font-semibold">
                         <span>Total</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { AutomaticPixRefundStatus } from "@/lib/payments/orderPixRefund";
 import type { PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faChair, faEye, faPenToSquare, faTrash, faStore, faBagShopping, faPersonBiking } from "@fortawesome/free-solid-svg-icons";
@@ -24,6 +25,7 @@ export type Order = {
     customer_phone?: string | null;
     customer_address?: string | null;
     status: OrderStatus;
+    pix_auto_refund_status?: AutomaticPixRefundStatus | null;
     total_cents: number;
     is_delivery?: string | null;
     table_name_snapshot?: string | null;
@@ -69,7 +71,9 @@ export default function OrdersTable({ orders, isLoading, isRefreshing = false, o
             onKeyDown={event => event.stopPropagation()}>{order.customer_name || "Cliente"}</button>
     ) : order.customer_name;
 
-    const statusBadge = (order: Order) => (
+    const statusBadge = (order: Order) => order.status === "canceled" && order.payment_method === "pix" && order.pix_auto_refund_status === "confirmed" ? (
+        <OrderBadge kind="refunded" />
+    ) : (
         <OrderBadge
             status={order.status}
             readyOnSite={order.is_delivery === "mesa" || order.is_delivery === "retirada" || order.is_delivery === "balcao"}

@@ -241,6 +241,7 @@ export default async function Page({
     id: restaurantData.id,
     pizza_settings: restaurantData.pizza_settings,
     automatic_promotions: restaurantData.automatic_promotions,
+    service_fee_settings: restaurantData.service_fee_settings,
     name: restaurantData.name,
     logo_url: getPublicUrl(
       supabase,

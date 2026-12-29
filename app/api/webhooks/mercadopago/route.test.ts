@@ -30,6 +30,21 @@ it.each([{ amount: 21 }, { id: "other" }, { paymentMethodId: "card" }])("ignores
     expect((await send()).status).toBe(200);
     expect(withTransaction).not.toHaveBeenCalled();
 });
+it("only confirms an existing pending automatic refund for the matched payment", async () => {
+    jest.mocked(query).mockResolvedValue({ rows: [{ ...order, status: "canceled" }], rowCount: 1 });
+    jest.mocked(getMercadoPagoPixPayment).mockResolvedValue({
+        ...payment, status: "refunded", feeCents: null, qrCodeText: null, qrCodeBase64: null, qrCodeUrl: null,
+    });
+    const sql = jest.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+    jest.mocked(withTransaction).mockImplementation(callback => callback({ query: sql } as never));
+
+    expect((await send()).status).toBe(200);
+    expect(sql).toHaveBeenNthCalledWith(1, expect.stringContaining("FOR UPDATE"), [id]);
+    expect(sql).toHaveBeenNthCalledWith(2, expect.stringContaining("pix_auto_refund_status = 'pending'"), [id, "123"]);
+    expect(sql.mock.calls[1][0]).toContain("pix_auto_refund_status = 'confirmed'");
+    expect(notifyOrderReady).not.toHaveBeenCalled();
+});
+
 it("retries lookup failures instead of acknowledging them", async () => {
     (getMercadoPagoPixPayment as jest.Mock).mockRejectedValue(new Error("offline"));
     expect((await send()).status).toBe(500);

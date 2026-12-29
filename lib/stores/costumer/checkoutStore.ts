@@ -121,7 +121,12 @@ const checkoutState: StateCreator<CheckoutState> = (set, get) => ({
                 set({ showAddressWarning: v }),
 
             setRestaurantId: (id) =>
-                set(current => current.restaurantId === id ? current : { restaurantId: id, fiscalCpf: "" }),
+                set(current => current.restaurantId === id ? current : {
+                    restaurantId: id,
+                    fiscalCpf: "",
+                    delivery_fee_cents: false,
+                    delivery_time_minutes: null,
+                }),
 
             isContinueBlocked: false,
             setContinueBlocked: (v) => set({ isContinueBlocked: v }),

@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
 import datetime, json, pathlib, shutil, subprocess, urllib.request
+
+
+def read_memory_counters(path, fields):
+    try:
+        rows = (line.split() for line in path.read_text().splitlines())
+        return {key: int(value) for key, value in rows if key in fields}
+    except (OSError, ValueError):
+        return None
+
+
 root = pathlib.Path("/opt/imenu-migration")
 alerts = []
 ps = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}|{{.Status}}"], capture_output=True, text=True, check=True)
@@ -32,6 +42,12 @@ memory=dict(line.split(":",1) for line in pathlib.Path("/proc/meminfo").read_tex
 memory_used=1-int(memory["MemAvailable"].split()[0])/int(memory["MemTotal"].split()[0])
 if memory_used >= .80: alerts.append("memory-over-80-percent")
 if memory_used >= .90: alerts.append("memory-over-90-percent")
+try:
+    previous=json.loads((root/"ops/health.json").read_text())
+except Exception:
+    previous={}
+previous_alerts = set(previous.get("alerts") or ())
+
 # Read the actual cgroup charge, including kernel and socket memory, not host RAM.
 container_memory = {}
 try:
@@ -41,16 +57,34 @@ try:
         for line in limits.splitlines():
             name, pid, limit = line.split("|")
             name = name.lstrip("/")
-            if int(limit) <= 0 or int(pid) <= 0: continue
+            limit_bytes = int(limit)
+            if limit_bytes <= 0 or int(pid) <= 0: continue
             try:
                 cg = next(line[3:] for line in pathlib.Path(f"/proc/{pid}/cgroup").read_text().splitlines() if line.startswith("0::"))
-                current = int((pathlib.Path("/sys/fs/cgroup") / cg.lstrip("/") / "memory.current").read_text())
+                cgroup_path = pathlib.Path("/sys/fs/cgroup") / cg.lstrip("/")
+                current = int((cgroup_path / "memory.current").read_text())
             except (OSError, ValueError, StopIteration):
                 continue  # Container may have exited since the Docker snapshot.
-            percent = current / int(limit) * 100
+            percent = current / limit_bytes * 100
             container_memory[name] = round(percent, 1)
-            if percent >= 80: alerts.append("container-memory-over-80-percent:" + name)
-            if percent >= 90: alerts.append("container-memory-over-90-percent:" + name)
+            threshold_keys = {level: f"container-memory-over-{level}-percent:{name}" for level in (80, 90)}
+            active = {level for level in threshold_keys if percent >= level}
+            was_active = {level for level, key in threshold_keys.items() if key in previous_alerts}
+            alerts.extend(key for level, key in threshold_keys.items() if level in active)
+            if active != was_active:
+                print(json.dumps({
+                    "event": "container_memory_threshold_transition",
+                    "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "container": name,
+                    "entered_percent": sorted(active - was_active),
+                    "recovered_percent": sorted(was_active - active),
+                    "current_bytes": current,
+                    "limit_bytes": limit_bytes,
+                    "memory_stat_bytes": read_memory_counters(
+                        cgroup_path / "memory.stat", ("anon", "file", "inactive_file", "kernel")),
+                    "memory_events": read_memory_counters(
+                        cgroup_path / "memory.events", ("max", "oom", "oom_kill", "oom_group_kill")),
+                }), flush=True)
 except (OSError, ValueError, subprocess.SubprocessError):
     alerts.append("container-memory-monitor-unavailable")
 latest=root/"backups/latest-encrypted"
@@ -61,10 +95,6 @@ elif datetime.datetime.now().timestamp()-pathlib.Path(latest.read_text().strip()
 # Resource samples reuse the existing five-minute heartbeat.
 cpu_ticks=[int(value) for value in pathlib.Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
 cpu_total=sum(cpu_ticks);cpu_idle=cpu_ticks[3]+cpu_ticks[4]
-try:
-    previous=json.loads((root/"ops/health.json").read_text())
-except Exception:
-    previous={}
 previous_cpu=previous.get("cpu_ticks",{})
 delta=cpu_total-previous_cpu.get("total",cpu_total)
 idle_delta=cpu_idle-previous_cpu.get("idle",cpu_idle)

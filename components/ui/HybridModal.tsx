@@ -21,6 +21,8 @@ type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
     xPadding?: boolean;
     contentClassName?: string;
     keepMounted?: boolean;
+    compensateScrollbar?: boolean;
+    notifyCloseImmediately?: boolean;
     mobileBackdropDuration?: 250 | 300;
     children: React.ReactNode;
 };
@@ -34,6 +36,8 @@ export default function DraggableModal({
                                            xPadding = true,
                                            contentClassName,
                                            keepMounted = false,
+                                           compensateScrollbar = false,
+                                           notifyCloseImmediately = false,
                                            mobileBackdropDuration = 300,
                                            children,
                                             ...props
@@ -42,7 +46,8 @@ export default function DraggableModal({
     const snapshot = useModalExitSnapshot(open, { height, handle, dragRegionHeight, xPadding, contentClassName, children, props });
     if (panel) ({ height, handle, dragRegionHeight, xPadding, contentClassName, children, props } = snapshot);
     const retainedOpen = useModalExitSnapshot(open, open);
-    const scrollOpen = panel ? retainedOpen : open;
+    const useCompensatedScrollLock = panel || compensateScrollbar;
+    const scrollOpen = useCompensatedScrollLock ? retainedOpen : open;
     const startY = useRef(0);
     const currentY = useRef(0);
     const closingRef = useRef(false);
@@ -117,13 +122,10 @@ export default function DraggableModal({
         document.removeEventListener("touchmove", onMove as any);
         document.removeEventListener("touchend", onEnd);
 
-        setAnimating(true);
-
         if (currentY.current > 120) {
-            closingRef.current = true;
-            setTranslateY(1000);
-            setTimeout(onClose, 250);
+            dismiss();
         } else {
+            setAnimating(true);
             setTranslateY(0);
         }
     };
@@ -156,28 +158,27 @@ export default function DraggableModal({
         if (!drag || drag.id !== event.pointerId) return;
         pointerDrag.current = null;
         if (closingRef.current) return;
-        setAnimating(true);
         if (!cancelled && drag.axis === 'y' && drag.distance > 120) {
-            closingRef.current = true;
-            setTranslateY(1000);
-            setTimeout(onClose, 250);
+            dismiss();
         } else {
+            setAnimating(true);
             setTranslateY(0);
         }
     };
 
-    const backdropClose = () => {
+    const dismiss = () => {
         if (closingRef.current) return;
 
         closingRef.current = true;
         setAnimating(true);
         setTranslateY(1000);
-        setTimeout(onClose, 250);
+        if (notifyCloseImmediately) onClose();
+        else setTimeout(onClose, 250);
     };
 
     useEffect(() => {
         if (!scrollOpen || isDesktop) return;
-        if (panel) return acquireModalScrollLock(true);
+        if (useCompensatedScrollLock) return acquireModalScrollLock(true);
 
         const body = document.body;
         const html = document.documentElement;
@@ -194,7 +195,7 @@ export default function DraggableModal({
             body.style.overscrollBehavior = previousBodyOverscroll;
             html.style.overscrollBehavior = previousHtmlOverscroll;
         };
-    }, [scrollOpen, isDesktop, panel]);
+    }, [scrollOpen, isDesktop, useCompensatedScrollLock]);
 
     return (
         <>{isDesktop ?
@@ -204,7 +205,7 @@ export default function DraggableModal({
             :
         <div
             className={`fixed inset-0 ${height <= 0.3 ? "z-[70]" : "z-[51]"} ${
-                panel ? "bg-[#1d1d1d]/40 backdrop-blur-[3px]" : ""
+                panel ? "bg-[#1d1d1d]/40" : ""
             } transition-opacity ${mobileBackdropDuration === 250 ? "duration-[250ms]" : "duration-300"} ${
                 open ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
@@ -212,7 +213,7 @@ export default function DraggableModal({
                 ...(panel ? {} : { background: "rgba(0,0,0,0.35)" }),
                 overscrollBehavior: "none",
             }}
-            onClick={backdropClose}
+            onClick={dismiss}
             inert={!open}
         >
             <div

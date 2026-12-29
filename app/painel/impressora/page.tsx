@@ -6,7 +6,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import MobilePrintSettingsSection from "@/components/restaurant-owner/configuracoes/MobilePrintSettingsSection";
-import SaveStatus, { PageHeader } from "@/components/ui/SaveStatus";
+import SaveStatus, { PageHeader, PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 
@@ -43,6 +43,10 @@ function formatUpdatedAt(value: string) {
 }
 
 export default function ImpressoraPage() {
+    return <PageSaveStatusProvider><ImpressoraContent /></PageSaveStatusProvider>;
+}
+
+function ImpressoraContent() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const [printerSettings, setPrinterSettings] = useState<{
         restaurantId: string;

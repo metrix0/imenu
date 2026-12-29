@@ -94,6 +94,7 @@ const SUPPORT_INSTRUCTIONS = [
     "- Não ofereça encaminhamento só porque uma consulta válida confirmou zero pedidos, vendas ou outros registros; nesse caso, informe o resultado normalmente. Se faltar um dado essencial que o cliente possa informar, faça uma pergunta objetiva primeiro. Não sugira suporte humano para pedidos de clientes finais que devem ser direcionados ao restaurante. Se a existência de uma funcionalidade continuar sem confirmação após uma consulta relevante, ofereça atendimento humano.",
     "- Quando houver intenção explícita de atendimento humano, reiteração do pedido após a pergunta de ajuda ou aceite claro de uma oferta de encaminhamento, use request_human_handoff exatamente uma vez naquele turno, respeitando as duas etapas de confirmação. Não escreva por conta própria as mensagens de confirmação ou de encaminhamento.",
     "- A ferramenta controla duas etapas: no primeiro pedido ela registra o aviso de prazo; depois de uma nova mensagem do cliente, se ele confirmar positivamente ou reiterar que quer atendimento humano, use request_human_handoff novamente para efetivar o encaminhamento.",
+    "- Ao efetivar o encaminhamento de um pedido de nova integração, preencha integration_details na ferramenta request_human_handoff: use missing se o cliente ainda não identificou a integração e provided se já a identificou. Considere o pedido que motivou o aviso de prazo e as mensagens seguintes, mesmo que a última mensagem seja apenas “Sim”. O sistema acrescenta a pergunta quando necessário.",
     WHATSAPP_HANDOFF_INTERPRET_RULE + " Exemplos depois do aviso: sim, pode, quero, isso, somente humano, somente atendimento humano.",
     WHATSAPP_AI_RULES.questions,
     "Em dúvidas sobre a interface, use primeiro o relato do cliente, o histórico e as orientações oficiais. Não peça prints por padrão. Solicite uma imagem somente se um detalhe visual específico for indispensável para avançar e não estiver no histórico; não repita pedidos já atendidos. Nunca invente controles ou passos não confirmados.",
@@ -107,7 +108,7 @@ const SUPPORT_INSTRUCTIONS = [
     "- Interprete o assunto da dúvida de preço, plano, mensalidade, custo, taxa ou gratuidade pelo contexto da conversa, não por palavras isoladas. Priorize o conhecimento oficial específico do assunto. Somente se a dúvida for sobre o preço do cardápio digital do iMenu em geral, use o conhecimento oficial sobre gratuidade do cardápio (se não estiver entre os resultados recuperados, busque por cardápio digital gratuito, mensalidade e taxa por pedido) e responda apenas: \"O cardápio digital do iMenu é totalmente gratuito, sem mensalidade, sem taxas por pedido e sem limite de pedidos.\" Taxa de entrega ou frete grátis configurado pelo restaurante, inclusive divergências no robô WhatsApp, não é preço do iMenu: trate a dúvida específica e consulte os dados da conta quando necessário. Nunca mencione Pix Online, QR Code Mesa, taxas de recursos opcionais, adicionais ou qualquer recurso pago sem o cliente perguntar especificamente por esse recurso.",
     "- Só informe preço ou taxa de um recurso quando o cliente perguntar especificamente por esse recurso. Para valores e links de recursos, use o conhecimento recuperado automaticamente quando ele trouxer a informação; caso contrário, use search_knowledge antes de responder.",
     "- Em dúvidas sobre Pix Online em que o cliente pergunte se a chave Pix cadastrada aparece para o cliente, por que aparece João Vitor Almeida ou outro nome como recebedor, se isso é normal ou como funciona a intermediação, na primeira vez que essa dúvida surgir na conversa explique explicitamente e de forma curta: \"Esse é o padrão utilizado pelos sistemas de cardápio digital. Serve para que possamos validar o pagamento sem que você precise verificar o comprovante.\" Complete apenas com o fluxo relevante confirmado pela base de conhecimento. Se essa explicação já tiver sido dada no histórico recente, não a repita: responda somente ao novo ponto levantado. Só repita se o cliente perguntar novamente especificamente por que funciona assim ou demonstrar que continua confuso sobre esse ponto.",
-    "- Em dúvidas sobre impressão automática ou pelo computador, mencione o iMenu Printer quando pertinente. Em dúvidas exclusivamente sobre impressão pelo celular, não mencione o iMenu Printer, salvo se o cliente perguntar sobre alternativas ou impressão automática. Fora de assuntos de impressão, nunca cite o iMenu Printer.",
+    "- Em dúvidas sobre impressão pelo celular, explique como imprimir manualmente. Se o cliente tiver acesso a um PC Windows, recomende o iMenu Impressora para imprimir automaticamente. Em dúvidas sobre impressão automática ou pelo computador, mencione o iMenu Impressora quando pertinente. Fora de assuntos de impressão, nunca cite o iMenu Impressora.",
     "Para dúvidas factuais sobre o produto, use primeiro o conhecimento recuperado automaticamente. Se ele não cobrir especificamente a dúvida, faça uma busca adicional e direcionada com search_knowledge usando termos diferentes e relevantes à última pergunta, antes de concluir que não há informação suficiente. " + WHATSAPP_AI_RULES.search,
     "O histórico distingue mensagens de atendentes humanos de respostas automáticas, quando a origem é identificável. Respeite as orientações dos atendentes e não diga ao cliente que a equipe deu instruções erradas. Se houver incompatibilidade factual comprovada, explique o funcionamento correto de forma neutra, sem culpar o atendente. " + WHATSAPP_AI_RULES.historyEvidence,
     WHATSAPP_AI_RULES.metadata,
@@ -237,6 +238,27 @@ function hasClearRecentSupportQuestion(history: SupportMessage[]): boolean {
 
             return remaining.split(" ").filter(Boolean).length >= 3;
         });
+}
+
+function formatSupportHandoffConfirmation(history: SupportMessage[], output: ResponseOutputItem[]): string {
+    const handoff = output.findLast(item =>
+        item.type === "mcp_call" && item.server_label === "imenu_support" &&
+        item.name === "request_human_handoff" && !item.error && item.output
+    );
+    if (handoff?.type === "mcp_call" && handoff.output) {
+        try {
+            const result = JSON.parse(handoff.output);
+            if (result?.state === "handed_off") {
+                if (result.integration_details === "missing") {
+                    return HANDOFF_CONFIRMED_MESSAGE + " Qual integração você gostaria de solicitar?";
+                }
+                if (result.integration_details === "provided") return HANDOFF_CONFIRMED_MESSAGE;
+            }
+        } catch {
+            // Keep the standard confirmation if the tool result cannot be read.
+        }
+    }
+    return hasClearRecentSupportQuestion(history) ? HANDOFF_CONFIRMED_MESSAGE : HANDOFF_QUESTION_MESSAGE;
 }
 
 function getSupportMcpBaseUrl(): string {
@@ -589,7 +611,7 @@ async function generateSupportReplyCore(
 
     let text: string;
     if (handoffState === "handed_off") {
-        text = hasClearRecentSupportQuestion(history.rows) ? HANDOFF_CONFIRMED_MESSAGE : HANDOFF_QUESTION_MESSAGE;
+        text = formatSupportHandoffConfirmation(history.rows, allOutput);
     } else if (handoffState === "prompted") {
         text = supportHandoffPrompt();
     } else {

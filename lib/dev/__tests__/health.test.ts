@@ -18,6 +18,7 @@ let deploymentEnvironment: string | undefined;
 
 beforeEach(() => {
     deploymentEnvironment = "production\n";
+    jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-27T12:00:00Z"));
     jest.spyOn(fs, "readFileSync").mockImplementation((path, options) => {
         if (path !== ".imenu-deployment-environment") return readFileSync(path, options);
         if (deploymentEnvironment === undefined) throw new Error("Missing deployment metadata");
@@ -401,6 +402,45 @@ test("silent VPS recovery uses the diagnostic trigger without phone delivery", a
     await recordDevAlert({ source: "vps-monitor", title: "iMenu: recovered", message: "operation:printer_recent_failures", severity: "info", notification: true, trigger: "none" });
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"), expect.arrayContaining(["vps-monitor", "none"]));
     expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test.each([
+    ["2026-12-28T05:59:59.999Z", "vps-monitor", "notification", false],
+    ["2026-12-28T06:00:00.000Z", "vps-monitor", "notification", true],
+    ["2026-12-28T06:30:00.000Z", "openai", "alarm", true],
+    ["2026-12-28T06:59:59.999Z", "resend", "alarm", true],
+    ["2026-12-28T07:00:00.000Z", "resend", "alarm", false],
+] as const)("overnight maintenance at %s for %s", async (time, source, trigger, suppressed) => {
+    jest.mocked(Date.now).mockReturnValue(Date.parse(time));
+    const result = await recordDevAlert({ source, title: "Failure", message: "safe", trigger });
+    expect(result.maintenanceSuppressed === true).toBe(suppressed);
+    expect(result.overnightSuppressed === true).toBe(suppressed);
+    expect(global.fetch).toHaveBeenCalledTimes(suppressed ? 0 : 1);
+    if (suppressed) {
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("last_seen_at,read_at"), [
+            source, "Manutenção programada · Failure", "safe", expect.stringMatching(/^overnight-maintenance:/),
+            null, null, true,
+        ]);
+    }
+});
+
+test("waits to notify if claiming a delivery crosses into overnight maintenance", async () => {
+    const clock = jest.mocked(Date.now);
+    clock.mockReturnValue(Date.parse("2026-12-28T05:59:59.999Z"));
+    mockQuery.mockImplementationOnce(async () => {
+        clock.mockReturnValue(Date.parse("2026-12-28T06:00:00.000Z"));
+        return { rows: [{ id: "unit-alert" }], rowCount: 1 };
+    });
+    const alert = { source: "support", title: "Failure", message: "safe", trigger: "alarm", deliveryKey: "pending" } as const;
+    await expect(recordDevAlert(alert)).resolves.toEqual({
+        phoneNotified: false, deliveryError: null, maintenanceSuppressed: true, overnightSuppressed: true,
+    });
+    expect(mockQuery).toHaveBeenLastCalledWith(expect.stringContaining("SET delivery_error=$2"),
+        ["unit-alert", "Manutenção programada"]);
+    expect(global.fetch).not.toHaveBeenCalled();
+    clock.mockReturnValue(Date.parse("2026-12-28T07:00:00.000Z"));
+    await expect(recordDevAlert(alert)).resolves.toEqual({ phoneNotified: true, deliveryError: null });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
 });
 
 

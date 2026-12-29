@@ -17,6 +17,30 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "pedidos-restaurantes-natal-2026",
+        title: "Véspera ou dia de Natal: como mudaram os pedidos em restaurantes em 2026?",
+        shortTitle: "Pedidos em restaurantes no Natal de 2026",
+        metaTitle: "Pedidos em Restaurantes no Natal de 2026 | Pesquisa iMenu",
+        metaDescription: "Pesquisa iMenu com 4.822 pedidos concluídos em 123 restaurantes: quedas de 55,1% na véspera e 71,6% no Natal de 2026, frente aos dias de referência.",
+        excerpt: "Na amostra de 123 restaurantes, o total de pedidos da véspera e do dia de Natal caiu 64,4% frente às quintas e sextas anteriores. Veja os dados de volume, horários e ticket.",
+        category: "Vendas",
+        readingTime: "5 min de leitura",
+        publishedAt: "2026-12-27",
+        updatedAt: "2026-12-27",
+    },
+    {
+        slug: "como-organizar-cardapio-digital-com-ia",
+        title: "Como organizar o cardápio digital com IA",
+        shortTitle: "Organização de cardápio com IA",
+        metaTitle: "Como Organizar o Cardápio Digital com IA | iMenu",
+        metaDescription: "Aprenda a ativar a otimização automática do cardápio digital, fixar categorias e entender os resultados ou voltar à ordem manual no iMenu.",
+        excerpt: "Veja como a inteligência artificial ajusta a ordem de categorias e produtos, como manter categorias fixas e como acompanhar o desempenho do cardápio.",
+        category: "Cardápio",
+        readingTime: "4 min de leitura",
+        publishedAt: "2026-12-27",
+        updatedAt: "2026-12-27",
+    },
+    {
         slug: "monitor-de-cozinha-kds",
         title: "Como usar o iMenu como monitor de cozinha (KDS)",
         shortTitle: "Monitor de cozinha no iMenu",

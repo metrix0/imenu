@@ -10,7 +10,7 @@ import { PromotionBadge } from "./PromotionBanner";
 import Tooltip from "@/components/ui/Tooltip";
 import HybridModal from "@/components/ui/HybridModal";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { MenuBackLayer } from "@/lib/menu/navigationHistory";
 import {formatPrice, promotionPrice} from "@/lib/utils/formatPrice";
 import { captureConsumerEvent } from "@/lib/analytics/captureConsumerEvent";
@@ -23,18 +23,25 @@ import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { fiscalCpf } from "@/lib/nfce/cpf";
 
+const promotionRowStyles = "flex items-center gap-1.5 max-[360px]:gap-[3px] whitespace-nowrap [&>[data-ui=badge]]:min-w-0 [&>[data-ui=badge]]:shrink [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1.5 max-md:[&>[data-ui=badge]]:!text-[10px]";
+type PromotionPlacement = "inline" | "above" | "above-overflow";
+
 export default function CartBar({
+                                    barRef,
                                     onOpenCartAction,
                                     cartOpen,
+                                    cartClosing,
                                     restaurant,
-                                    setCartOpenAction,
+                                    onCloseCartAction,
     closeItemModalOpen, trackMeta, metaPixelId, slug, tableOrder, selectedTableId,
-    selectedTableName, promotionResult, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
+    selectedTableName, promotionResult, serviceFee, serviceFeeRequired = false, requiresSchedule = false, deliveryCpfRequired = false, onBackLayersChange
                                 }: {
+    barRef: Ref<HTMLDivElement>;
     onOpenCartAction: () => void,
     cartOpen: boolean,
+    cartClosing: boolean,
     restaurant: any,
-    setCartOpenAction: React.Dispatch<React.SetStateAction<boolean>>;
+    onCloseCartAction: () => void;
     closeItemModalOpen: () => void;
     trackMeta?: TrackMetaFunnelEvent;
     metaPixelId?: string | null;
@@ -43,6 +50,8 @@ export default function CartBar({
     selectedTableId?: string | null;
     selectedTableName?: string | null;
     promotionResult?: PromotionResult;
+    serviceFee?: { percentage: number; cents: number };
+    serviceFeeRequired?: boolean;
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
     onBackLayersChange?: (layers: MenuBackLayer[]) => void;
@@ -94,6 +103,104 @@ export default function CartBar({
         return ranges.length === 0;
     })();
     const isContinueBlocked = useCheckoutStore(state => state.isContinueBlocked);
+
+    const promotionLabels = promotionResult?.promotion?.benefits.map(({ label }) => {
+        const gift = label.match(/^(\d+× .+) grátis$/s);
+        return gift ? `Grátis: ${gift[1]}` : label;
+    }) ?? [];
+    const hasPromotions = promotionLabels.length > 0;
+    const hasMultiplePromotions = promotionLabels.length > 1;
+    const firstGiftWord = promotionLabels[0]?.match(/^Grátis: \d+× .*?\p{L}\S*/su)?.[0];
+    const measureFirstWord = Boolean(firstGiftWord);
+    const measurePromotions = items.length > 0 && hasPromotions;
+    const actionLabel = !cartOpen
+        ? "Ver Sacola"
+        : isTableOrder && step === "info" ? "Confirmar pedido" : step === "checkout" ? "Confirmar" : "Continuar";
+    const actionLoading = cartOpen && isContinueBlocked;
+    const footerRow = useRef<HTMLDivElement>(null);
+    const previousButtonSize = useRef<{ width: number; viewport: number } | null>(null);
+    const buttonWidthAnimation = useRef<Animation | null>(null);
+
+    useLayoutEffect(() => {
+        const button = footerRow.current?.querySelector<HTMLButtonElement>("button");
+        const previous = previousButtonSize.current;
+        const animation = buttonWidthAnimation.current;
+        const startWidth = animation?.playState === "running" &&
+            animation.effect instanceof KeyframeEffect && animation.effect.target === button
+            ? button?.getBoundingClientRect().width
+            : previous?.width;
+
+        animation?.cancel();
+        buttonWidthAnimation.current = null;
+
+        const width = button?.getBoundingClientRect().width;
+        const viewport = window.innerWidth;
+        previousButtonSize.current = width === undefined ? null : { width, viewport };
+
+        if (!button || width === undefined || startWidth === undefined || startWidth === width ||
+            previous?.viewport !== viewport || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        buttonWidthAnimation.current = button.animate(
+            [{ width: startWidth + "px" }, { width: width + "px" }],
+            { duration: 180, easing: "ease-out" },
+        );
+    }, [actionLabel, actionLoading, items.length > 0]);
+
+    const totalColumn = useRef<HTMLDivElement>(null);
+    const promotionMeasurement = useRef<HTMLSpanElement>(null);
+    const firstWordMeasurement = useRef<HTMLSpanElement>(null);
+    const overflowMeasurement = useRef<HTMLSpanElement>(null);
+    const [promotionPlacement, setPromotionPlacement] = useState<PromotionPlacement>("above");
+    const [visibleOverflowBadges, setVisibleOverflowBadges] = useState([0]);
+    useLayoutEffect(() => {
+        const footer = footerRow.current;
+        const column = totalColumn.current;
+        const measurement = promotionMeasurement.current;
+        const wordMeasurement = firstWordMeasurement.current;
+        const overflow = overflowMeasurement.current;
+        if (!measurePromotions || !footer || !column || !measurement) return;
+
+        const update = () => {
+            const inlineWidth = column.getBoundingClientRect().width;
+            if (measurement.getBoundingClientRect().width <= inlineWidth ||
+                (!hasMultiplePromotions && wordMeasurement && wordMeasurement.getBoundingClientRect().width <= inlineWidth)) {
+                setPromotionPlacement("inline");
+                return;
+            }
+
+            const [firstBadge, ...extraBadges] = Array.from(measurement.children).slice(1);
+            const firstBadgeBounds = firstBadge.getBoundingClientRect();
+            const firstWordWidth = wordMeasurement?.lastElementChild?.getBoundingClientRect().width;
+            const firstBadgeWidth = Math.min(firstBadgeBounds.width, firstWordWidth ?? firstBadgeBounds.width);
+            const gap = Number.parseFloat(getComputedStyle(measurement).columnGap);
+            const extraWidths = extraBadges.map(badge => badge.getBoundingClientRect().width + gap);
+            const upperRowWidth = footer.getBoundingClientRect().width;
+            const groupWidth = extraWidths.reduce((width, badgeWidth) => width + badgeWidth, firstBadgeWidth);
+            if (!overflow || groupWidth <= upperRowWidth) {
+                setPromotionPlacement("above");
+                return;
+            }
+
+            const visible = [0];
+            let remaining = upperRowWidth - firstBadgeWidth - gap - overflow.getBoundingClientRect().width;
+            extraWidths.forEach((width, index) => {
+                if (width <= remaining) {
+                    visible.push(index + 1);
+                    remaining -= width;
+                }
+            });
+            setVisibleOverflowBadges(visible);
+            setPromotionPlacement("above-overflow");
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(footer);
+        observer.observe(column);
+        observer.observe(measurement);
+        if (wordMeasurement) observer.observe(wordMeasurement);
+        if (overflow) observer.observe(overflow);
+        return () => observer.disconnect();
+    }, [measurePromotions, measureFirstWord, hasMultiplePromotions]);
 
     useEffect(() => {
         const promotionId = promotionResult?.promotion?.id || null;
@@ -190,7 +297,9 @@ export default function CartBar({
           );
 
     const deliveryUnavailable = cartOpen && step !== "cart" && missingDeliveryOrigin && !isPickup;
-    const disabledContinue = deliveryUnavailable || (cartOpen && step === "info" && !allRequiredFilled);
+    const onServiceFeeStep = cartOpen && step === (isTableOrder ? "info" : "checkout");
+    const missingServiceFee = onServiceFeeStep && serviceFeeRequired && !serviceFee;
+    const disabledContinue = deliveryUnavailable || missingServiceFee || (cartOpen && step === "info" && !allRequiredFilled);
 
     const missingFields: string[] = [];
     if (isTableOrder) {
@@ -214,6 +323,7 @@ export default function CartBar({
 
     const originalTotalCents = total + delivery_fee_cents;
     const finalTotalCents = promotionResult?.total_cents ?? Math.max(originalTotalCents - discount_cents, 0);
+    const displayedServiceFee = onServiceFeeStep ? serviceFee?.cents ?? 0 : 0;
     const hasDiscount = (promotionResult?.discount_cents ?? discount_cents) > 0;
 
     const consumerProperties = () => {
@@ -235,9 +345,9 @@ export default function CartBar({
     };
 
     const maybeWrap = (children: React.ReactNode) => {
-        if (disabledContinue && !deliveryUnavailable && step === "info") {
+        if (missingServiceFee || (disabledContinue && !deliveryUnavailable && step === "info")) {
             return (
-                <Tooltip text={tooltipText}  position="left" className={!disabledContinue ? "!hidden" : ""} tooltipClassName={!disabledContinue ? "!hidden" : ""}>
+                <Tooltip text={missingServiceFee ? "Selecione uma taxa de serviço." : tooltipText} position="left" className={!disabledContinue ? "!hidden" : ""} tooltipClassName={!disabledContinue ? "!hidden" : ""}>
                     {children}
                 </Tooltip>
             );
@@ -256,7 +366,16 @@ export default function CartBar({
     async function handleClick() {
         if (deliveryUnavailable) return;
         closeItemModalOpen();
-        if (cartOpen && step === "cart") {
+        if (!cartOpen) {
+            captureConsumerEvent(
+                CONSUMER_EVENTS.informationStarted,
+                consumerProperties()
+            );
+            onOpenCartAction();
+            return;
+        }
+
+        if (step === "cart") {
             const totalCents = items.reduce((acc,i)=>acc+i.total_cents,0);
 
             if (!isTableOrder && totalCents < restaurant.min_order_cents) {
@@ -319,15 +438,6 @@ export default function CartBar({
 
         if (!isTableOrder && !isPickup && cartOpen && step === "info" && fee === null) {
             setShowAddressWarning(true)
-            return;
-        }
-
-        if (!cartOpen) {
-            captureConsumerEvent(
-                CONSUMER_EVENTS.informationStarted,
-                consumerProperties()
-            );
-            onOpenCartAction();
             return;
         }
 
@@ -437,7 +547,8 @@ export default function CartBar({
             : "";
         const changeObservation = changeFor ? `Troco para: R$ ${changeFor}` : "";
         const currentPromotion = promotionResult;
-        const total_cents = currentPromotion?.total_cents ?? subtotal_cents + delivery_fee_cents - discount_cents;
+        const totalBeforeServiceFee = currentPromotion?.total_cents ?? subtotal_cents + delivery_fee_cents - discount_cents;
+        const total_cents = totalBeforeServiceFee + (serviceFee?.cents ?? 0);
 
         if (trackMeta && !isTableOrder && checkout.pagamento && !metaCheckout.current.payment) {
             metaCheckout.current.payment = true;
@@ -456,7 +567,8 @@ export default function CartBar({
         const body = {
             restaurantId: restaurant.id,
             ...(metaPixelId ? { meta_tracking: true } : {}),
-            expected_promotion: { id: currentPromotion?.promotion?.id || null, total_cents },
+            expected_promotion: { id: currentPromotion?.promotion?.id || null, total_cents: totalBeforeServiceFee },
+            ...(serviceFee ? { service_fee_percentage: serviceFee.percentage, expected_service_fee_cents: serviceFee.cents } : {}),
             customer_name: checkout.nome,
             customer_address_details: pickup || isTableOrder ? null : {cep:checkout.cep,rua:checkout.rua,bairro:checkout.bairro,numero:checkout.numero,cidade:checkout.cidade,estado:checkout.estado,complemento:checkout.complemento,referencia:checkout.referencia},
             customer_phone: isTableOrder ? null : checkout.celular,
@@ -692,7 +804,7 @@ export default function CartBar({
             </p>
             <Button variant="primary" className="w-full py-3 text-sm" onClick={() => {
                 setCartWarningVisible(false);
-                setCartOpenAction(false);
+                onCloseCartAction();
             }}>
                 Adicionar mais itens
             </Button>
@@ -702,41 +814,63 @@ export default function CartBar({
         </div>
     );
 
+    const totalLabel = isTableOrder
+        ? selectedTableName ? `Total • ${selectedTableName}` : "Total"
+        : isPickup ? "Total para retirada"
+        : checkoutState.delivery_fee_cents ? "Total com a entrega" : "Total sem a entrega";
+    const promotionBadges = promotionLabels.map((label, index) => (
+        <PromotionBadge key={index}>
+            <span className="truncate" title={label}>{label}</span>
+        </PromotionBadge>
+    ));
+    const hiddenPromotions = promotionLabels.filter((_, index) => !visibleOverflowBadges.includes(index));
+    const morePromotions = hiddenPromotions.join(" · ");
+
     return (
         <>
-            <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
-                {promotionResult?.promotion && (
-                    <div className="mb-2 flex flex-wrap gap-1.5 md:hidden" aria-live="polite">
-                        {promotionResult.promotion.benefits.map((benefit, index) => (
-                            <PromotionBadge key={index}>
-                                Promoção: {benefit.label}
-                            </PromotionBadge>
-                        ))}
+            <div ref={barRef} className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen || cartClosing ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 max-[360px]:px-3 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
+                {hasPromotions && promotionPlacement !== "inline" && (
+                    <div className={`${promotionRowStyles} mb-2 overflow-hidden [&>[data-ui=badge]:not(:first-child)]:shrink-0`} aria-live="polite">
+                        {promotionPlacement === "above-overflow" ? (
+                            <>
+                                {visibleOverflowBadges.map(index => promotionBadges[index])}
+                                <PromotionBadge>
+                                    <span title={morePromotions} aria-label={morePromotions}>+{hiddenPromotions.length}</span>
+                                </PromotionBadge>
+                            </>
+                        ) : promotionBadges}
                     </div>
                 )}
-                <div className="relative z-10 flex items-center justify-between gap-3 w-full md:px-7 2xl:px-12">
-                    <div className="flex flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
-                        <span>
-                            {isTableOrder
-                                ? selectedTableName ? `Total • ${selectedTableName} ` : "Total "
-                                : isPickup ? "Total para retirada "
-                                : checkoutState.delivery_fee_cents === null || checkoutState.delivery_fee_cents === undefined || !checkoutState.delivery_fee_cents
-                                    ? "Total sem a entrega " : "Total com a entrega "}
-                            {promotionResult?.promotion && (
-                                <span className="ml-2 hidden md:inline-flex items-center gap-1.5 whitespace-nowrap align-middle" aria-live="polite">
-                                    {promotionResult.promotion.benefits.map((benefit, index) => (
-                                        <PromotionBadge key={index}>
-                                            Promoção: {benefit.label}
-                                        </PromotionBadge>
-                                    ))}
+                <div ref={footerRow} className="relative z-10 flex items-end justify-between gap-3 max-[360px]:gap-2 w-full md:items-center md:px-7 2xl:px-12">
+                    <div ref={totalColumn} className="flex min-w-0 flex-1 flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
+                        {hasPromotions && (
+                            <span className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden" aria-hidden="true">
+                                <span ref={promotionMeasurement} className={`${promotionRowStyles} w-max`}>
+                                    <span>{totalLabel}</span>
+                                    {promotionBadges}
                                 </span>
-                            )}
+                                {firstGiftWord && (
+                                    <span ref={firstWordMeasurement} className={`${promotionRowStyles} w-max`}>
+                                        <span>{totalLabel}</span>
+                                        <PromotionBadge>{firstGiftWord}…</PromotionBadge>
+                                    </span>
+                                )}
+                                {hasMultiplePromotions && (
+                                    <span ref={overflowMeasurement} className={`${promotionRowStyles} w-max`}>
+                                        <PromotionBadge>+{promotionLabels.length - 1}</PromotionBadge>
+                                    </span>
+                                )}
+                            </span>
+                        )}
+                        <span className={`${promotionRowStyles} overflow-hidden`} aria-live="polite">
+                            <span className={hasPromotions && promotionPlacement === "inline" ? "shrink-0" : "truncate"}>{totalLabel}</span>
+                            {promotionPlacement === "inline" && promotionBadges}
                         </span>
                         <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
                             <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
-                                {formatPrice(hasDiscount ? finalTotalCents : displayTotalCents)}
+                                {formatPrice((hasDiscount ? finalTotalCents : displayTotalCents) + displayedServiceFee)}
                             </strong>
-                            {hasDiscount && <del className="whitespace-nowrap">{formatPrice(displayTotalCents)}</del>}
+                            {hasDiscount && <del className="whitespace-nowrap">{formatPrice(displayTotalCents + displayedServiceFee)}</del>}
                             <span className="whitespace-nowrap">{itemCount} {itemCount === 1 ? "item" : "itens"}</span>
                         </span>
                     </div>
@@ -744,14 +878,14 @@ export default function CartBar({
                     {maybeWrap(
                         <Button
                             variant="primary"
+                            appearance="storefront"
                             onClick={handleClick}
-                            loading={isContinueBlocked}
+                            style={{ overflow: "hidden", whiteSpace: "nowrap" }}
+                            loading={actionLoading}
                             disabled={disabledContinue}
-                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-4 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
+                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-5 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
                         >
-                            {isTableOrder && step === "info"
-                                ? "Confirmar pedido"
-                                : step === "checkout" ? "Confirmar" : cartOpen ? "Continuar" : "Ver Sacola"}
+                            {actionLabel}
                         </Button>
                     )}
                 </div>

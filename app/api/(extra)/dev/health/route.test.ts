@@ -31,6 +31,15 @@ test("mark-all only acknowledges visible alerts", async () => {
     expect((query as jest.Mock).mock.calls[0][0]).toContain("source IS DISTINCT FROM 'gemini'");
 });
 
+test.each(["unread", "history"])("%s excludes successful payout WhatsApp notices", async view => {
+    const response = await GET(new Request(`https://example.com/api/dev/health?section=alerts&view=${view}`));
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenCalledTimes(2);
+    for (const [sql] of (query as jest.Mock).mock.calls) {
+        expect(sql).toContain("(source IS DISTINCT FROM 'payouts' OR operation IS DISTINCT FROM 'Aviso via WhatsApp' OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'blast')");
+    }
+});
+
 test("shows the local IBGE check in the existing Health connections", async () => {
     const response = await GET(new Request("https://example.com/api/dev/health"));
     expect(response.status).toBe(200);

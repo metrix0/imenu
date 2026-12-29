@@ -325,7 +325,7 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
         await page.waitForFunction(() => document.body.textContent.includes("Pagamento"));
         await screenshot(page,"checkout-payment-"+method);
         const paymentLabel = {
-            pix: "Pix (Online)",
+            pix: "Pix",
             dinheiro: "Dinheiro",
             "credito-entrega": "Crédito (Na retirada)",
             "debito-entrega": "Débito (Na retirada)",

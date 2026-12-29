@@ -80,11 +80,13 @@ async function notify(
     try {
         let phoneNotified = false;
         let maintenanceSuppressed = false;
+        let overnightSuppressed = false;
         await sendNtfyNotification({
             source,
             onResult: result => {
                 phoneNotified = result.phoneNotified;
                 maintenanceSuppressed = result.maintenanceSuppressed === true;
+                overnightSuppressed = result.overnightSuppressed === true;
             },
             severity: typeof input.severity === "string" && ["info","warning","error","critical"].includes(input.severity) ? input.severity : undefined,
             title: title || "iMenu",
@@ -95,6 +97,13 @@ async function notify(
             incidentKey: typeof input.incidentKey === "string" && input.incidentKey.trim() ? input.incidentKey.trim().slice(0,200) : undefined,
             message,
         });
+        if (overnightSuppressed) {
+            // Older VPS monitors use the HTTP status as the delivery acknowledgement.
+            return NextResponse.json({ success: false, skipped: true, maintenanceSuppressed: true }, {
+                status: 503,
+                headers: { "Retry-After": "60" },
+            });
+        }
         return NextResponse.json(phoneNotified
             ? { success: true }
             : { success: false, skipped: true, ...(maintenanceSuppressed ? { maintenanceSuppressed: true } : {}) });

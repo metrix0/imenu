@@ -41,7 +41,8 @@ integrationTest("critical order, loyalty, stock, payout and WhatsApp SQL execute
             customer_phone text, customer_address text, delivery_eta timestamptz, scheduled_for timestamptz,
             payment_method text, is_delivery text, loyalty_points_used integer DEFAULT 0, coupon_id uuid,
             coupon_code text, coupon_discount_cents numeric, table_id uuid, table_name_snapshot text,
-            applied_promotion jsonb, whatsapp_chat_id text, updated_at timestamp,
+            applied_promotion jsonb, whatsapp_chat_id text, pix_auto_refund_status text, updated_at timestamp,
+            service_fee_percentage integer, service_fee_cents integer,
             loyalty_credited boolean DEFAULT false, loyalty_credit_cycle_id uuid, loyalty_reward_cycle_id uuid
         );
         CREATE TABLE public.delivery_imported_orders (order_id uuid);
@@ -79,10 +80,12 @@ integrationTest("critical order, loyalty, stock, payout and WhatsApp SQL execute
 
         const insertOrder = statement(orders, /^INSERT INTO orders \(/);
         const createOrder = async (customerPhone: string) => (await client.query(insertOrder, [
-            restaurant, "pending_physical_payment", 1000, 0, 900, "Fixture", customerPhone, null,
-            null, null, "dinheiro", "retirada", 0, null, "TEST", 100, null, null, "{}", null
+            restaurant, "pending_physical_payment", 1000, 0, 990, "Fixture", customerPhone, null,
+            null, null, "dinheiro", "retirada", 0, null, "TEST", 100, null, null, "{}", null, 10, 90
         ])).rows[0].id as string;
         const orderId = await createOrder(phone);
+        expect((await client.query("SELECT service_fee_percentage,service_fee_cents FROM orders WHERE id=$1", [orderId])).rows[0])
+            .toEqual({ service_fee_percentage: 10, service_fee_cents: 90 });
         const autoAccept = statement("lib/services/autoAcceptOrders.ts", /^UPDATE public\.orders o SET status/);
         expect((await client.query(autoAccept, [orderId, "pending_physical_payment"])).rowCount).toBe(1);
         expect((await client.query(autoAccept, [orderId, "pending_physical_payment"])).rowCount).toBe(0);
@@ -90,9 +93,9 @@ integrationTest("critical order, loyalty, stock, payout and WhatsApp SQL execute
         const promo = statement(edit, /^SELECT p\.item_id, p\.type, p\.value FROM promotions/);
         expect((await client.query(promo, [restaurant, [item]])).rows).toEqual([{ item_id: item, type: "fixed", value: "800" }]);
         const updateOrder = statement(edit, /^UPDATE orders SET customer_name/);
-        expect((await client.query(updateOrder, ["Edited", phone, null, 800, 0, 700, 100, "{}", "retirada", null, null, "dinheiro", orderId, restaurant])).rowCount).toBe(1);
-        expect((await client.query("SELECT total_cents,coupon_discount_cents,status FROM orders WHERE id=$1", [orderId])).rows[0])
-            .toEqual({ total_cents: 700, coupon_discount_cents: "100", status: "preparing" });
+        expect((await client.query(updateOrder, ["Edited", phone, null, 800, 0, 770, 100, "{}", "retirada", null, null, "dinheiro", orderId, restaurant, 70])).rowCount).toBe(1);
+        expect((await client.query("SELECT total_cents,coupon_discount_cents,status,service_fee_cents FROM orders WHERE id=$1", [orderId])).rows[0])
+            .toEqual({ total_cents: 770, coupon_discount_cents: "100", status: "preparing", service_fee_cents: 70 });
 
         const reserveStock = statement(orders, /^UPDATE items SET stock_quantity = GREATEST/);
         const restoreStock = statement(status, /^UPDATE items SET stock_quantity = stock_quantity \+ /);
@@ -115,7 +118,7 @@ integrationTest("critical order, loyalty, stock, payout and WhatsApp SQL execute
         expect((await client.query("SELECT loyalty_credited,loyalty_credit_cycle_id FROM orders WHERE id=$1", [orderId])).rows[0])
             .toEqual({ loyalty_credited: true, loyalty_credit_cycle_id: cycle.id });
         const changeStatus = statement(status, /^UPDATE orders SET status = /);
-        await client.query(changeStatus, ["done", orderId]);
+        await client.query(changeStatus, ["done", orderId, null]);
         expect((await client.query("SELECT status FROM orders WHERE id=$1", [orderId])).rows[0].status).toBe("done");
 
         expect(await redeemManagedLoyalty(pg, balance, 4)).toBe(cycle.id);
@@ -123,7 +126,7 @@ integrationTest("critical order, loyalty, stock, payout and WhatsApp SQL execute
         await restoreLoyaltyReward(pg, { ...order, loyalty_reward_cycle_id: cycle.id }, phone, 4);
         expect((await lockLoyaltyBalance(pg, restaurant, phone))?.current_count).toBe(4);
         await cancelLoyaltyCredit(pg, { ...order, loyalty_credit_cycle_id: cycle.id }, phone);
-        await client.query(changeStatus, ["canceled", orderId]);
+        await client.query(changeStatus, ["canceled", orderId, null]);
         expect((await lockLoyaltyBalance(pg, restaurant, phone))?.current_count).toBe(3);
         expect((await client.query("SELECT status,loyalty_credited FROM orders WHERE id=$1", [orderId])).rows[0])
             .toEqual({ status: "canceled", loyalty_credited: false });

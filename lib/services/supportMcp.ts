@@ -218,7 +218,14 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
             "Use when you understand from the conversation that the customer wants human support. Call at most once per customer turn. The first call records the up-to-1-business-day confirmation; only a later customer message that you interpret as a positive confirmation or renewed human-support request can complete the handoff.",
         inputSchema: {
             type: "object",
-            properties: { reason: { type: "string" } },
+            properties: {
+                reason: { type: "string" },
+                integration_details: {
+                    type: "string",
+                    enum: ["missing", "provided"],
+                    description: "Na confirmação do encaminhamento de uma nova integração, use missing se o cliente ainda não especificou qual integração deseja e provided se já especificou. Omita para outros assuntos ou para configurar integrações existentes.",
+                },
+            },
             additionalProperties: false,
         },
     },
@@ -1093,9 +1100,13 @@ export async function executeSupportMcpTool(
             );
         }
 
+        const integrationDetails = args.integration_details;
         return {
             state: "handed_off",
             handed_off: true,
+            ...(integrationDetails === "missing" || integrationDetails === "provided"
+                ? { integration_details: integrationDetails }
+                : {}),
             reason: String(args.reason || "").trim() || null,
             message:
                 "A equipe de suporte já tem acesso à esta conversa e entrará em contato em breve neste chat. Para agilizarmos o atendimento, qual sua dúvida?",

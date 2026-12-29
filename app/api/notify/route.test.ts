@@ -99,6 +99,17 @@ test("host monitor receives explicit suppression acknowledgement", async () => {
         input.onResult({ phoneNotified: false, deliveryError: null, maintenanceSuppressed: true });
     });
     const response = await notify("TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: false, skipped: true, maintenanceSuppressed: true });
+});
+
+test("overnight suppression keeps alerts pending on monitors that only read the HTTP status", async () => {
+    (sendNtfyNotification as jest.Mock).mockImplementationOnce(async input => {
+        input.onResult({ phoneNotified: false, deliveryError: null, maintenanceSuppressed: true, overnightSuppressed: true });
+    });
+    const response = await notify("host:disk-over-80-percent (1)");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("60");
     expect(await response.json()).toEqual({ success: false, skipped: true, maintenanceSuppressed: true });
 });
 

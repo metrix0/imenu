@@ -12,6 +12,7 @@ import {formatPrice, formatPriceNoRS, promotionPrice} from "@/lib/utils/formatPr
 import ModalMobile from "@/components/ui/HybridModal";
 import Loader from "@/components/ui/Loader";
 import Tooltip from "@/components/ui/Tooltip";
+import QuantityStepper from "@/components/costumer/QuantityStepper";
 import { captureConsumerEvent } from "@/lib/analytics/captureConsumerEvent";
 import { CONSUMER_EVENTS } from "@/lib/analytics/consumerEvents";
 import { metaCommerceData, type TrackMetaFunnelEvent } from "@/lib/analytics/metaEvents";
@@ -506,48 +507,20 @@ export default function ItemModal({
                                                         )}
                                                     </div>
 
-                                                    {quantity === 0 ? (
-                                                        <button
-                                                            type="button"
-                                                            aria-label={`Adicionar ${si.name}`}
-                                                            disabled={quantityLimitReached || (sc.max_per_option != null && quantity >= sc.max_per_option)}
-                                                            onClick={() => {
-                                                                changeSubitemQuantity(sc, si, 1);
-                                                                if (sc.max_select > 0 && quantityGroupCount + 1 === sc.max_select) {
-                                                                    scrollToNextSubcategory(sc);
-                                                                }
-                                                            }}
-                                                            className="cursor-pointer size-11 shrink-0 rounded-full border border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-muted,#6b7280)] flex items-center justify-center disabled:cursor-default disabled:opacity-40"
-                                                        >
-                                                            <FontAwesomeIcon icon={icons.faPlus} className="text-xs 2xl:text-lg" />
-                                                        </button>
-                                                    ) : (
-                                                        <div className="flex shrink-0 items-center rounded-xl border border-[var(--im-menu-border,#e5e7eb)]">
-                                                            <button
-                                                                type="button"
-                                                                aria-label={`Remover ${si.name}`}
-                                                                onClick={() => changeSubitemQuantity(sc, si, -1)}
-                                                                className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] cursor-pointer"
-                                                            >
-                                                                <FontAwesomeIcon icon={icons.faMinus} />
-                                                            </button>
-                                                            <span className="min-w-5 text-center text-[15px] 2xl:text-lg">{quantity}</span>
-                                                            <button
-                                                                type="button"
-                                                                aria-label={`Adicionar ${si.name}`}
-                                                                disabled={quantityLimitReached || (sc.max_per_option != null && quantity >= sc.max_per_option)}
-                                                                onClick={() => {
-                                                                    changeSubitemQuantity(sc, si, 1);
-                                                                    if (sc.max_select > 0 && quantityGroupCount + 1 === sc.max_select) {
-                                                                        scrollToNextSubcategory(sc);
-                                                                    }
-                                                                }}
-                                                                className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-link,#f14400)] cursor-pointer disabled:cursor-default disabled:opacity-40"
-                                                            >
-                                                                <FontAwesomeIcon icon={icons.faPlus} />
-                                                            </button>
-                                                        </div>
-                                                    )}
+                                                    <QuantityStepper
+                                                        quantity={quantity}
+                                                        collapseAtZero
+                                                        increaseLabel={`Adicionar ${si.name}`}
+                                                        decreaseLabel={`Remover ${si.name}`}
+                                                        increaseDisabled={quantityLimitReached || (sc.max_per_option != null && quantity >= sc.max_per_option)}
+                                                        onDecrease={() => changeSubitemQuantity(sc, si, -1)}
+                                                        onIncrease={() => {
+                                                            changeSubitemQuantity(sc, si, 1);
+                                                            if (sc.max_select > 0 && quantityGroupCount + 1 === sc.max_select) {
+                                                                scrollToNextSubcategory(sc);
+                                                            }
+                                                        }}
+                                                    />
                                                 </div>
                                             );
                                         }
@@ -721,38 +694,26 @@ export default function ItemModal({
             </div>
 
             {!readOnly && <div className="absolute left-0 right-0 bottom-0 bg-[var(--im-menu-surface,#fff)] border-t border-[var(--im-menu-border,#e5e7eb)] pt-5 pb-14 md:pb-8 px-4 flex items-center gap-3">
-                <div className="flex items-center border border-[var(--im-menu-border,#e5e7eb)] rounded-xl shrink-0 min-w-28 justify-between">
-                    <button
-                        aria-label="Diminuir quantidade"
-                        onClick={() => changeQty(-1)}
-                        className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] cursor-pointer  2xl:text-lg"
-                    >
-                        <FontAwesomeIcon icon={icons.faMinus} />
-                    </button>
-
-                    <span className="text-[16px]  2xl:text-lg">{qty}</span>
-
-                    <button
-                        aria-label="Aumentar quantidade"
-                        onClick={() => changeQty(1)}
-                        className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-link,#f14400)] cursor-pointer  2xl:text-lg"
-                    >
-                        <FontAwesomeIcon icon={icons.faPlus} />
-                    </button>
-                </div>
+                <QuantityStepper
+                    quantity={qty}
+                    decreaseDisabled={qty <= 1}
+                    increaseDisabled={qty >= 99}
+                    onDecrease={() => changeQty(-1)}
+                    onIncrease={() => changeQty(1)}
+                />
 
                 <Tooltip
                     text={disabledReason}
                     showOnClick
                     portal={false}
-                    parentClassName="flex-1"
+                    parentClassName="min-w-0 flex-1"
                     size="line"
                     tooltipClassName="text-center"
                 >
                     <button
                         aria-disabled={!canAdd || !canOrder}
                         onClick={handleAdd}
-                        className={`cursor-pointer w-full 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 flex flex-wrap gap-x-1 items-center justify-between text-sm font-semibold ${
+                        className={`cursor-pointer w-full 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 grid grid-cols-[minmax(0,var(--cta-inset))_auto_minmax(8px,1fr)_auto_minmax(0,var(--cta-inset))] [--cta-inset:6px] sm:[--cta-inset:8px] items-center text-sm font-semibold ${
                             !canOrder
                                 ? "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                                 : canAdd
@@ -760,8 +721,8 @@ export default function ItemModal({
                                     : "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                         }`}
                     >
-                        <span>{loadingFlavors ? "Carregando..." : needsNextFlavor ? "Próximo Sabor" : "Adicionar"}</span>
-                        <span>{formatPrice(displayedTotal)}</span>
+                        <span className="col-start-2 text-left">{loadingFlavors ? "Carregando..." : needsNextFlavor ? "Próximo Sabor" : "Adicionar"}</span>
+                        <span className="col-start-4 whitespace-nowrap">{formatPrice(displayedTotal)}</span>
                     </button>
                 </Tooltip>
             </div>}

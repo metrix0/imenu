@@ -27,6 +27,8 @@ export async function GET(
         subtotal_cents,
         applied_promotion,
         delivery_cents,
+        service_fee_cents,
+        service_fee_percentage,
         total_cents,
         delivery_eta,
         scheduled_for,

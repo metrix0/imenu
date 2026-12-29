@@ -11,6 +11,7 @@ export interface Promotion {
 }
 
 export type Restaurant = {
+    service_fee_settings?: unknown;
     pizza_settings?: PizzaSettings;
     automatic_promotions?: import("@/lib/promotions/automatic").AutomaticPromotion[];
     id: string;
@@ -190,6 +191,8 @@ export type Order = {
     coupon_id: string | null;
     coupon_code: string | null;
     coupon_discount_cents: number | null;
+    service_fee_cents?: number | null;
+    service_fee_percentage?: number | null;
     owner_notified: boolean;
     loyalty_credited: boolean;
     loyalty_points_used: number;
