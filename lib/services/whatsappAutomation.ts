@@ -1159,7 +1159,17 @@ async function respondToBotMessage({
                     sessionName, chatId, inboundMessageId: messageId, resolvedPhone: phone, cartAbandoned: aiReply.cartAbandoned,
                 }));
             } else {
-                const text = aiReply?.text || WHATSAPP_AI_FAILURE;
+                let text = aiReply?.text || WHATSAPP_AI_FAILURE;
+                const menuLink = variables.LINK_DO_CARDAPIO;
+                if (prepared.state === "welcome" && aiReply?.text && !hasMedia && menuLink && !text.includes(menuLink)) {
+                    const opening = normalize(body);
+                    const request = opening.replace(/^(?:(?:oi+|ola+|opa|bom dia|boa tarde|boa noite|tudo bem|tudo bom)(?: |$))+/, "");
+                    const browsing = /^(?:menu|cardapio|quero pedir|(?:quero |gostaria de )?(?:fazer )?um pedido)(?: por favor)?$/.test(request);
+                    if (opening && (!request || browsing)) {
+                        const menu = "\n\n📲 *Cardápio*\n" + menuLink;
+                        if (text.length + menu.length <= 1_600) text += menu;
+                    }
+                }
                 // The existing outbound claim and delivery confirmation protect against duplicates.
                 await retryWhatsAppInternalStep("encaminhar resposta", () => sendTrackedText({
                     dedupeKey: `${messageId}:ai`, restaurantId, sessionName, chatId, text,

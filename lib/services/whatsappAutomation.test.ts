@@ -284,6 +284,25 @@ test.each([
     expect(getWhatsAppAiReply).toHaveBeenCalledWith(expect.objectContaining({ body }));
     expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Qual tamanho?");
 });
+test.each(["Oi!", "Olá, bom dia 👋", "Boa noite, tudo bem?", "Quero fazer um pedido"])("includes the menu in the first AI welcome for %s", async body => {
+    welcome = true;
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Olá! Como posso ajudar?" });
+    await processIncomingWhatsAppMessage({ ...input, body });
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Olá! Como posso ajudar?\n\n📲 *Cardápio*\nhttps://example.com/loja");
+});
+
+test.each([
+    [false, "Oi", "Olá!"],
+    [true, "Oi", "Confira https://example.com/loja"],
+    [true, "Oi, onde está meu pedido?", "Qual é o número do pedido?"],
+] as const)("avoids unnecessary menu links (welcome=%s, message=%s)", async (first, body, text) => {
+    welcome = first;
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text });
+    await processIncomingWhatsAppMessage({ ...input, body });
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", text);
+});
+
 test("does not answer if the owner takes over during inference", async () => {
     (getWhatsAppAiReply as jest.Mock).mockImplementation(async () => { mode = "human"; return { text: "Resposta" }; });
     await processIncomingWhatsAppMessage(input);
