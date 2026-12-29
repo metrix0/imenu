@@ -147,7 +147,7 @@ export default function CheckoutCustomerFields({
 
   const fiscalCpfLayout = requiresFiscalCpf || reserveFiscalCpfSpace;
   return (
-    <div className={`space-y-3 ${compactBottom ? "mb-3" : "mb-6"}`}>
+    <div className={`space-y-3 ${compactBottom ? "mb-4" : "mb-6"}`}>
       <Input
         autoComplete="tel"
         inputMode="tel"

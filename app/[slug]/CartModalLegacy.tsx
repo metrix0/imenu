@@ -1017,7 +1017,7 @@ export default function CartModal({
                     {!deliveryDisabled && (
                     <fieldset
                         disabled={isPickup || missingDeliveryOrigin}
-                        className={`motion-safe:transition-opacity ${isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}`}
+                        className={isPickup || missingDeliveryOrigin ? "pointer-events-none opacity-40" : "opacity-100"}
                     >
                         <CheckoutDeliveryFields delivery={deliveryAddress} warningAfterFields={showPickupOption} />
                     </fieldset>

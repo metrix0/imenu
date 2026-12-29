@@ -32,7 +32,7 @@ export default function PickupOption({ address, checked, onChange }: {
     const copyIcon = copyFeedback ? (copyFeedback.success ? icons.faCheck : icons.faTriangleExclamation) : icons.faCopy;
 
     return (
-        <div data-ui="checkout-pickup" title={address || undefined} className="relative mb-4 flex items-center gap-3 py-0.5">
+        <div data-ui="checkout-pickup" title={address || undefined} className="@container relative mb-3.5 flex min-h-11 items-center gap-3 2xl:mb-4">
             <input
                 id={id}
                 type="checkbox"
@@ -48,7 +48,7 @@ export default function PickupOption({ address, checked, onChange }: {
                 {checked && <FontAwesomeIcon icon={icons.faCheck} className="text-[11px] text-white" />}
             </span>
             <div className="min-w-0">
-                <label htmlFor={id} className="block cursor-pointer text-base leading-5 font-semibold after:absolute after:inset-0 2xl:text-lg 2xl:leading-6">
+                <label htmlFor={id} className="block cursor-pointer text-sm leading-5 font-semibold after:absolute after:inset-0 @min-[23rem]:text-base 2xl:@min-[25rem]:text-lg 2xl:@min-[25rem]:leading-6">
                     Retirar no balcão
                 </label>
                 {address && (
