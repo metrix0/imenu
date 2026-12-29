@@ -495,7 +495,7 @@ export default function ItemModal({
                                                     key={si.id}
                                                     className="2xl:text-lg w-full px-4 py-3 flex items-center justify-between gap-4"
                                                 >
-                                                    <div className="text-left">
+                                                    <div className="min-w-0 text-left [overflow-wrap:anywhere]">
                                                         <p className="font-medium 2xl:text-lg">
                                                             {si.name.replace(/\n/g, " ")}
                                                         </p>
@@ -713,7 +713,7 @@ export default function ItemModal({
                     <button
                         aria-disabled={!canAdd || !canOrder}
                         onClick={handleAdd}
-                        className={`cursor-pointer w-full 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 grid grid-cols-[minmax(0,var(--cta-inset))_auto_minmax(8px,1fr)_auto_minmax(0,var(--cta-inset))] [--cta-inset:6px] sm:[--cta-inset:8px] items-center text-sm font-semibold ${
+                        className={`cursor-pointer w-full motion-safe:transition-colors motion-safe:duration-200 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 grid grid-cols-[minmax(0,var(--cta-inset))_auto_minmax(8px,1fr)_auto_minmax(0,var(--cta-inset))] [--cta-inset:6px] sm:[--cta-inset:8px] items-center text-sm font-semibold ${
                             !canOrder
                                 ? "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                                 : canAdd

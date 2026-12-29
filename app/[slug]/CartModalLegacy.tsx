@@ -25,6 +25,7 @@ import { icons } from "@/lib/utils/fontawesome";
 import { faPix } from "@fortawesome/free-brands-svg-icons"
 import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import Input from "@/components/ui/Input";
+import Tooltip from "@/components/ui/Tooltip";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress } from "@/components/costumer/CheckoutDeliveryFields";
 import Dropdown from "@/components/ui/Dropdown";
 import ModalMobile from "@/components/ui/HybridModal";
@@ -831,7 +832,7 @@ export default function CartModal({
                         }}
                     >
 
-                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 " inert={step !== "cart"}>
+                <div className="w-1/3 shrink-0 min-w-0 h-full min-h-0 px-4 2xl:px-8 overflow-y-auto pt-2 [&::-webkit-scrollbar]:!w-1" inert={step !== "cart"}>
                     <div className="flex items-center gap-3 mt-0.5 mb-4">
                         {restaurant?.logo_url && (
                             <Image
@@ -873,6 +874,7 @@ export default function CartModal({
                         const freeItem = promotionResult?.free_items?.find(item => item.cart_index === cartIndex);
                         const lineTotal = promotionPrice(it) || it.unit_price_cents * it.qty;
                         const discountedTotal = Math.max(0, lineTotal - (freeItem?.discount_cents || 0));
+                        const itemName = <RewardItemName name={it.name} isReward={it.is_reward} nameClassName="line-clamp-2 font-semibold text-[15px] leading-5 2xl:text-lg" />;
                         return (
                         <div
                             key={it.id}
@@ -887,7 +889,11 @@ export default function CartModal({
                                     className="w-14 h-14 shrink-0 2xl:w-20 2xl:h-20 rounded-xl object-cover"
                                 />
                                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                                    <RewardItemName name={it.name} isReward={it.is_reward} nameClassName={`font-semibold text-[15px] leading-5 2xl:text-lg ${it.pizza ? "block" : "line-clamp-2"}`} />
+                                    {it.pizza ? (
+                                        <Tooltip text={it.name} showOnClick size="medium" parentClassName="!block" tooltipClassName="!z-[100]">
+                                            <button type="button" className="block w-full cursor-help text-left">{itemName}</button>
+                                        </Tooltip>
+                                    ) : itemName}
 
                                     <p className="font-medium text-sm leading-5 2xl:text-base mt-[3px]">
                                         {freeItem ? <><span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">{discountedTotal === 0 ? "GRÁTIS" : formatPrice(discountedTotal)}</span> <span className="font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs">{formatPrice(it.unit_price_cents * it.qty)}</span></> : (it.promotion && it.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}>{formatPrice(promotionPrice(it) || it.unit_price_cents*it.qty)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(it.unit_price_cents*it.qty)}</span></>
@@ -914,7 +920,7 @@ export default function CartModal({
 
                             <QuantityStepper
                                 compact
-                                className="ml-2"
+                                className="ml-2 max-md:-mr-2"
                                 quantity={it.qty}
                                 removeOnDecrease={it.qty === 1}
                                 decreaseLabel={it.qty === 1 ? `Remover ${it.name}` : `Diminuir quantidade de ${it.name}`}
