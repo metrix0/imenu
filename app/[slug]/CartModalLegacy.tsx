@@ -147,6 +147,7 @@ export default function CartModal({
                                        onClose,
                                        restaurant,
     cartBarRef,
+    loyaltyLoading,
     catalogItemsByCategory,
     selectedCouponCode, onSelectItem, tableOrder, selectedTableId,
     selectedTableName, onTableChange, promotionResult, neighborhoodDeliveryRules, smallCityMode = false, requiresSchedule = false, manuallyClosedToday: closedToday, loyaltyOffer, onOpenLoyalty, deliveryCpfRequired = false,
@@ -161,6 +162,7 @@ export default function CartModal({
     serviceFeeRequired?: boolean;
     onServiceFeeChange?: (percentage: number) => void;
     loyaltyOffer?: LoyaltyOffer | null;
+    loyaltyLoading: boolean;
     onOpenLoyalty?: () => void;
     requiresSchedule?: boolean;
     deliveryCpfRequired?: boolean;
@@ -841,7 +843,8 @@ export default function CartModal({
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
-                    {showLoyaltyCard && (
+                    {/* Reveal this section together so loading never moves an already visible control. */}
+                    {!loyaltyLoading && showLoyaltyCard && (
                         <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
                             className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
                             <span className="flex shrink-0 -space-x-2">
@@ -867,7 +870,7 @@ export default function CartModal({
                             </span>
                         </button>
                     )}
-                    {!showLoyaltyCard && (
+                    {!loyaltyLoading && !showLoyaltyCard && (
                         <div className="mt-6 mb-20">
                             <button
                                 onClick={onClose}
@@ -878,7 +881,7 @@ export default function CartModal({
                         </div>
                     )}
 
-                    {upsells.length > 0 && (
+                    {!loyaltyLoading && upsells.length > 0 && (
                     <div className={`relative overflow-hidden mb-10 md:mb-13 ${showLoyaltyCard ? "mt-6" : "-mt-10 md:-mt-13"}`}>
                         <h3 className="text-base font-semibold mb-3">Peça também</h3>
                         <div className={"pointer-events-none w-[20%] h-full absolute -right-1 -top-1 z-232"} style={{ backgroundImage: "linear-gradient(to left, var(--im-menu-fade, rgba(255, 255, 255, 0.67)), transparent)" }}></div>
