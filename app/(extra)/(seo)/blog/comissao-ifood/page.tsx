@@ -3,6 +3,9 @@ import { faPercent } from "@fortawesome/free-solid-svg-icons";
 
 import BlogArticle, { BlogCallout, BlogSection, BlogToolLink } from "@/components/common/blog/BlogArticle";
 import { IfoodOrderCommission } from "@/components/common/restaurant-tools/CalculatorTools";
+import { MenuDemoSurface, WhatsAppDemoSurface } from "@/components/landing/DemoSurface";
+import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
+import { PUBLIC_DEMO_RESTAURANT } from "@/lib/services/whatsappPublicDemo";
 import { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
 import { createBlogArticleMetadata, getBlogArticle } from "@/lib/seo/blogArticles";
 
@@ -16,6 +19,7 @@ const sections = [
     { id: "conta-mensal", label: "Custo mensal" },
     { id: "como-conferir", label: "Conferir o repasse" },
     { id: "comparar", label: "Pedidos diretos" },
+    { id: "demonstracao", label: "Testar o iMenu" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
 
@@ -55,6 +59,19 @@ export default function ComissaoIfoodPage() {
                             <FreeMenuSignupLink className="w-full md:max-lg:px-2 md:max-lg:text-sm">Criar cardápio grátis</FreeMenuSignupLink>
                         </div>
                     </IfoodOrderCommission>
+                </div>
+            }
+            action={
+                <a href="#demonstracao" className="font-semibold text-[#b63500] underline underline-offset-4">
+                    Testar o cardápio e o WhatsApp
+                </a>
+            }
+            ctaTitle="Receba pedidos sem comissão"
+            ctaAction={
+                <div data-seo-signup="final" className="mt-7">
+                    <FreeMenuSignupLink className="max-sm:w-full max-sm:px-2 max-sm:text-sm">
+                        Criar cardápio grátis
+                    </FreeMenuSignupLink>
                 </div>
             }
             sections={sections}
@@ -181,7 +198,26 @@ export default function ComissaoIfoodPage() {
                     opcional (0,99%), o processamento custa cerca de R$ 0,50. Desconte também o frete que a loja
                     assumir e o custo de atrair o cliente antes de comparar as margens.
                 </p>
-                <div data-seo-signup="comparacao" className="leading-normal">
+            </BlogSection>
+
+            <BlogSection id="demonstracao" title="Teste o iMenu como cliente">
+                <div className="grid items-end gap-8 leading-normal max-[370px]:-mx-3 md:grid-cols-2 md:gap-5">
+                    <div className="mx-auto w-full min-w-0 max-w-[23.5rem]">
+                        <h3 className="text-lg font-bold text-gray-950">Cardápio digital grátis</h3>
+                        <p className="mb-4 mt-1 text-sm leading-6">
+                            Escolha uma pizza e veja os preços e sabores no cardápio que o cliente abre pelo link.
+                        </p>
+                        <MenuDemoSurface src={`/${PUBLIC_DEMO_RESTAURANT.slug}?origem=exemplo`} />
+                    </div>
+                    <div className="mx-auto w-full min-w-0 max-w-[23.5rem]">
+                        <h3 className="text-lg font-bold text-gray-950">WhatsApp com IA · iMenu Plus</h3>
+                        <p className="mb-4 mt-1 text-sm leading-6">
+                            O robô grátis envia o link. No Plus ({IA_PLUS_PRICE_LABEL}/mês), a IA fecha o pedido na conversa.
+                        </p>
+                        <WhatsAppDemoSurface />
+                    </div>
+                </div>
+                <div data-seo-signup="comparacao" className="text-center leading-normal">
                     <FreeMenuSignupLink className="max-sm:text-sm">Criar meu cardápio grátis</FreeMenuSignupLink>
                 </div>
             </BlogSection>

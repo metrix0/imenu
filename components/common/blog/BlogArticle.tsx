@@ -41,6 +41,7 @@ type BlogArticleProps = {
     faq: ArticleFaq[];
     relatedSlugs: string[];
     ctaTitle?: string;
+    ctaAction?: React.ReactNode;
     action?: React.ReactNode;
     guideLabel?: string;
     canonicalUrl?: string;
@@ -132,6 +133,7 @@ export default function BlogArticle({
     faq,
     relatedSlugs,
     ctaTitle,
+    ctaAction,
     action,
     guideLabel = "Guia prático para restaurantes",
     canonicalUrl,
@@ -355,7 +357,7 @@ export default function BlogArticle({
 
                     {ctaTitle && (
                         <div className="mt-16">
-                            <RestaurantToolsCta title={ctaTitle} href="/cardapio-digital" />
+                            <RestaurantToolsCta title={ctaTitle} href="/cardapio-digital" action={ctaAction} />
                         </div>
                     )}
                 </div>
