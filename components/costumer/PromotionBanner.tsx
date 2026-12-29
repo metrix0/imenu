@@ -47,7 +47,7 @@ export default function PromotionBanner({
             <PromotionBadge className="relative -top-px">Aplicada</PromotionBadge>
           )}
         </div>
-        <div className="md:min-h-[1.625rem]">
+        <div>
           <p className="text-base panel-type-base font-semibold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg md:inline">
             {description.benefits.charAt(0).toUpperCase() +
               description.benefits.slice(1)}

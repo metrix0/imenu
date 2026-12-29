@@ -623,20 +623,20 @@ export default function ItemModal({
 
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
 
-            <div className="relative w-full h-[clamp(132px,100dvh_-_436px,260px)] md:h-auto md:aspect-square">
+            <div className="relative w-full h-[clamp(132px,100dvh_-_436px,260px)] max-md:[container:product-photo/size] md:h-auto md:aspect-square">
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
                 <button
                     type="button"
                     aria-label="Fechar item"
                     onClick={closeWithAnimation}
-                    className="absolute z-40 left-4 2xl:text-xl 2xl:w-15 2xl:h-10 cursor-pointer top-6 [@media(max-width:767px)_and_(max-height:600px)]:top-3 size-11 bg-white/95 text-[#1d1d1d] shadow-sm rounded-full flex items-center justify-center"
+                    className="absolute z-40 left-4 2xl:text-xl 2xl:w-15 2xl:h-10 cursor-pointer top-6 w-10 h-10 bg-white/95 text-[#1d1d1d] shadow-sm rounded-full flex items-center justify-center"
                 >
                     <FontAwesomeIcon icon={icons.faChevronDown} className={"block md:!hidden"} />
                     <FontAwesomeIcon icon={icons.faTimes} className={"!hidden md:!block"} />
                 </button>
 
-                <div className="absolute left-4 bottom-4 [@media(max-width:767px)_and_(max-height:600px)]:bottom-2 bg-[var(--im-menu-surface,#fff)] shadow-md rounded-full px-3 2xl:px-5 pr-4 2xl:pr-8 py-2 2xl:py-2 flex items-center gap-2 leading-none">
+                <div className="absolute left-4 bottom-4 [@container_product-photo_(height<260px)]:hidden bg-[var(--im-menu-surface,#fff)] shadow-md rounded-full px-3 2xl:px-5 pr-4 2xl:pr-8 py-2 2xl:py-2 flex items-center gap-2 leading-none">
                     {restaurant.logo_url && (
                         <Image
                             src={restaurant.logo_url}
@@ -719,7 +719,7 @@ export default function ItemModal({
                             !canOrder
                                 ? "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                                 : canAdd
-                                    ? "bg-[var(--im-menu-action,#d93d00)] text-white"
+                                    ? "bg-[var(--im-menu-action,#f14400)] text-white"
                                     : "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                         }`}
                     >
