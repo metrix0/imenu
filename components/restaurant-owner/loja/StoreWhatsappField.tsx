@@ -9,7 +9,7 @@ import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { localContactPhone, matchingContactPhones } from "@/lib/utils/contactPhones";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
-function formatPhone(value: string, field: PhoneField): string {
+export function formatPhone(value: string, field: PhoneField): string {
     let digits = value.replace(/\D/g, "");
     if (field === "store_whatsapp" && digits.startsWith("55") && digits.length > 11) digits = digits.slice(2);
     digits = digits.slice(0, 11);
@@ -40,6 +40,16 @@ const phoneFields = {
     },
 };
 
+export async function saveResponsiblePhone(restaurantId: string, digits: string) {
+    const response = await qrTableAuthenticatedFetch(`/api/restaurants/${restaurantId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: digits }),
+    });
+    if (!response.ok) throw new Error(phoneFields.phone.saveError);
+    window.dispatchEvent(new CustomEvent("imenu:responsible-phone-saved", { detail: { restaurantId, digits } }));
+}
+
 function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, labelAction, field }: Props & { field: PhoneField }) {
     const feedbackId = useId();
     const { label, invalidMessage, saveError } = phoneFields[field];
@@ -49,16 +59,14 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
     const [promptPhone, setPromptPhone] = useState<string | null>(null);
     const latestDigits = useRef(value.replace(/\D/g, ""));
     const save = useCallback(async (digits: string) => {
-        const send = field === "phone" ? qrTableAuthenticatedFetch : fetch;
-        const response = await send(`/api/restaurants/${restaurantId}`, {
+        if (field === "phone") return saveResponsiblePhone(restaurantId, digits);
+        const response = await fetch(`/api/restaurants/${restaurantId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ [field]: digits }),
         });
         if (!response.ok) throw new Error(saveError);
-        if (field === "phone") {
-            window.dispatchEvent(new CustomEvent("imenu:responsible-phone-saved", { detail: { restaurantId, digits } }));
-        } else if (digits) {
+        if (digits) {
             // The advisory check is independent of autosave success.
             void (async () => {
                 const { data } = await supabase.from("restaurants").select("phone, store_whatsapp").eq("id", restaurantId).maybeSingle();
@@ -163,13 +171,7 @@ function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: strin
         setSaving(true);
         setError("");
         try {
-            const response = await qrTableAuthenticatedFetch(`/api/restaurants/${restaurantId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ phone: digits }),
-            });
-            if (!response.ok) throw new Error(phoneFields.phone.saveError);
-            window.dispatchEvent(new CustomEvent("imenu:responsible-phone-saved", { detail: { restaurantId, digits } }));
+            await saveResponsiblePhone(restaurantId, digits);
             close();
         } catch {
             setError(phoneFields.phone.saveError);

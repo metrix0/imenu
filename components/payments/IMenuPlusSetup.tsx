@@ -14,6 +14,10 @@ import MenuAppearanceCard from "@/components/restaurant-owner/loja/MenuAppearanc
 import type { StoreProfilePreview } from "@/components/restaurant-owner/loja/StoreProfileManager";
 import WarningBox from "@/components/ui/WarningBox";
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import PanelAppearance from "@/components/ui/PanelAppearance";
+import { formatPhone, saveResponsiblePhone } from "@/components/restaurant-owner/loja/StoreWhatsappField";
+import { localContactPhone, matchingContactPhones } from "@/lib/utils/contactPhones";
 import ListLoader from "@/components/ui/ListLoader";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
 import SaveStatus from "@/components/ui/SaveStatus";
@@ -34,6 +38,12 @@ const CHECKOUT_STEPS = [
     { title: "Explore seu iMenu Plus", description: "Conheça estes recursos e muito mais..." },
 ] as const;
 const FINAL_STEP = CHECKOUT_STEPS.length - 1;
+
+const PHONE_STEP = {
+    title: "Onde receber os avisos?",
+    description: "Hoje, os avisos de repasses e de renovação do Plus vão para o WhatsApp da loja. Use seu número pessoal para que esses avisos não se percam entre os pedidos.",
+};
+type Step = number | "phone";
 
 const SETTINGS = [
     { key: "habit", title: AUTOMATION_LABELS.habit, description: "Lembre o cliente de pedir no horário em que ele costuma comprar.", icon: CalendarClock, step: 1 },
@@ -69,7 +79,7 @@ type MarketingReview = {
     choices: Pick<Values, AutomationKind>;
     unconfigured: AutomationKind[];
 };
-type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview; menuOrderingConfigured: boolean };
+type Setup = { sharedPhone: string; values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview; menuOrderingConfigured: boolean };
 
 function isMarketingSetting(key: SettingKey): key is AutomationKind {
     return AUTOMATION_KINDS.some((kind) => kind === key);
@@ -80,7 +90,7 @@ async function loadSetup(id: string): Promise<Setup> {
         crmRequest("/api/automations", id) as Promise<{ plus: boolean; settings: AutomationSettings; configuredKinds: AutomationKind[]; connected: boolean }>,
         crmRequest("/api/whatsapp/settings", id) as Promise<{ plus: boolean; aiEnabled: boolean; orderNotificationsEnabled: boolean }>,
         supabase.from("automatic_upsell").select("enabled").eq("restaurant_id", id).maybeSingle(),
-        supabase.from("restaurants").select("dark_menu_enabled,menu_brand_color,name,logo_url,banner_url").eq("id", id).single(),
+        supabase.from("restaurants").select("dark_menu_enabled,menu_brand_color,name,logo_url,banner_url,phone,store_whatsapp").eq("id", id).single(),
         qrTableAuthenticatedFetch(`/api/restaurants/${id}/menu-order`),
     ]);
     if (!marketing.plus || !whatsapp.plus) throw new Error("Os ajustes rápidos estão disponíveis com o iMenu Plus ativo.");
@@ -90,6 +100,7 @@ async function loadSetup(id: string): Promise<Setup> {
     const unconfigured = AUTOMATION_KINDS.filter((kind) => !marketing.configuredKinds.includes(kind));
     const suggested = (kind: AutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
     return {
+        sharedPhone: matchingContactPhones(restaurant.data.store_whatsapp, restaurant.data.phone) ? localContactPhone(restaurant.data.phone) : "",
         connected: marketing.connected,
         menuOrderingConfigured: menuOrdering.configured,
         profile: {
@@ -172,7 +183,11 @@ type IMenuPlusSetupProps = {
 };
 
 export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, onLayoutChange }: IMenuPlusSetupProps) {
-    const [step, setStep] = useState(0);
+    const [step, setStep] = useState<Step>(0);
+    const [phone, setPhone] = useState("");
+    const [phoneError, setPhoneError] = useState("");
+    const [savingPhone, setSavingPhone] = useState(false);
+    const [phoneUpdated, setPhoneUpdated] = useState(false);
     const [reverse, setReverse] = useState(false);
     const [animate, setAnimate] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -215,7 +230,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
         }
         if (failure) throw failure;
     });
-    const saving = save.status === "saving";
+    const saving = savingPhone || save.status === "saving";
     useEffect(() => {
         onSavingChange(saving);
     }, [onSavingChange, saving]);
@@ -224,8 +239,15 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
         if (animate) heading.current?.focus({ preventScroll: true });
     }, [animate, step]);
 
-    const goToStep = (next: number) => {
-        setReverse(next < step);
+    const steps: Step[] = CHECKOUT_STEPS.map((_, index) => index);
+    if (setup?.sharedPhone) steps.splice(1, 0, "phone");
+    const position = steps.indexOf(step);
+    const move = (direction: 1 | -1) => {
+        let next = steps[position + direction];
+        // After saving, the numbers no longer match. Keep the original progress count.
+        if (next === "phone" && phoneUpdated) next = steps[position + 2 * direction];
+        setReverse(direction < 0);
+        setPhoneError("");
         setAnimate(true);
         onLayoutChange(next === 1 ? "marketing" : next === 3 ? "personalize" : next === FINAL_STEP ? "explore" : "default");
         setStep(next);
@@ -251,13 +273,32 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
         scheduleSettings({ ...setup, values: { ...setup.values, [key]: checked } });
     };
 
-    const current = CHECKOUT_STEPS[step];
+    const current = step === "phone" ? PHONE_STEP : CHECKOUT_STEPS[step];
+    const digits = phone.replace(/\D/g, "");
+    const loading = Boolean(restaurantId && !setup && !loadError);
+    const confirmPhone = async () => {
+        if (!restaurantId || savingPhone || digits.length !== 11) return;
+        if (digits === setup?.sharedPhone) { move(1); return; }
+        setSavingPhone(true);
+        onSavingChange(true);
+        setPhoneError("");
+        try {
+            await saveResponsiblePhone(restaurantId, digits);
+            setPhoneUpdated(true);
+            move(1);
+        } catch {
+            setPhoneError("Não foi possível salvar o número. Tente novamente.");
+        } finally {
+            setSavingPhone(false);
+        }
+    };
     const final = step === FINAL_STEP;
-    const settingsStep = step > 0 && !final;
+    const settingsStep = step !== "phone" && step > 0 && !final;
     const reviewingMarketing = step === 1 ? setup?.marketingReview : null;
 
     const advance = () => {
         if (final) { onClose(); return; }
+        if (step === "phone") { void confirmPhone(); return; }
         if (setup && reviewingMarketing) {
             // An explicit off choice must persist even for a rule that had no saved value.
             for (const kind of reviewingMarketing.unconfigured) delete persisted.current[kind];
@@ -267,7 +308,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                 marketingReview: null,
             });
         }
-        goToStep(step + 1);
+        move(1);
     };
 
     return (
@@ -281,18 +322,55 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             </div>
                         )}
                         <p className="mb-2 text-xs font-medium text-gray-500">
-                            Etapa {step + 1} de {CHECKOUT_STEPS.length}
+                            Etapa {position + 1} de {steps.length}
                         </p>
                         <div className="flex items-start justify-between gap-3">
                             <h2 ref={heading} tabIndex={-1} className={`text-2xl font-bold text-gray-900 outline-none sm:text-3xl ${step === 0 ? "mx-auto" : ""}`}>
                                 {current.title}
                             </h2>
-                            {step > 0 && (!final || save.status !== "saved") && <SaveStatus status={save.status} className="absolute -top-1.5 right-9 sm:static" />}
+                            {step !== "phone" && step > 0 && (!final || save.status !== "saved") && <SaveStatus status={save.status} className="absolute -top-1.5 right-9 sm:static" />}
                         </div>
                         <p className="mt-2 text-sm leading-relaxed text-gray-600 sm:text-base">{current.description}</p>
                     </div>
 
-                    {save.status === "error" && (
+                    {step === "phone" && setup && (
+                        <div className="mt-[26px]">
+                            <PanelAppearance>
+                                <Input
+                                    label="Seu WhatsApp pessoal"
+                                    type="tel" inputMode="tel" autoComplete="tel"
+                                    placeholder="(00) 00000-0000"
+                                    value={phone} disabled={savingPhone}
+                                    onChange={event => {
+                                        const raw = event.target.value;
+                                        const local = localContactPhone(raw);
+                                        if (!local && raw.replace(/\D/g, "").length > 11) {
+                                            setPhoneError("Informe o DDD e o número do celular.");
+                                            setPhone("");
+                                            return;
+                                        }
+                                        setPhone(formatPhone(local || raw, "phone"));
+                                        setPhoneError("");
+                                    }}
+                                    onBlur={() => {
+                                        if (digits && digits.length !== 11) setPhoneError("Informe o DDD e o número do celular.");
+                                    }}
+                                    aria-describedby="plus-phone-hint"
+                                    aria-invalid={Boolean(phoneError)}
+                                />
+                            </PanelAppearance>
+                            <p id="plus-phone-hint" className="mt-[7px] text-pretty text-sm text-[#626973]">
+                                O número da loja continua o mesmo para os clientes.
+                            </p>
+                            <button type="button" disabled={savingPhone} onClick={() => move(1)}
+                                className="mt-3.5 min-h-10 cursor-pointer text-left text-sm font-medium text-[#545b66] underline underline-offset-[3px] disabled:opacity-50">
+                                Manter o número da loja <span className="whitespace-nowrap">{formatPhone(setup.sharedPhone, "phone")}</span>
+                            </button>
+                            {phoneError && <p role="alert" className="mt-1 text-sm text-red-600">{phoneError}</p>}
+                        </div>
+                    )}
+
+                    {save.status === "error" && step !== "phone" && (
                         <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-red-700">
                             <span>{save.error}</span>
                             <Button type="button" variant="secondary" onClick={save.retry}>Tentar novamente</Button>
@@ -379,11 +457,12 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                     {step === 0 ? (
                         <Button type="button" variant="secondary" onClick={onClose}>Configurar depois</Button>
                     ) : (
-                        <Button type="button" variant="secondary" onClick={() => goToStep(step - 1)}
+                        <Button type="button" variant="secondary" disabled={savingPhone} onClick={() => move(-1)}
                             leftIcon={<ArrowLeft size={16} aria-hidden="true" />}>Voltar</Button>
                     )}
                     <Button type="button"
-                        disabled={(final && saving) || (step === 1 && Boolean(restaurantId) && !setup && !loadError)}
+                        disabled={(final && saving) || ((step === 0 || step === 1) && loading) || (step === "phone" && (savingPhone || digits.length !== 11))}
+                        aria-busy={savingPhone}
                         rightIcon={final ? undefined : <ArrowRight size={16} aria-hidden="true" />}
                         onClick={advance}>
                         {final ? "Aproveitar vantagens" : step === 0 ? "Configurar agora" : reviewingMarketing ? "Confirmar e continuar" : "Continuar"}
