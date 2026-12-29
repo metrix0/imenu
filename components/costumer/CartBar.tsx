@@ -23,6 +23,7 @@ import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { fiscalCpf } from "@/lib/nfce/cpf";
 
+const viewCartLabel = "Ver Sacola";
 const promotionRowStyles = "flex items-center gap-1 md:gap-1.5 whitespace-nowrap [&>[data-ui=badge]]:min-w-0 [&>[data-ui=badge]]:shrink [&>[data-ui=badge]]:leading-tight max-md:[&>[data-ui=badge]]:px-1 max-md:[&>[data-ui=badge]]:py-0.5 max-md:[&>[data-ui=badge]]:!text-[10px]";
 type PromotionPlacement = "inline" | "above" | "above-overflow";
 
@@ -114,38 +115,10 @@ export default function CartBar({
     const measureFirstWord = Boolean(firstGiftWord);
     const measurePromotions = items.length > 0 && hasPromotions;
     const actionLabel = !cartOpen
-        ? "Ver Sacola"
+        ? viewCartLabel
         : isTableOrder && step === "info" ? "Confirmar pedido" : step === "checkout" ? "Confirmar" : "Continuar";
     const actionLoading = cartOpen && isContinueBlocked;
     const footerRow = useRef<HTMLDivElement>(null);
-    const previousButtonSize = useRef<{ width: number; viewport: number } | null>(null);
-    const buttonWidthAnimation = useRef<Animation | null>(null);
-
-    useLayoutEffect(() => {
-        const button = footerRow.current?.querySelector<HTMLButtonElement>("button");
-        const previous = previousButtonSize.current;
-        const animation = buttonWidthAnimation.current;
-        const startWidth = animation?.playState === "running" &&
-            animation.effect instanceof KeyframeEffect && animation.effect.target === button
-            ? button?.getBoundingClientRect().width
-            : previous?.width;
-
-        animation?.cancel();
-        buttonWidthAnimation.current = null;
-
-        const width = button?.getBoundingClientRect().width;
-        const viewport = window.innerWidth;
-        previousButtonSize.current = width === undefined ? null : { width, viewport };
-
-        if (!button || width === undefined || startWidth === undefined || startWidth === width ||
-            previous?.viewport !== viewport || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-        buttonWidthAnimation.current = button.animate(
-            [{ width: startWidth + "px" }, { width: width + "px" }],
-            { duration: 180, easing: "ease-out" },
-        );
-    }, [actionLabel, actionLoading, items.length > 0]);
-
     const totalColumn = useRef<HTMLDivElement>(null);
     const promotionMeasurement = useRef<HTMLSpanElement>(null);
     const firstWordMeasurement = useRef<HTMLSpanElement>(null);
@@ -881,11 +854,14 @@ export default function CartBar({
                             appearance="storefront"
                             onClick={handleClick}
                             style={{ overflow: "hidden", whiteSpace: "nowrap" }}
-                            loading={actionLoading}
-                            disabled={disabledContinue}
+                            aria-busy={actionLoading}
+                            disabled={disabledContinue || actionLoading}
                             className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-8 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
                         >
-                            {actionLabel}
+                            <span aria-hidden="true" className="invisible">{viewCartLabel}</span>
+                            <span className="absolute inset-0 flex items-center justify-center">
+                                {actionLoading ? "Carregando" : actionLabel}
+                            </span>
                         </Button>
                     )}
                 </div>
