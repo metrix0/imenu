@@ -128,6 +128,7 @@ test("Plus churn is unlimited while iMenu churn keeps the shared 20/day quota", 
                 account_id: `account-${i + 1}`,
                 restaurant_name: `Loja ${i + 1}`,
                 owner_phone: `551199999${String(i + 1).padStart(4, "0")}`,
+                store_phone: i === 21 ? "(11) 99999-0022" : null,
                 has_plus: false,
             }));
             return { rows: sql.includes("WITH churn_bounds AS") ? rows.slice(0, 22) : rows.slice(22) };
@@ -148,6 +149,36 @@ test("Plus churn is unlimited while iMenu churn keeps the shared 20/day quota", 
     expect(calls.every(arg => arg.sender === "blast")).toBe(true);
     const selected = calls.flatMap(arg => arg.recipients.map((row: { phone: string }) => row.phone));
     expect(selected).toEqual([...Array.from({ length: 22 }, (_, i) => 22 - i), ...Array.from({ length: 20 }, (_, i) => 44 - i)].map(i => `551199999${String(i).padStart(4, "0")}`));
+});
+
+test.each([
+    [19, ["5511999990003"]],
+    [18, ["5511999990003", "5511999990002"]],
+    [17, ["5511999990003", "5511999990002", "5511999990001"]],
+])("free churn ranks separate numbers first with %i slots already used", async (alreadyQueued, expected) => {
+    const candidates = [
+        { account_id: "shared", restaurant_name: "Shared", owner_phone: "5511999990001", store_phone: "(11) 99999-0001" },
+        { account_id: "separate-low", restaurant_name: "Separate Low", owner_phone: "5511999990002", store_phone: "5511988880002" },
+        { account_id: "separate-high", restaurant_name: "Separate High", owner_phone: "5511999990003", store_phone: "5511988880003" },
+    ];
+    mockQuery.mockImplementation(async (sql: string) => {
+        if (sql.includes("completed AS (")) return { rows: candidates };
+        if (sql.includes("per_restaurant AS (")) return { rows: [
+            { account_id: "activation", restaurant_name: "Activation", owner_phone: "5511999990004" },
+        ] };
+        if (sql.includes("AS gmv_cents")) return { rows: [
+            { account_id: "shared", gmv_cents: 90000 },
+            { account_id: "separate-low", gmv_cents: 10000 },
+            { account_id: "separate-high", gmv_cents: 20000 },
+            { account_id: "activation", gmv_cents: 100000 },
+        ] };
+        if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: alreadyQueued }] };
+        return { rows: [] };
+    });
+
+    expect(await (await GET(request())).json()).toMatchObject({ eligible: 4, queued: expected.length });
+    expect(mockBlast).toHaveBeenCalledTimes(1);
+    expect(mockBlast.mock.calls[0][0].recipients.map((row: { phone: string }) => row.phone)).toEqual(expected);
 });
 
 test("activation ranks by GMV without the old 60-day preference", async () => {
