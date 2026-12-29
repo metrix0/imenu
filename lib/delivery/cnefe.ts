@@ -28,6 +28,14 @@ async function readMunicipalities(root: string): Promise<Municipalities> {
     return JSON.parse(await readFile(join(root, "municipalities.json"), "utf8"));
 }
 
+// Older files have only the (city, street, ...) primary key. Only use a
+// city-wide fallback if the complete municipality fits the point budget.
+function lookupMode(db: DatabaseSync, city: number) {
+    if (db.prepare("PRAGMA user_version").get()?.user_version === 2) return "indexed";
+    const overflow = db.prepare("SELECT 1 FROM points WHERE city = ? LIMIT 1 OFFSET ?").get(city, maximumPoints);
+    return overflow ? "streetOnly" : "legacy";
+}
+
 // A CEP alone is not a house location. Require an unambiguous street and a
 // dominant neighborhood within the municipality confirmed by the postal provider.
 export async function lookupCnefePostalAddress(city: string, uf: string, cep: string) {
@@ -39,8 +47,11 @@ export async function lookupCnefePostalAddress(city: string, uf: string, cep: st
         const cityId = municipalities[uf]?.[normalize(city)];
         if (!Number.isInteger(cityId)) return null;
         db = new DatabaseSync(join(root, uf + ".sqlite"), { readOnly: true });
-        const rows = db.prepare(
-            "SELECT street, bairro, COUNT(*) AS n FROM points WHERE city = ? AND cep = ? GROUP BY street, bairro LIMIT 1001"
+        const mode = lookupMode(db, cityId);
+        if (mode === "streetOnly") return null;
+        const rows = db.prepare(mode === "indexed"
+            ? "SELECT street, bairro, n FROM postal WHERE city = ? AND cep = ? LIMIT 1001"
+            : "SELECT street, bairro, COUNT(*) AS n FROM points WHERE city = ? AND cep = ? GROUP BY street, bairro LIMIT 1001"
         ).all(cityId, Number(cep)) as { street: string; bairro: string; n: number }[];
         if (!rows.length || rows.length > 1000 || !rows[0].street ||
             rows.some(row => row.street !== rows[0].street)) return null;
@@ -80,9 +91,17 @@ export async function lookupCnefe(address: Address, origin?: Coordinates): Promi
         const names = [street, ...(!streetTypes.test(street)
             ? ["rua", "avenida", "travessa", "estrada", "rodovia", "praca", "alameda", "largo", "viela", "beco"].map(type => type + " " + street)
             : [])];
-        const queryPoints = (streets: string[], exactNumber: boolean) => streets.flatMap(name =>
-            (exactNumber ? selectNumber.all(city, name, number, maximumPoints + 1)
-                : select.all(city, name, maximumPoints + 1)) as IndexedPoint[]);
+        const queryPoints = (streets: string[], exactNumber: boolean) => {
+            const results: IndexedPoint[] = [];
+            for (const name of streets) {
+                const remaining = maximumPoints + 1 - results.length;
+                const rows = exactNumber ? selectNumber.all(city, name, number, remaining)
+                    : select.all(city, name, remaining);
+                results.push(...rows as IndexedPoint[]);
+                if (results.length > maximumPoints) break;
+            }
+            return results;
+        };
         let exact = number ? queryPoints(names, true) : [];
         let points: IndexedPoint[] = [];
         if (!exact.length && address.uf === "DF" && /^\d{8}$/.test(address.cep)) {
@@ -98,26 +117,37 @@ export async function lookupCnefe(address: Address, origin?: Coordinates): Promi
                 if (!points.length) return null;
             }
         }
-        if (!exact.length && !points.length && address.uf === "DF" &&
+        const mode = !exact.length && !points.length ? lookupMode(db, city) : null;
+        if (mode && address.uf === "DF" &&
             /^\d{8}$/.test(address.cep) && structuredStreetName(address.street)) {
             // Match the index's abbreviated street names using exact CEP and district.
             const district = normalizeNeighborhoodName(address.bairro.split("(")[0]);
-            const postalPoints = db.prepare(
-                "SELECT lat, lon, number, cep, bairro, street FROM points WHERE city = ? AND cep = ? AND bairro = ? LIMIT ?",
+            if (mode === "streetOnly") return null;
+            const postalPoints = db.prepare(mode === "indexed"
+                ? `SELECT p.lat, p.lon, p.number, p.cep, p.bairro, p.street
+                   FROM postal z CROSS JOIN points p USING (city, street, bairro, cep)
+                   WHERE z.city = ? AND z.cep = ? AND z.bairro = ? LIMIT ?`
+                : "SELECT lat, lon, number, cep, bairro, street FROM points WHERE city = ? AND cep = ? AND bairro = ? LIMIT ?",
             ).all(city, Number(address.cep), district, maximumPoints + 1) as IndexedPoint[];
             if (postalPoints.length > maximumPoints) return null;
             points = postalPoints.filter(point => streetNamesMatch(address.street, point.street));
             exact = number ? points.filter(point => point.number === number) : [];
             if (!points.length) return null;
-        }
-        if (!exact.length && !points.length) {
-            // Search the city's distinct street names only when the exact number/street failed.
-            const candidates = db.prepare("SELECT DISTINCT street FROM points WHERE city = ?").all(city) as { street: string }[];
-            const similar = candidates.map(row => row.street)
-                .filter(name => !names.includes(name) && streetNamesMatch(address.street, name));
+        } else if (mode === "streetOnly") {
+            points = queryPoints(names, false);
+        } else if (mode) {
+            const candidates = db.prepare(mode === "indexed"
+                ? "SELECT street FROM streets WHERE city = ?"
+                : "SELECT DISTINCT street FROM points WHERE city = ?");
             const wantedVariants = streetNameVariants(address.street);
-            const equivalent = similar.filter(name => streetNameVariants(name).some(value => wantedVariants.includes(value)));
-            const fuzzy = similar.filter(name => !equivalent.includes(name));
+            const equivalent: string[] = [];
+            const fuzzy: string[] = [];
+            for (const row of candidates.iterate(city)) {
+                const name = String(row.street);
+                if (names.includes(name) || !streetNamesMatch(address.street, name)) continue;
+                if (streetNameVariants(name).some(value => wantedVariants.includes(value))) equivalent.push(name);
+                else fuzzy.push(name);
+            }
             if (number) {
                 exact = queryPoints(equivalent, true);
                 if (!exact.length) exact = queryPoints(fuzzy, true);

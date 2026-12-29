@@ -39,6 +39,36 @@ afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
 });
 
+const lookupTables = `
+    CREATE TABLE streets (city INTEGER, street TEXT, PRIMARY KEY (city, street)) WITHOUT ROWID;
+    INSERT INTO streets SELECT DISTINCT city, street FROM points;
+    CREATE TABLE postal (city INTEGER, cep INTEGER, street TEXT, bairro TEXT, n INTEGER,
+                         PRIMARY KEY (city, cep, street, bairro)) WITHOUT ROWID;
+    INSERT INTO postal SELECT city, cep, street, bairro, COUNT(*) FROM points GROUP BY city, cep, street, bairro;
+    PRAGMA user_version=2;
+`;
+
+test("bounds legacy fallbacks and restores typo and CEP matches after indexing a large city", async () => {
+    const db = new DatabaseSync(join(directory, "RS.sqlite"));
+    try {
+        db.exec(`
+            CREATE INDEX by_street ON points(city, street);
+            WITH RECURSIVE houses(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM houses WHERE n < 10001)
+            INSERT INTO points SELECT 4307005, 'rua vizinha', 'centro', n, 99700000, -27640000, -52280000 FROM houses;
+        `);
+        const typo = { ...address, street: "José Demoline", number: "570" };
+        const expected = { latitude: -27.612958, longitude: -52.225898 };
+        expect((await lookupCnefe({ ...address, number: "570" }))?.point).toEqual(expected);
+        expect(await lookupCnefe(typo)).toBeNull();
+        expect(await lookupCnefePostalAddress("Erechim", "RS", address.cep)).toBeNull();
+        db.exec(lookupTables);
+        expect((await lookupCnefe(typo))?.point).toEqual(expected);
+        expect(await lookupCnefePostalAddress("Erechim", "RS", address.cep)).toEqual({
+            street: "Rua Jose Demoliner", neighborhood: "Centro",
+        });
+    } finally { db.close(); }
+});
+
 test("looks up the requested city, street and bairro despite a differing CEP", async () => {
     const match = await lookupCnefe({ ...address, number: "999" }, origin);
     const range = match?.range;
@@ -137,7 +167,7 @@ test("normalizes structured address abbreviations without confusing identifiers"
     expect(streetNamesMatch("ADE 600 Conjunto 8", "EDF AREA ADE 600 CONJUNTO 7")).toBe(false);
 });
 
-test("resolves abbreviated Recanto das Emas blocks by exact CEP and bairro", async () => {
+test.each([false, true])("resolves Recanto das Emas blocks by exact CEP and bairro (indexed=%s)", async indexed => {
     await writeFile(join(directory, "municipalities.json"), '{"DF":{"brasilia":5300108}}');
     const db = new DatabaseSync(join(directory, "DF.sqlite"));
     try {
@@ -149,6 +179,7 @@ test("resolves abbreviated Recanto das Emas blocks by exact CEP and bairro", asy
             "(5300108, 'edf area ade 600 conjunto 8', 'recanto das emas', '', 72640008, -15916675, -48050800)," +
             "(5300108, 'edf area ade 600 conjunto 7', 'recanto das emas', '', 72640007, -15916515, -48050289);"
         );
+        if (indexed) db.exec(lookupTables);
     } finally { db.close(); }
     const address = { city: "Brasília", uf: "DF", bairro: "Recanto das Emas", street: "Quadra 403 Conjunto 2", number: "14", cep: "72630302" };
     const store = await lookupCnefe(address);
