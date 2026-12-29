@@ -412,8 +412,11 @@ async function cachedPanelSession(browser) {
             await page.goto(BASE + "/painel/configuracoes", { waitUntil: "networkidle2" });
             assert.ok(await page.evaluate(key => localStorage.getItem(key) !== null, authStorageKey),
                 "The valid fixture session must still exist before logout");
-            await click(page, "Sair da conta");
-            await page.waitForFunction(path => location.pathname === path, {}, loginPath);
+            await Promise.all([
+                page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+                click(page, "Sair da conta"),
+            ]);
+            assert.equal(new URL(page.url()).pathname, loginPath);
             assert.ok(logoutRequests > 0, "Logout must attempt to revoke the session");
             const cachedKeys = await page.evaluate(key =>
                 [key, key + "-code-verifier", key + "-user", "imenu:landing-panel-auto-redirect"]
