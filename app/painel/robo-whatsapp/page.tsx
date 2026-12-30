@@ -512,7 +512,7 @@ export default function RoboWhatsAppPage() {
                     />
                 )}
 
-                {restaurantId && <DeleteWhatsAppHistory key={restaurantId} restaurantId={restaurantId} showMessage={showMessage} />}
+                {restaurantId && <DeleteWhatsAppHistory key={`${restaurantId}:delete-history`} restaurantId={restaurantId} showMessage={showMessage} />}
 
                 <PanelFeatureCallout feature="marketing" />
             </div>
