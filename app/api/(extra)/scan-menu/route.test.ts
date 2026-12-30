@@ -1247,6 +1247,7 @@ describe("interrupted scan retry drafts", () => {
     });
 
     it("continues with fresh analysis if file metadata lookup fails", async () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
         mockDraftQueries();
         const defaultQuery = (query as jest.Mock).getMockImplementation()!;
         (query as jest.Mock).mockImplementation(async (sql, params) => {
@@ -1259,6 +1260,7 @@ describe("interrupted scan retry drafts", () => {
 
         expect((await POST(trackedFile())).status).toBe(200);
         expect(mockOpenAiCreate).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith("[SCAN_MENU] Não foi possível identificar os arquivos da importação.");
     });
 });
 
