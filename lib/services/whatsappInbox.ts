@@ -2,7 +2,7 @@ import { isRestaurantContactExcluded, normalizeWhatsAppBlacklistPhone, restauran
 import { query, withTransaction } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
-import { instagramListSql } from "./instagramInbox";
+import { instagramContactsSql, instagramListSql } from "./instagramInbox";
 import {
     getWahaMessageMedia,
     resolveWahaChatPhone,
@@ -44,6 +44,7 @@ export type WhatsAppInboxContact = {
     unread: boolean;
     awaiting_handoff: boolean;
     last_at: string;
+    last_message_id: string;
     last_message: string | null;
     has_media: boolean;
 };
@@ -85,11 +86,11 @@ const contactsSql = `
         COALESCE(c.handoff_requested_at >= NOW() - INTERVAL '7 days'
             AND (c.last_owner_message_at IS NULL OR c.last_owner_message_at < c.handoff_requested_at), false) AS awaiting_handoff,
         COALESCE(last.created_at, c.last_inbound_at, c.last_owner_message_at, c.created_at) AS last_at,
-        last.body AS last_message, COALESCE(last.has_media, false) AS has_media
+        COALESCE(last.id, 0)::text AS last_message_id, last.body AS last_message, COALESCE(last.has_media, false) AS has_media
     FROM whatsapp_conversations c
     LEFT JOIN customers customer ON customer.restaurant_id = c.restaurant_id AND customer.phone = ${phoneSql}
     LEFT JOIN LATERAL (
-        SELECT body, has_media, created_at FROM whatsapp_messages m
+        SELECT id, body, has_media, created_at FROM whatsapp_messages m
         WHERE m.restaurant_id = c.restaurant_id AND m.chat_id = c.chat_id AND ${visibleInboxMessageSql}
           AND created_at > NOW() - INTERVAL '60 days'
         ORDER BY id DESC LIMIT 1
@@ -121,6 +122,7 @@ export async function listWhatsAppInbox(restaurantId: string, search: string, un
     const digits = /^[+()\d .-]+$/.test(search.trim()) ? search.replace(/\D/g, "").slice(0, 20) : "";
     const whatsappListSql = `${contactsSql}
         WHERE c.restaurant_id = $1 AND c.chat_id ~ '^[0-9]{6,20}@(c[.]us|lid)$'
+          AND (c.inbox_archived_through IS NULL OR last.id > c.inbox_archived_through)
           AND (NOT $2::boolean OR ${unreadSql})
           AND ($3 = '' OR COALESCE(customer.name, c.customer_name, '') ILIKE '%' || $3 || '%'
                OR ($4 <> '' AND ${phoneSql} LIKE '%' || $4 || '%'))`;
@@ -264,6 +266,30 @@ export async function getWhatsAppInboxMedia(restaurantId: string, id: string, ca
     if (message.expires_at.getTime() <= Date.now()) throw new WhatsAppInboxError("Anexo expirado.", 410);
     if (media) await cacheWhatsAppInboxMedia(restaurantId, id, media);
     return media;
+}
+
+// Match the displayed message for individual archives so a racing message stays visible.
+// Bulk archives use the same visibility rules across every page, independent of filters.
+export async function archiveInbox(restaurantId: string, includeInstagram: boolean, target?: { chatId: string; through: string }) {
+    const channels = includeInstagram ? ["whatsapp", "instagram"] : ["whatsapp"];
+    await withTransaction(async client => {
+        for (const channel of channels) {
+            const instagram = channel === "instagram";
+            if (target && target.chatId.startsWith("ig:") !== instagram) continue;
+            const contacts = instagram ? instagramContactsSql : contactsSql;
+            const result = await client.query(
+                `UPDATE ${channel}_conversations dest SET inbox_archived_through = src.last_message_id::bigint
+                 FROM (${contacts} WHERE c.restaurant_id = $1
+                     ${instagram ? "" : "AND c.chat_id ~ '^[0-9]{6,20}@(c[.]us|lid)$'"}
+                     ${target ? "AND c.chat_id = $2" : ""}) src
+                 WHERE dest.restaurant_id = $1 AND dest.chat_id = src.chat_id
+                   ${target ? "AND src.last_message_id = $3" : ""}
+                   AND COALESCE(dest.inbox_archived_through, -1) < src.last_message_id::bigint`,
+                target ? [restaurantId, target.chatId, target.through] : [restaurantId],
+            );
+            if (target && !result.rowCount) throw new WhatsAppInboxError("A conversa mudou. Confira a última mensagem.", 409);
+        }
+    });
 }
 
 export async function markWhatsAppInboxRead({ restaurantId, chatId }: Chat, through: string) {

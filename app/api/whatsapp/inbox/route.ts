@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/promotions/automatic";
 import { instagramInboxEnabled, InstagramInboxError, isInstagramChatId } from "@/lib/api/instagram";
 import { getInstagramInboxConnection, getInstagramInboxMedia, getInstagramInboxThread, markInstagramInboxRead, sendInstagramInboxMessage } from "@/lib/services/instagramInbox";
 import {
+    archiveInbox,
     findWhatsAppInboxChatForOrder,
     findWhatsAppInboxChatForPhone,
     getWhatsAppInboxConnection,
@@ -125,6 +126,18 @@ export async function POST(request: NextRequest) {
         const form = multipart ? await request.formData() : null;
         const input = form ? Object.fromEntries(form) : await request.json().catch(() => ({}));
         const { chatId, action } = input || {};
+        if (action === "archive_all") {
+            await archiveInbox(restaurantId, instagramInboxEnabled());
+            return NextResponse.json({ ok: true });
+        }
+        if (action === "archive") {
+            const instagram = isInstagramChatId(chatId);
+            if (instagram && !instagramInboxEnabled()) throw new InstagramInboxError("Integração indisponível.", 404);
+            if (typeof chatId !== "string" || (!instagram && !isWhatsAppInboxChatId(chatId)) ||
+                (input.through !== "0" && !messageId(input.through))) throw new WhatsAppInboxError("Conversa inválida.");
+            await archiveInbox(restaurantId, instagram, { chatId, through: input.through });
+            return NextResponse.json({ ok: true });
+        }
         if (isInstagramChatId(chatId)) {
             if (!instagramInboxEnabled()) throw new InstagramInboxError("Integração indisponível.", 404);
             const chat = { restaurantId, chatId };

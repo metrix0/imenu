@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { Archive, ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import TextButton from "@/components/ui/TextButton";
 import Tooltip from "@/components/ui/Tooltip";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
+import { useToastManager } from "@/components/ui/Toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import WhatsAppBlacklistDialog from "./WhatsAppBlacklistDialog";
 import { orderedInboxMessages } from "./inboxMessageHistory";
@@ -73,7 +75,7 @@ function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
         { name: "Beatriz Alves", text: "Pedido confirmado!", human: false, unread: false },
     ];
     const conversations: WhatsAppInboxContact[] = examples.map((item, index) => ({
-        chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human, blacklisted: false,
+        chat_id: `preview-${index}`, last_message_id: "0", name: item.name, phone: null, human: item.human, blacklisted: false,
         unread: item.unread, awaiting_handoff: false, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
     }));
     const messages: WhatsAppInboxMessage[] = [
@@ -895,6 +897,50 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     const filter = useRef("");
     const listScroller = useRef<HTMLDivElement>(null);
     const loaded = useRef<{ filterKey: string; revision: number; page: number; result: ListResult } | null>(null);
+    const toasts = useToastManager();
+    const rowId = useId();
+    const [archiving, setArchiving] = useState<string[]>([]);
+    const archiveBusy = archiving.length > 0;
+    const [archivePrompt, setArchivePrompt] = useState<"open" | "dismissed" | null>(null);
+    const streak = useRef({ count: 0 });
+    const resetStreak = () => { streak.current = { count: 0 }; };
+
+    useEffect(() => {
+        if (archiveBusy || archivePrompt || streak.current.count < 3 || !list) return;
+        streak.current.count = 0;
+        if (list.hasMore || list.conversations.length || term || unread) setArchivePrompt("open");
+    }, [archiveBusy, archivePrompt, list, term, unread]);
+
+    async function archive(contact?: WhatsAppInboxContact) {
+        if (preview || !list) return;
+        const series = streak.current;
+        const key = contact?.chat_id ?? "all";
+        if (!contact) setArchivePrompt("dismissed");
+        setArchiving(current => [...current, key]);
+        const body = contact ? { action: "archive", chatId: key, through: contact.last_message_id } : { action: "archive_all" };
+        try {
+            // Keep the row mounted through its exit even when the request is fast.
+            await Promise.all([
+                crmRequest(ENDPOINT, restaurantId, { method: "POST", body: JSON.stringify(body) }),
+                new Promise(resolve => setTimeout(resolve, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220)),
+            ]);
+            setList(current => current && {
+                ...current,
+                conversations: contact ? current.conversations.filter(item => item.chat_id !== key) : [],
+                hasMore: Boolean(contact && current.hasMore),
+            });
+            setSelected(current => !contact || current?.chat_id === key ? null : current);
+            if (contact) series.count++;
+            else setPage(0);
+        } catch (caught) {
+            resetStreak();
+            toasts?.show({ type: "error", message: caught instanceof Error ? caught.message : "Não foi possível arquivar." });
+        } finally {
+            setArchiving(current => current.filter(id => id !== key));
+            refresh();
+        }
+    }
+
     const loadMore = useCallback(() => setPage(current => current === loaded.current?.page ? current + 1 : current), []);
 
     useEffect(() => {
@@ -936,7 +982,8 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     }, [search, preview]);
 
     useEffect(() => {
-        if (preview) return;
+        // Reconcile the whole loaded prefix after optimistic removals change page offsets.
+        if (preview || archiveBusy) return;
         const controller = new AbortController();
         const filterKey = JSON.stringify([restaurantId, term, unread]);
         const sameFilter = filter.current === filterKey;
@@ -985,19 +1032,19 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 }
             });
         return () => controller.abort();
-    }, [restaurantId, term, unread, revision, page, preview, cache]);
+    }, [restaurantId, term, unread, revision, page, preview, cache, archiveBusy]);
 
     const reconnectWarning = connectionState === "disconnected" ? { instagram: false, onConnect: openConnection }
         : instagramEnabled && instagramConnectionState === "disconnected" ? { instagram: true, onConnect: openInstagram } : undefined;
     const showSetup = !error && connectionState === "not_connected" && (!instagramEnabled || instagramConnectionState === "not_connected") && list?.conversations.length === 0 && !term && !unread && page === 0;
 
     return (
-        <section aria-label={instagramEnabled ? "Conversas" : "Conversas do WhatsApp"} className="h-full min-h-0">
+        <section aria-label={instagramEnabled ? "Conversas" : "Conversas do WhatsApp"} className="h-full min-h-0" onClick={resetStreak}>
             <div className="h-full min-h-0 overflow-hidden bg-white lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
                 <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected && !preview ? "hidden" : "flex"}`}>
                     <div className="flex h-[72px] shrink-0 items-center gap-2 border-b border-[#e2e5e9] bg-white panel-border-standard px-3">
                         <div className="min-w-0 flex-1">
-                            <Input value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar conversa por nome ou telefone"
+                            <Input value={search} onChange={event => { resetStreak(); setSearch(event.target.value); }} aria-label="Buscar conversa por nome ou telefone"
                                 placeholder="Buscar conversa" icon={<PanelIcon icon={Search} />} />
                         </div>
                         <Button
@@ -1017,13 +1064,14 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                             onClick={() => { setUnread(value => !value); setPage(0); }}
                         />
                     </div>
-                    <div ref={listScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+                    <div ref={listScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] [overflow-anchor:none]">
                         {error && !list && <p className="p-4 text-sm text-red-700" role="alert">{error}</p>}
                         {!error && !list && <div className="p-4"><ListLoader lines={4} /></div>}
                         {list && !list.conversations.length && <InboxEmpty list filtered={Boolean(term || unread)} onConnect={showSetup ? openConnection : undefined} onInstagram={showSetup && instagramEnabled ? openInstagram : undefined} />}
                         {list?.conversations.map(contact => (
-                            <div key={contact.chat_id}
-                                className={`relative flex min-w-0 items-center border-b border-[#e2e5e9] panel-border-standard ${selected?.chat_id === contact.chat_id
+                            <CollapsibleContent key={contact.chat_id} id={`${rowId}-${contact.chat_id}`}
+                                expanded={!archiving.includes("all") && !archiving.includes(contact.chat_id)}>
+                            <div className={`group/row relative flex min-w-0 items-center [&_button:focus-visible]:!-outline-offset-4 border-b border-[#e2e5e9] panel-border-standard ${selected?.chat_id === contact.chat_id
                                     ? "bg-[#fff1ea] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#d93d00]"
                                     : "hover:bg-[#f7f8fa]"}`}>
                                 <button type="button" aria-current={selected?.chat_id === contact.chat_id ? "true" : undefined}
@@ -1045,17 +1093,21 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                                     ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
                                             </time>
                                         </span>
-                                        <span className="flex min-w-0 items-center gap-1.5 pr-9">
+                                        <span className={`flex min-w-0 items-center gap-1.5 ${preview || instagramContact(contact) ? "pr-9" : "pr-20 md:pr-[72px]"}`}>
                                             {contact.has_media && !contact.last_message && <PanelIcon icon={Paperclip} iconSize={13} className="shrink-0 panel-text-secondary" />}
                                             <span className="min-w-0 flex-1 truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
                                             <span className={`ml-auto size-2 shrink-0 rounded-full bg-brand ${contact.unread ? "" : "invisible"}`} aria-hidden="true" />
                                         </span>
                                     </span>
                                 </button>
-                                {!instagramContact(contact) && <div className="absolute bottom-0 right-1">
-                                    <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => { if (!preview) profile.showProfile(contact); }} />
+                                {!preview && <div className="absolute bottom-1 right-1 flex items-center opacity-0 transition-opacity duration-150 md:bottom-1.5 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [@media(hover:none)]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">
+                                    <TextButton iconOnly title="Arquivar conversa" aria-label={`Arquivar conversa de ${contactName(contact)}`}
+                                        leftIcon={<PanelIcon icon={Archive} iconSize={16} />}
+                                        onClick={event => { event.stopPropagation(); void archive(contact); }} />
+                                    {!instagramContact(contact) && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => { resetStreak(); profile.showProfile(contact); }} />}
                                 </div>}
                             </div>
+                            </CollapsibleContent>
                         ))}
                         {list && error && <div className="space-y-2 p-3 text-center">
                             <p className="text-sm text-red-700" role="alert">{error}</p>
@@ -1064,7 +1116,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                         {loadingMore && <div className="flex justify-center p-3" role="status" aria-label="Carregando mais conversas">
                             <Loader className="!h-5 !w-5 !border-2" />
                         </div>}
-                        {list?.hasMore && !loading && !error && <ScrollLoadTrigger rootRef={listScroller} onLoadMore={loadMore} />}
+                        {list?.hasMore && !archiveBusy && !loading && !error && <ScrollLoadTrigger rootRef={listScroller} onLoadMore={loadMore} />}
                     </div>
                     {reconnectWarning && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner {...reconnectWarning} /></div>}
                     <InboxConnectors connectionState={connectionState ?? cachedChannels?.connectionState ?? null}
@@ -1080,6 +1132,9 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 </div>
             </div>
             {profile.dialog}
+            <ConfirmModal open={archivePrompt === "open"} onClose={() => setArchivePrompt("dismissed")} onConfirm={() => void archive()}
+                title="Arquivar todas as conversas?" icon={Archive} variant="primary" confirmLabel="Arquivar todas" cancelLabel="Agora não"
+                description={term || unread ? "Isso inclui as conversas fora do filtro. Cada conversa volta à lista quando há uma nova mensagem." : "O histórico fica salvo. Cada conversa volta à lista quando há uma nova mensagem."} />
             {!preview && <WhatsAppBlacklistDialog restaurantId={restaurantId} open={blacklistOpen} onClose={() => setBlacklistOpen(false)} onChange={refresh} />}
             {!preview && <WhatsAppConnectionModal restaurantId={restaurantId} open={connectionOpen}
                 onClose={() => { setConnectionOpen(false); refresh(); }} onConnected={refresh} />}
