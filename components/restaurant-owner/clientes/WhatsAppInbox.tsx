@@ -1093,14 +1093,14 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                                     ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
                                             </time>
                                         </span>
-                                        <span className={`flex min-w-0 items-center gap-1.5 ${preview || instagramContact(contact) ? "pr-9" : "pr-20 md:pr-[72px]"}`}>
+                                        <span className={`flex min-w-0 items-center gap-1.5 ${preview ? "pr-9" : instagramContact(contact) ? "pr-7 pointer-fine:pr-[22px]" : "pr-16 pointer-fine:pr-12"}`}>
                                             {contact.has_media && !contact.last_message && <PanelIcon icon={Paperclip} iconSize={13} className="shrink-0 panel-text-secondary" />}
                                             <span className="min-w-0 flex-1 truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
-                                            <span className={`ml-auto size-2 shrink-0 rounded-full bg-brand ${contact.unread ? "" : "invisible"}`} aria-hidden="true" />
+                                            {contact.unread && <span className="ml-auto size-2 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
                                         </span>
                                     </span>
                                 </button>
-                                {!preview && <div className="absolute bottom-1 right-1 flex items-center opacity-0 transition-opacity duration-150 md:bottom-1.5 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [@media(hover:none)]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">
+                                {!preview && <div className="absolute bottom-2 right-1 flex items-center opacity-0 transition-opacity duration-150 pointer-fine:bottom-[13px] pointer-fine:right-2 [&_button]:!size-9 pointer-fine:[&_button]:!size-[26px] pointer-fine:[&_button:focus-visible]:!-outline-offset-2 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [@media(hover:none)]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">
                                     <TextButton iconOnly title="Arquivar conversa" aria-label={`Arquivar conversa de ${contactName(contact)}`}
                                         leftIcon={<PanelIcon icon={Archive} iconSize={16} />}
                                         onClick={event => { event.stopPropagation(); void archive(contact); }} />
