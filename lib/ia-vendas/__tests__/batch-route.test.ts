@@ -2,7 +2,7 @@ import { POST as queue } from "@/app/api/ia-vendas/analysis/route";
 import { POST as immediate } from "@/app/api/ia-vendas/analysis/test/route";
 import { GET as poll } from "@/app/api/cron/ia-vendas-analysis/route";
 import { authorizeAnalysis } from "../analysis";
-import { beginRun } from "../runs";
+import { beginRun, finishRun } from "../runs";
 import { runChat } from "../chat";
 import { query } from "@/lib/database/sql";
 jest.mock("../runs", () => ({ beginRun: jest.fn(), finishRun: jest.fn() }));
@@ -70,6 +70,29 @@ test("only reserved analyses use the immediate API and report persisted completi
   expect(await response.json()).toMatchObject({ processed: [{ restaurant: id, status: "completed" }] });
   expect(beginRun).toHaveBeenCalledWith(id, id, expect.any(String), "analysis", { automatic: true, reason: "refresh" });
   expect(runChat).toHaveBeenCalledWith(expect.objectContaining({ restaurant: id, deep: true, immediate: true, reservedRun: true }));
+});
+test.each(["completed", "failed", "exhausted"])("automatic retries stop at %s", async (outcome) => {
+  const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ restaurant_id: id, reason: "first" }] });
+    (beginRun as jest.Mock).mockResolvedValue(null);
+    (runChat as jest.Mock).mockRejectedValueOnce(new Error("ECONNRESET"));
+    if (outcome === "completed") {
+      (query as jest.Mock).mockResolvedValue({ rows: [{ id, status: "completed", report_status: "complete" }], rowCount: 1 });
+    } else if (outcome === "failed") {
+      (runChat as jest.Mock).mockRejectedValueOnce(new Error("ECONNRESET")).mockRejectedValueOnce(new Error("ECONNRESET"));
+    } else {
+      (beginRun as jest.Mock).mockResolvedValueOnce(null).mockResolvedValueOnce({ status: "skipped" });
+    }
+    const response = await poll(request("cron-test"));
+    expect(await response.json()).toMatchObject({ processed: [{ restaurant: id, status: outcome === "completed" ? "completed" : "failed" }] });
+    const attempts = outcome === "failed" ? 3 : outcome === "completed" ? 2 : 1;
+    expect(runChat).toHaveBeenCalledTimes(attempts);
+    expect(finishRun).toHaveBeenCalledTimes(outcome === "completed" ? 1 : attempts);
+    expect(new Set((runChat as jest.Mock).mock.calls.map(([args]) => args.run)).size).toBe(attempts);
+  } finally {
+    consoleError.mockRestore();
+  }
 });
 test("a competing reservation skips inference", async () => {
   (query as jest.Mock).mockResolvedValueOnce({ rows: [{ restaurant_id: id, reason: "first" }] });

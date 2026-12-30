@@ -36,7 +36,7 @@ This legacy alias calls the same protected immediate entry point. Both routes cr
 
 The hourly `/api/cron/ia-plus-analysis-watch` checks overdue first reports, refreshes and incomplete owner requests. It sends one alert per missed threshold (2, 3, 12 and 13 hours), catching up at the latest threshold. Only the cron secret also starts the automatic sweep after the response. The legacy watch token can only check alerts.
 
-`GET /api/cron/ia-vendas-analysis` runs the same sweep as a daily fallback. Each sweep selects up to two paid restaurants with ten completed orders or an owner request since activation. It rechecks access, report age and active work under the restaurant lock before immediate inference. First reports are due upon eligibility, refreshes 25 days after completion. Automatic attempts are spaced at least four hours apart. The 28-day sales window and seven-day owner cooldown are unchanged.
+`GET /api/cron/ia-vendas-analysis` runs the same sweep as a daily fallback. Each sweep selects up to two paid restaurants with ten completed orders or an owner request since activation. It rechecks access, report age and active work under the restaurant lock before immediate inference. First reports are due upon eligibility, refreshes 25 days after completion. A failed automatic report is retried immediately, with at most two retries per report cycle. The 28-day sales window and seven-day owner cooldown are unchanged.
 
 ## Legacy Batch processing (inactive)
 
