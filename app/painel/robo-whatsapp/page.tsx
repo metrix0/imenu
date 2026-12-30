@@ -14,6 +14,9 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import OrderNotificationSettings from "@/components/restaurant-owner/pedidos/OrderNotificationSettings";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import { usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
+import { crmRequest } from "@/lib/api/crm";
 import WhatsAppTestChat from "@/components/common/WhatsAppTestChat";
 import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import Badge from "@/components/ui/Badge";
@@ -32,7 +35,7 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
-import { Bot as LucideBot, Plus as LucidePlus, Crown as LucideCrown, MessageCircle as LucideMessageCircle } from "lucide-react";
+import { Bot as LucideBot, Plus as LucidePlus, Crown as LucideCrown, MessageCircle as LucideMessageCircle, Trash2 as LucideTrash2 } from "lucide-react";
 import { WhatsAppConnectionPanel, useWhatsAppConnectionUpdates, type RestaurantInfo, type WhatsAppConnection } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
 
 type TemplateField = {
@@ -123,6 +126,65 @@ const TEMPLATE_FIELDS: TemplateField[] = [
         variables: [...BASE_VARIABLES, "NUMERO_DO_PEDIDO", "STATUS_DO_PEDIDO"],
     },
 ];
+
+function DeleteWhatsAppHistory({ restaurantId, showMessage }: {
+    restaurantId: string;
+    showMessage: (message: string, type: "success" | "error") => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const cache = usePanelModalCache(restaurantId);
+
+    async function deleteHistory() {
+        if (deleting) return;
+        setDeleting(true);
+        try {
+            await crmRequest("/api/whatsapp/inbox", restaurantId, {
+                method: "DELETE",
+                body: JSON.stringify({ action: "delete_all_whatsapp_conversations" }),
+            });
+            cache?.clear("thread");
+            setOpen(false);
+            showMessage("Conversas do WhatsApp apagadas do iMenu.", "success");
+        } catch (error) {
+            showMessage(error instanceof Error ? error.message : "Erro ao apagar as conversas.", "error");
+        } finally {
+            setDeleting(false);
+        }
+    }
+
+    return (
+        <>
+            <ConfigurationCard
+                title="Apagar conversas do WhatsApp"
+                description="Apague do iMenu o histórico do WhatsApp desta loja, incluindo conversas arquivadas e anexos."
+                inlineContent={
+                    <Button
+                        variant="secondary"
+                        className="w-full gap-2 !border-red-200 bg-white text-red-700 hover:bg-red-50 hover:!border-red-300 lg:w-auto"
+                        leftIcon={<PanelIcon icon={LucideTrash2} />}
+                        onClick={() => setOpen(true)}
+                    >
+                        Apagar conversas
+                    </Button>
+                }
+            />
+            <ConfirmModal
+                open={open}
+                onClose={() => setOpen(false)}
+                onConfirm={deleteHistory}
+                title="Apagar todas as conversas do WhatsApp?"
+                description="A exclusão de mensagens e anexos do iMenu é irreversível e inclui as conversas arquivadas. Os pedidos e as conversas no celular serão preservados."
+                confirmationText="apagar conversas"
+                confirmLabel="Apagar conversas"
+                confirmClassName="sm:min-w-36"
+                confirmDisabled={deleting}
+                isLoading={deleting}
+                variant="danger"
+            />
+        </>
+    );
+}
 
 export default function RoboWhatsAppPage() {
     const router = useRouter();
@@ -449,6 +511,8 @@ export default function RoboWhatsAppPage() {
                         footer={phoneNotificationsSave.error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{phoneNotificationsSave.error}</p>}
                     />
                 )}
+
+                {restaurantId && <DeleteWhatsAppHistory key={`${restaurantId}:delete-history`} restaurantId={restaurantId} showMessage={showMessage} />}
 
                 <PanelFeatureCallout feature="marketing" />
             </div>

@@ -14,10 +14,10 @@ const unreadSql = "COALESCE(inbound.id > c.read_through, false)";
 export const instagramContactsSql = `
     SELECT c.chat_id, COALESCE(c.name, c.username, 'Instagram') AS name, NULL::text AS phone,
         true AS human, false AS blacklisted, ${unreadSql} AS unread, false AS awaiting_handoff,
-        last.created_at AS last_at, last.body AS last_message, last.has_media
+        last.created_at AS last_at, last.id::text AS last_message_id, last.body AS last_message, last.has_media
     FROM instagram_conversations c
     JOIN LATERAL (
-        SELECT created_at, body, has_media FROM instagram_messages
+        SELECT id, created_at, body, has_media FROM instagram_messages
         WHERE restaurant_id = c.restaurant_id AND chat_id = c.chat_id AND send_status <> 'pending'
           AND created_at > NOW() - INTERVAL '60 days'
         ORDER BY id DESC LIMIT 1
@@ -30,7 +30,8 @@ export const instagramContactsSql = `
 `;
 
 export const instagramListSql = `${instagramContactsSql}
-    WHERE c.restaurant_id = $1 AND (NOT $2::boolean OR ${unreadSql})
+    WHERE c.restaurant_id = $1 AND (c.inbox_archived_through IS NULL OR last.id > c.inbox_archived_through)
+      AND (NOT $2::boolean OR ${unreadSql})
       AND ($3 = '' OR COALESCE(c.name, '') ILIKE '%' || $3 || '%'
           OR COALESCE(c.username, '') ILIKE '%' || $3 || '%')`;
 

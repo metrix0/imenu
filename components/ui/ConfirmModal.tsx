@@ -19,6 +19,7 @@ interface ConfirmModalProps {
     content?: ReactNode;
     confirmDisabled?: boolean;
     confirmLabel?: string;
+    confirmClassName?: string;
     confirmationText?: string;
     cancelLabel?: string;
     plainCancel?: boolean;
@@ -41,6 +42,7 @@ export default function ConfirmModal({
     content,
     confirmDisabled = false,
     confirmLabel = "Confirmar",
+    confirmClassName = "",
     confirmationText,
     cancelLabel = "Cancelar",
     plainCancel = false,
@@ -151,7 +153,7 @@ export default function ConfirmModal({
                         onClick={onConfirm}
                         disabled={confirmDisabled || (requiresConfirmation && typedConfirmation.toLowerCase() !== confirmationText.toLowerCase())}
                         loading={isLoading}
-                        className={`${actionButtonClass} ${actionTone === "success" ? successButtonClass : actionTone === "danger" ? "bg-red-600 text-white hover:bg-red-700 border-transparent" : ""}`}
+                        className={`${actionButtonClass} ${confirmClassName} ${actionTone === "success" ? successButtonClass : actionTone === "danger" ? "bg-red-600 text-white hover:bg-red-700 border-transparent" : ""}`}
                     >
                         {confirmLabel}
                     </Button>

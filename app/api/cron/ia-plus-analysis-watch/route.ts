@@ -8,7 +8,8 @@ import { sendNtfyNotification } from "@/lib/services/ntfy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export const maxDuration = 300;
+// Allow the initial analysis and up to two immediate retries.
+export const maxDuration = 780;
 
 const ALERT_HOURS = [13, 12, 3, 2];
 

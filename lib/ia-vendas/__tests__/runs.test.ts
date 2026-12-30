@@ -188,6 +188,8 @@ test("rechecks scheduled eligibility after taking the restaurant lock before any
   expect(sql).toContain("imenu_plus_has_access");
   expect(sql).toContain("INTERVAL '25 days'");
   expect(sql).toContain("OFFSET 9");
-  expect(sql).toContain("INTERVAL '4 hours'");
+  expect(sql).not.toContain("INTERVAL '4 hours'");
+  expect(sql).toContain("v.created_at >= due.cycle_started_at");
+  expect(sql).toContain(") < 3");
   expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(false);
 });

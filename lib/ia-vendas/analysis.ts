@@ -1,7 +1,7 @@
 import { randomUUID, timingSafeEqual } from "crypto";
 import { query, withTransaction } from "@/lib/database/sql";
 import { runChat } from "./chat";
-import { dispatchableAnalysesSql } from "./automaticAnalysis";
+import { dispatchableAnalysesSql, MAX_AUTOMATIC_ANALYSIS_ATTEMPTS } from "./automaticAnalysis";
 import { beginRun, finishRun } from "./runs";
 import { isUuid } from "./catalog";
 import { failure } from "./http";
@@ -71,29 +71,34 @@ export async function processDueAnalyses() {
     `${dispatchableAnalysesSql} ORDER BY due_at, restaurant_id LIMIT 2`,
   );
   return Promise.all(rows.map(async ({ restaurant_id: restaurant, reason }) => {
-    const run = randomUUID();
-    let reserved = false;
-    try {
-      const conversation = await analysisConversation(restaurant);
-      const existing = await beginRun(restaurant, conversation, run, "analysis", { automatic: true, reason });
-      if (existing) return { restaurant, status: "skipped" };
-      reserved = true;
-      await runChat({
-        restaurant, conversation, run, text: analysisPrompt, attachments: [],
-        deep: true, immediate: true, reservedRun: true, send: () => {},
-      });
-      const { rows: [saved] } = await query(
-        `SELECT status, result->'report'->>'status' AS report_status
-         FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND id=$2`, [restaurant, run],
-      );
-      if (saved?.status !== "completed" || saved.report_status !== "complete")
-        throw new Error("Análise automática incompleta.");
-      return { restaurant, run, status: "completed" };
-    } catch (error) {
-      console.error("[IA_VENDAS_AUTO]", restaurant, run, error);
-      if (reserved) await finishRun(restaurant, run, null, "Não foi possível concluir a análise automática.");
-      return { restaurant, run, status: "failed" };
+    let lastFailure: { restaurant: string; run: string; status: "failed" } | undefined;
+    for (let attempt = 0; attempt < MAX_AUTOMATIC_ANALYSIS_ATTEMPTS; attempt += 1) {
+      const run = randomUUID();
+      let reserved = false;
+      try {
+        const conversation = await analysisConversation(restaurant);
+        const existing = await beginRun(restaurant, conversation, run, "analysis", { automatic: true, reason });
+        if (existing) return lastFailure ?? { restaurant, status: "skipped" };
+        reserved = true;
+        await runChat({
+          restaurant, conversation, run, text: analysisPrompt, attachments: [],
+          deep: true, immediate: true, reservedRun: true, send: () => {},
+        });
+        const { rows: [saved] } = await query(
+          `SELECT status, result->'report'->>'status' AS report_status
+           FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND id=$2`, [restaurant, run],
+        );
+        if (saved?.status !== "completed" || saved.report_status !== "complete")
+          throw new Error("Análise automática incompleta.");
+        return { restaurant, run, status: "completed" };
+      } catch (error) {
+        console.error("[IA_VENDAS_AUTO]", restaurant, run, error);
+        lastFailure = { restaurant, run, status: "failed" };
+        if (!reserved) return lastFailure;
+        await finishRun(restaurant, run, null, "Não foi possível concluir a análise automática.");
+      }
     }
+    return lastFailure;
   }));
 }
 
