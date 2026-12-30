@@ -549,11 +549,23 @@ function InboxMessageMedia({ restaurantId, message, preview, instagram = false, 
 
 type ConversationSelection = { chatId: string } | { orderId: string } | { phone: string };
 
-function InboxThread({ restaurantId, selection, listContact, listConnected, revision, onChange, onBack, onOpenProfile, reconnectWarning, modal, preview, active = true }: {
+function ArchiveButton({ contact, onArchive, disabled }: {
+    contact: WhatsAppInboxContact;
+    onArchive: (contact: WhatsAppInboxContact) => void;
+    disabled?: boolean;
+}) {
+    return <TextButton iconOnly title="Arquivar conversa" aria-label={`Arquivar conversa de ${contactName(contact)}`}
+        leftIcon={<PanelIcon icon={Archive} iconSize={16} />} disabled={disabled}
+        onClick={event => { event.stopPropagation(); onArchive(contact); }} />;
+}
+
+function InboxThread({ restaurantId, selection, listContact, listConnected, onArchive, archiving, revision, onChange, onBack, onOpenProfile, reconnectWarning, modal, preview, active = true }: {
     restaurantId: string;
     selection: ConversationSelection;
     listContact?: WhatsAppInboxContact;
     listConnected?: boolean;
+    onArchive?: (contact: WhatsAppInboxContact) => void;
+    archiving?: boolean;
     revision: number;
     onChange: () => void;
     onBack?: () => void;
@@ -762,18 +774,21 @@ function InboxThread({ restaurantId, selection, listContact, listConnected, revi
                         <span className="relative top-px">Devolver ao robô</span>
                     </TextButton>
                 </div>}
-                {contact.blacklisted ? <Badge variant="danger" icon={Ban}>Bloqueado</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
+                {contact.blacklisted ? <Badge variant="danger" icon={Ban} className="max-[360px]:[&>.panel-icon]:!hidden">Bloqueado</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
                     <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
-                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
+                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:!hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
-                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
+                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:!hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
                 </span>}
-                {!instagramContact(contact) && <TextButton type="button" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
-                    title={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
-                    className={contact.blacklisted ? "!text-red-600 hover:!text-red-700" : ""}
-                    leftIcon={<PanelIcon icon={Ban} iconSize={16} />} disabled={Boolean(preview) || !verified || blockBusy}
-                    onClick={() => { setBlockError(""); setBlockOpen(true); }} />}
-                {onOpenProfile && !instagramContact(contact) && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
+                <div className={onArchive ? "flex shrink-0 items-center [&_button]:!size-9 pointer-fine:[&_button]:!size-7 [&_button:focus-visible]:!-outline-offset-2" : "contents"}>
+                    {!instagramContact(contact) && <TextButton type="button" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                        title={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                        className={contact.blacklisted ? "!text-red-600 hover:!text-red-700" : ""}
+                        leftIcon={<PanelIcon icon={Ban} iconSize={16} />} disabled={Boolean(preview) || !verified || blockBusy}
+                        onClick={() => { setBlockError(""); setBlockOpen(true); }} />}
+                    {onArchive && <ArchiveButton contact={contact} onArchive={onArchive} disabled={!verified || composerBusy || archiving} />}
+                    {onOpenProfile && !instagramContact(contact) && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
+                </div>
             </header>
             {!modal && reconnectWarning && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner {...reconnectWarning} /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -1077,7 +1092,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                 <button type="button" aria-current={selected?.chat_id === contact.chat_id ? "true" : undefined}
                                     aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}${contact.awaiting_handoff ? ", aguardando atendimento" : ""}`}
                                     className="flex min-h-[76px] min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 pr-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-                                    onClick={() => setSelected(contact)}>
+                                    onClick={event => { event.stopPropagation(); setSelected(contact); }}>
                                     <span className="relative shrink-0">
                                         <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} size="lg" />
                                         <span className={`absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-white ${instagramContact(contact) ? "text-pink-600" : "text-green-600"}`}><PanelIcon icon={instagramContact(contact) ? faInstagram : WhatsApp} iconSize={15} /></span>
@@ -1101,9 +1116,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     </span>
                                 </button>
                                 {!preview && <div className="absolute bottom-2 right-1 flex items-center opacity-0 transition-opacity duration-150 pointer-fine:bottom-[13px] pointer-fine:right-2 [&_button]:!size-9 pointer-fine:[&_button]:!size-[26px] pointer-fine:[&_button:focus-visible]:!-outline-offset-2 group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [@media(hover:none)]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">
-                                    <TextButton iconOnly title="Arquivar conversa" aria-label={`Arquivar conversa de ${contactName(contact)}`}
-                                        leftIcon={<PanelIcon icon={Archive} iconSize={16} />}
-                                        onClick={event => { event.stopPropagation(); void archive(contact); }} />
+                                    <ArchiveButton contact={contact} onArchive={archive} />
                                     {!instagramContact(contact) && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => { resetStreak(); profile.showProfile(contact); }} />}
                                 </div>}
                             </div>
@@ -1128,6 +1141,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected.chat_id} restaurantId={restaurantId} selection={{ chatId: selected.chat_id }}
                         listContact={selected} listConnected={list?.connected}
+                        onArchive={preview ? undefined : archive} archiving={!list || archiving.includes("all") || archiving.includes(selected.chat_id)}
                         revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} reconnectWarning={reconnectWarning} preview={sample?.thread} /> : <InboxEmpty waitingForConnection={showSetup} />}
                 </div>
             </div>
