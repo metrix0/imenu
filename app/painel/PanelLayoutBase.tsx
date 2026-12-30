@@ -144,7 +144,7 @@ export default function PainelLayout({
     useEffect(() => {
         const finished = finishedAnalysisAt ? Date.parse(finishedAnalysisAt) : NaN;
         const now = Date.now();
-        const remaining = finished + 48 * 60 * 60 * 1000 - now;
+        const remaining = finished + 72 * 60 * 60 * 1000 - now;
         if (!Number.isFinite(finished) || finished > now || remaining <= 0) {
             setShowNewAnalysisDot(false);
             return;
