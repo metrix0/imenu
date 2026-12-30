@@ -1,6 +1,7 @@
 import { getWhatsAppBlacklist } from "@/lib/services/whatsappBlacklist";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
+import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isUuid } from "@/lib/promotions/automatic";
@@ -111,6 +112,29 @@ export async function GET(request: NextRequest) {
             connectionState, instagramEnabled, instagramConnectionState, instagramConnected: Boolean(instagramConnection?.connected), instagramUsername: instagramConnection?.connected ? instagramConnection.username : null, ...inbox }, {
             headers: { "Cache-Control": "private, no-store" },
         });
+    } catch (error) {
+        return failure(error);
+    }
+}
+
+export async function DELETE(request: NextRequest) {
+    try {
+        const restaurantId = request.nextUrl.searchParams.get("restaurantId") || "";
+        if (!isUuid(restaurantId)) throw new WhatsAppInboxError("Loja inválida.");
+        const { user } = await requireRestaurantOwner(request, restaurantId);
+        const input = await request.json().catch(() => null);
+        if (input?.action !== "delete_all_whatsapp_conversations") {
+            throw new WhatsAppInboxError("Confirme a exclusão de todas as conversas do WhatsApp.");
+        }
+
+        // The restaurant/chat foreign key cascades to messages and their stored attachments.
+        await query(
+            `DELETE FROM public.whatsapp_conversations c
+             USING public.restaurants r
+             WHERE c.restaurant_id = $1 AND r.id = c.restaurant_id AND r.user_id = $2`,
+            [restaurantId, user.id],
+        );
+        return NextResponse.json({ ok: true });
     } catch (error) {
         return failure(error);
     }
