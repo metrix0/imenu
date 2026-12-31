@@ -12,6 +12,7 @@ import {
     getWahaWebhookHmacKey,
     BLAST_WAHA_SESSION_NAME,
     SUPPORT_WAHA_SESSION_NAME,
+    WAHA_WEBHOOK_RETRIES,
 } from "@/lib/services/wahaClient";
 import {
     isRecentWahaMessage,
@@ -35,7 +36,8 @@ import { applyWhatsAppPhoneNotifications } from "@/lib/services/whatsappPhoneNot
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Includes the post-response status retries.
+export const maxDuration = 300;
 
 type WahaEvent = {
     id?: string;
@@ -211,12 +213,12 @@ function isGeneratedOrderMessage(body: string): boolean {
     );
 }
 
-const MAX_EVENT_ATTEMPTS = 4;
-// Official WAHA sessions use two webhook retries after the first delivery.
+const MAX_EVENT_ATTEMPTS = 1 + WAHA_WEBHOOK_RETRIES;
+const STATUS_RETRY_DELAYS_MS = [5_000, 10_000, 20_000, 40_000, 80_000];
+// Older official sessions may still deliver only three times.
 const SUPPORT_LID_WEBHOOK_ATTEMPTS = 3;
 class UnresolvedSupportLidError extends Error {}
-// Longer than the route's normal execution budget. Never reclaim a request
-// that is still running in this process, even if it exceeds this interval.
+// Never reclaim a request still running in this process, even after the lease.
 const EVENT_LEASE_SECONDS = 90;
 const activeEvents = new Set<string>();
 
@@ -336,6 +338,20 @@ async function finishEvent(
             attempt,
         ]
     );
+}
+
+async function retryStatusWrite(save: () => Promise<void>) {
+    let lastError: unknown;
+    for (const delay of STATUS_RETRY_DELAYS_MS) {
+        await new Promise(resolve => setTimeout(resolve, delay));
+        try {
+            await save();
+            return;
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    console.error("[WAHA_WEBHOOK] Failed to finish event:", lastError);
 }
 
 async function getConnection(
@@ -471,11 +487,30 @@ export async function POST(request: NextRequest) {
     let processingCompleted = false;
     let receivingSession: string | null = null;
 
+    const saveClaimStatus = async (status: "processed" | "failed", error?: unknown) => {
+        const eventId = claimedEventId;
+        const attempt = claimedAttempt;
+        if (!eventId || attempt === null) return;
+
+        const save = () => finishEvent(eventId, attempt, status, error);
+        try {
+            await save();
+        } catch (writeError) {
+            console.warn("[WAHA_WEBHOOK] Retrying event status after response:", writeError);
+            // Keep completed work protected from replay. Failed work can be
+            // reclaimed by WAHA, so every delayed write targets its original attempt.
+            if (status === "processed") {
+                after(() => retryStatusWrite(save).finally(() => activeEvents.delete(eventId)));
+                activeEventId = null;
+            } else {
+                after(() => retryStatusWrite(save));
+            }
+        }
+    };
+
     const completeClaim = async () => {
-        // Do not ask WAHA to replay a message solely because its final status
-        // update failed after the business operation already completed.
         processingCompleted = true;
-        await finishEvent(claimedEventId!, claimedAttempt!, "processed");
+        await saveClaimStatus("processed");
     };
 
     try {
@@ -821,13 +856,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
     } catch (error) {
         console.error("[WAHA_WEBHOOK]", error);
-        if (claimedEventId && claimedAttempt !== null) {
-            try {
-                await finishEvent(claimedEventId, claimedAttempt, processingCompleted ? "processed" : "failed", error);
-            } catch (finishError) {
-                console.error("[WAHA_WEBHOOK] Failed to finish event:", finishError);
-            }
-        }
+        if (!processingCompleted) await saveClaimStatus("failed", error);
         const unresolvedLid = error instanceof UnresolvedSupportLidError;
         if (receivingSession && (!unresolvedLid || (claimedAttempt !== null && claimedAttempt >= SUPPORT_LID_WEBHOOK_ATTEMPTS))) {
             try {

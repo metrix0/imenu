@@ -77,6 +77,7 @@ const WAHA_SEND_TIMEOUT_MS = 5_000;
 const WAHA_MEDIA_TIMEOUT_MS = 15_000;
 const MAX_WAHA_MEDIA_BYTES = 12 * 1024 * 1024;
 const WAHA_TYPING_TIMEOUT_MS = 1_000;
+export const WAHA_WEBHOOK_RETRIES = 6;
 
 class WahaHttpError extends Error {
     status: number;
@@ -219,7 +220,7 @@ function sessionConfig(
                 retries: {
                     policy: "exponential",
                     delaySeconds: 2,
-                    attempts: 2,
+                    attempts: WAHA_WEBHOOK_RETRIES,
                 },
             },
         ],

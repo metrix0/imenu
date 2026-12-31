@@ -260,7 +260,9 @@ test("new restaurant sessions subscribe to poll vote events together with the ex
     .mockResolvedValueOnce(new Response('{"name":"session","status":"STARTING"}', { status: 201 }));
   global.fetch = fetchMock;
   await ensureWahaSession("restaurant", "session");
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body).config.webhooks[0].events).toEqual([
+  const webhook = JSON.parse(fetchMock.mock.calls[1][1].body).config.webhooks[0];
+  expect(webhook.retries).toEqual({ policy: "exponential", delaySeconds: 2, attempts: 6 });
+  expect(webhook.events).toEqual([
     "message", "message.any", "session.status", "poll.vote", "poll.vote.failed",
   ]);
 });

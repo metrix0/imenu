@@ -290,7 +290,6 @@ const ASSISTANT_ONLY_INSTRUCTIONS = [
   WHATSAPP_AI_RULES.organized,
   WHATSAPP_AI_RULES.language,
   WHATSAPP_AI_RULES.natural,
-  WHATSAPP_AI_RULES.lineBreaks,
   WHATSAPP_AI_RULES.noJargon,
   WHATSAPP_AI_RULES.questions,
   WHATSAPP_AI_RULES.objectiveQuestion,
@@ -956,6 +955,7 @@ export async function runChat(args: {
     const chatToolTokens = isChatConversation ? estimateInputTokens(chatTools) : 0;
     const chatResponseTokens = 2500;
     let maxRounds = deep ? LIMITS.analysisRounds + (resumedRepair ? 1 : 0) : 5;
+    let retriedAssistantJson = false;
     let retriedMissingProposal = false;
     let retryingMissingProposal = false;
     let correctingProposalReply = false;
@@ -1064,7 +1064,9 @@ export async function runChat(args: {
           })
         : deep
           ? ai.responses.create(request, { timeout: Math.min(120000, Math.max(1000, deadline - Date.now())) })
-          : ai.responses.create(request))
+          : ai.responses.create(request, isChatConversation ? {
+              maxRetries: 1, signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+            } : undefined))
         .catch(async (e) => {
           if (e instanceof BatchPending) throw e;
           if (batched && !(e instanceof SalesError) && (!e.status || e.status >= 500 || e.status === 429 || e.status === 409)) {
@@ -1097,6 +1099,7 @@ export async function runChat(args: {
           .filter((o) => o.type === "function_call")
           .map((o) => o.name),
       });
+      const inputLength = input.length;
       input.push(...response.output);
       const calls = response.output.filter((o) => o.type === "function_call");
       for (const name of retryTools) {
@@ -1118,7 +1121,23 @@ export async function runChat(args: {
                 "A análise atingiu o limite de resposta desta execução. As propostas preparadas foram preservadas no relatório parcial.",
               )
             : new IaResponseLimitReached(FREE_RESPONSE_LIMIT_MESSAGE);
-        const result = JSON.parse(response.output_text || response.output.filter((o) => o.type === "message").flatMap((o: any) => o.content).filter((c: any) => c.type === "output_text").map((c: any) => c.text).join(""));
+        const raw = response.output_text || response.output.filter((o) => o.type === "message").flatMap((o: any) => o.content).filter((c: any) => c.type === "output_text").map((c: any) => c.text).join("");
+        let result: Data;
+        try {
+          result = JSON.parse(raw);
+        } catch (error) {
+          if (!isChatConversation || retriedAssistantJson || response.status !== "completed" ||
+              response.output.some(o => o.type === "message" && o.content.some(c => c.type === "refusal"))) throw error;
+          // Reuse the tool results, discard the malformed message and request only the final text.
+          input = [...input.slice(0, inputLength), {
+            role: "developer", content: 'Responda apenas com JSON válido com "reply" e "summary". Escape as quebras de linha como \\n dentro das strings.',
+          }];
+          if (Date.now() >= deadline || outputTokens + 500 > maxOutput ||
+              inputTokens + estimateContext() > LIMITS.runInput) throw error;
+          retriedAssistantJson = true;
+          maxRounds = round + 1;
+          continue;
+        }
         if (deep) {
           const actions = (
             await query(
