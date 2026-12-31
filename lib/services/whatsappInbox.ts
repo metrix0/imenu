@@ -303,7 +303,7 @@ export async function markWhatsAppInboxRead({ restaurantId, chatId }: Chat, thro
 }
 
 export async function setWhatsAppInboxHuman({ restaurantId, chatId }: Chat, human: boolean) {
-    if (!human && await isRestaurantContactExcluded(restaurantId, chatId)) throw new WhatsAppInboxError("Retome as automações deste número antes de devolver a conversa ao robô.", 409);
+    if (!human && await isRestaurantContactExcluded(restaurantId, chatId)) throw new WhatsAppInboxError("Desbloqueie o número antes de devolver a conversa ao robô.", 409);
     const result = await query(
         `UPDATE whatsapp_conversations SET mode = $3, human_until = NULL, updated_at = NOW()
          WHERE restaurant_id = $1 AND chat_id = $2 AND ($3 = 'human' OR mode = 'human')`,

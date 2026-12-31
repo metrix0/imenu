@@ -8,8 +8,6 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { isAutomatedWhatsAppText, isAutomatedRestaurantWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { handleOrderNotificationReply } from "@/lib/services/whatsappNotification";
 import { getCrmReply } from "@/lib/services/crmAutomations";
-import { isCrmOptOut, normalizeCrmCommand } from "@/lib/services/crmRules";
-import { DEFAULT_WHATSAPP_REPLIES, onlyWhatsAppMenuLink, type WhatsAppReplies } from "@/lib/services/whatsappReplySettings";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { sendOwnerPush } from "@/lib/push/server";
 import {
@@ -18,6 +16,7 @@ import {
     DEFAULT_WHATSAPP_MESSAGE_TEMPLATES,
     getRestaurantTemplateData,
     getWhatsAppBotSettings,
+    getWhatsAppTemplates,
     renderWhatsAppTemplate,
     type WhatsAppMessageTemplates,
     type WhatsAppTemplateVariables,
@@ -89,18 +88,11 @@ export function isRecentWahaMessage(timestamp: unknown, now = Date.now()): boole
 }
 const ORDER_PHONE_REQUEST_TEXT = "Não encontrei um pedido pelo número deste WhatsApp. Envie o telefone com DDD usado no pedido (ex.: 11999999999).";
 const ORDER_PHONE_RETRY_TEXT = "Não encontrei um pedido recente para esse telefone. Envie outro telefone com DDD ou escolha *Falar com atendente*.";
-const ORDER_PHONE_RETRY_ONLY = "Não encontrei um pedido recente para esse telefone. Envie outro telefone com DDD.";
-const ORDER_PHONE_RETRY_TYPED = "Não encontrei um pedido recente para esse telefone. Envie outro telefone com DDD ou digite *atendente*.";
-const ORDER_PHONE_PROMPTS = [ORDER_PHONE_REQUEST_TEXT, ORDER_PHONE_RETRY_TEXT, ORDER_PHONE_RETRY_ONLY, ORDER_PHONE_RETRY_TYPED];
-function orderPhoneRetry(replies: WhatsAppReplies) {
-    if (!replies.handoff) return ORDER_PHONE_RETRY_ONLY;
-    return replies.options ? ORDER_PHONE_RETRY_TEXT : ORDER_PHONE_RETRY_TYPED;
-}
 // WAHA can accept a send after our HTTP request times out. Check its history
 // a bounded number of times instead of retrying or claiming delivery failed.
 const OUTBOUND_CONFIRMATION_DELAYS_MS = [0, 1_500, 2_500, 3_500, 4_500];
 
-const MENU_ROWS: (WahaListRow & { rowId: BotFlow })[] = [
+const MENU_ROWS: WahaListRow[] = [
     { title: "Ver o cardápio", rowId: "menu_link" },
     { title: "Meu pedido está chegando?", rowId: "order_status" },
     { title: "Entrega e retirada", rowId: "delivery" },
@@ -108,20 +100,20 @@ const MENU_ROWS: (WahaListRow & { rowId: BotFlow })[] = [
     { title: "Falar com atendente", rowId: "handoff" },
 ];
 
-function numberedMenu(rows: WahaListRow[]) {
-    return rows.map((row, index) => `${index + 1}. ${row.title}`).join("\n");
-}
-
-function flowEnabled(flow: BotFlow, replies: WhatsAppReplies) {
-    return replies[flow === "order_status" ? "order_status_found" : flow];
-}
+const MENU_TEXT = [
+    "Escolha uma opção:",
+    "",
+    ...MENU_ROWS.map((row, index) => `${index + 1}. ${row.title}`),
+].join("\n");
 
 const FLOW_BY_TEXT = new Map<string, BotFlow>([
+    ["1", "menu_link"],
     ["menu_link", "menu_link"],
     ["ver o cardapio", "menu_link"],
     ["cardapio", "menu_link"],
     ["fazer pedido", "menu_link"],
     ["quero pedir", "menu_link"],
+    ["2", "order_status"],
     ["order status", "order_status"],
     ["order_status", "order_status"],
     ["meu pedido esta chegando", "order_status"],
@@ -130,15 +122,18 @@ const FLOW_BY_TEXT = new Map<string, BotFlow>([
     ["meu pedido", "order_status"],
     ["status do pedido", "order_status"],
     ["acompanhar pedido", "order_status"],
+    ["3", "delivery"],
     ["delivery", "delivery"],
     ["entrega e retirada", "delivery"],
     ["entrega", "delivery"],
     ["retirada", "delivery"],
+    ["4", "payment"],
     ["payment", "payment"],
     ["formas de pagamento", "payment"],
     ["forma de pagamento", "payment"],
     ["pagamento", "payment"],
     ["pagamentos", "payment"],
+    ["5", "handoff"],
     ["handoff", "handoff"],
     ["falar com atendente", "handoff"],
     ["atendente", "handoff"],
@@ -146,23 +141,23 @@ const FLOW_BY_TEXT = new Map<string, BotFlow>([
 ]);
 
 function normalize(value: unknown): string {
-    return normalizeCrmCommand(String(value ?? ""));
+    return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9_\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
 }
 
 function isExplicitCrmRequest(body: string): boolean {
-    return isCrmOptOut(body) || ["crm offer", "crm_offer", "quero a promocao", "receber promocao"].includes(normalize(body));
+    return ["sair", "parar", "cancelar ofertas", "stop", "crm offer", "crm_offer", "quero a promocao", "receber promocao"].includes(normalize(body));
 }
 
 function isExplicitMainMenuRequest(value: unknown): boolean {
     return ["menu", "opcoes", "opcao", "ajuda", "inicio"].includes(
         normalize(value)
     );
-}
-
-function shouldSendOnlyLink(state: ConversationState, body: string) {
-    if (isCrmOptOut(body)) return false;
-    return state === "welcome" || isExplicitMainMenuRequest(body) || detectFlow(body, []) === "menu_link" ||
-        /^(?:(?:quero|gostaria de|pode|poderia) )?(?:me )?(?:manda|mandar|envia|enviar|ver|receber)? ?(?:o )?(?:cardapio|link(?: do cardapio)?)(?: por favor)?$/.test(normalize(body));
 }
 
 function isComandaMessage(value: unknown): boolean {
@@ -480,7 +475,7 @@ async function claimOutboundMessage({
              WHERE dedupe_key NOT LIKE 'order:%'
                AND dedupe_key NOT LIKE 'support:%'
                AND created_at < NOW() - INTERVAL '48 hours'
-               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation','loyalty','campaign'))`
+               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation','loyalty'))`
         ).catch((error) =>
             console.warn("[WHATSAPP_AUTOMATION] Outbound cleanup failed:", error)
         );
@@ -636,7 +631,7 @@ async function sendTrackedMenu({
         chatId,
         messageType: "list",
     });
-    const numberedOptions = numberedMenu(rows);
+    const numberedOptions = rows.map((row, index) => `${index + 1}. ${row.title}`).join("\n");
     const review = rows[0]?.rowId.startsWith("order_confirm:");
     const fallbackText = review && description ? description : description ? `${description}\n\n${numberedOptions}` : numberedOptions;
     // If the list circuit is open, preserve the greeting/fallback as text.
@@ -692,7 +687,7 @@ async function sendTrackedMenu({
             }
         }
         const explicitlyRejected = [400, 404, 405, 413, 415, 422, 501].some(status => isWahaHttpErrorStatus(error, status));
-        if ((rows.length === 1 && isWahaListRejected473(error)) || (description ? explicitlyRejected : chatId.endsWith("@lid"))) {
+        if (description ? explicitlyRejected : chatId.endsWith("@lid")) {
             try {
                 const response = await sendWahaText(sessionName, chatId, fallbackText);
                 await finishOutboundSafely(dedupeKey, "sent", response);
@@ -792,15 +787,13 @@ async function orderBelongsToRestaurant(
     return result.rowCount > 0;
 }
 
-function detectFlow(value: unknown, rows: typeof MENU_ROWS): BotFlow | null {
+function detectFlow(value: unknown): BotFlow | null {
     const raw = String(value ?? "").trim();
     const normalized = normalize(raw);
     const direct = FLOW_BY_TEXT.get(normalized);
     if (direct) return direct;
 
     const firstLine = normalize(raw.split(/\r?\n/)[0]);
-    // Text fallback numbers follow the filtered list, even when an earlier row was removed.
-    if (/^[1-5]$/.test(firstLine)) return rows[Number(firstLine) - 1]?.rowId ?? null;
     const firstLineFlow = FLOW_BY_TEXT.get(firstLine);
     if (firstLineFlow) return firstLineFlow;
 
@@ -848,7 +841,7 @@ async function awaitingOrderPhone(sessionName: string, chatId: string, messageId
         const messages = await getWahaRecentTextHistory(sessionName, chatId, messageId, 5, 3_000);
         const last = messages[messages.length - 1];
         return !!last?.fromMe
-            && ORDER_PHONE_PROMPTS.includes(last.body)
+            && [ORDER_PHONE_REQUEST_TEXT, ORDER_PHONE_RETRY_TEXT].includes(last.body)
             && Date.now() - last.timestamp * 1000 >= 0
             && Date.now() - last.timestamp * 1000 < BOT_SESSION_MINUTES * 60_000;
     } catch (error) {
@@ -1004,37 +997,18 @@ async function processIncomingWhatsAppMessageUnlocked({
     aiMode?: boolean;
 }): Promise<void> {
     const paused = await query("SELECT id FROM restaurants WHERE id = $1 AND paused_at IS NOT NULL", [restaurantId]);
-    if (paused.rows.length && !isCrmOptOut(body)) return;
+    if (paused.rows.length) return;
     if (aiMode ? isAutomatedRestaurantWhatsAppText(body) : isAutomatedWhatsAppText(body)) {
         console.info("[WHATSAPP_AUTOMATION] inbound_automated_message_ignored", { restaurantId });
         return;
     }
     if (replyGuard && !(await replyGuard())) return;
-    const excluded = async (phone: string | null) => {
-        if (!(await isRestaurantContactExcluded(restaurantId, chatId, phone, "bot"))) return false;
-        // A temporary pause in Conversas must not discard a permanent marketing opt-out.
-        // Bot-only exclusions (official iMenu numbers) remain outside CRM.
-        if (isCrmOptOut(body) && await isRestaurantContactExcluded(restaurantId, chatId, phone)) {
-            await getCrmReply(restaurantId, phone ?? await resolveWahaChatPhone(sessionName, chatId), body, chatId);
-        }
-        return true;
-    };
-    if (await excluded(null)) return;
+    if (await isRestaurantContactExcluded(restaurantId, chatId, null, "bot")) return;
     const phone = await resolveWahaChatPhone(sessionName, chatId);
-    if (await excluded(phone)) return;
-    if (paused.rows.length) {
-        // Honor the customer's opt-out after the normal contact checks, without sending a confirmation.
-        await getCrmReply(restaurantId, phone, body, chatId);
-        return;
-    }
+    if (await isRestaurantContactExcluded(restaurantId, chatId, phone, "bot")) return;
 
-    const { templates, replies: savedReplies, aiEnabled } = await getWhatsAppBotSettings(restaurantId);
-    const useAi = aiEnabled && await hasIMenuPlusAccess(restaurantId);
-    const replies = useAi ? DEFAULT_WHATSAPP_REPLIES : savedReplies;
-    const linkOnly = onlyWhatsAppMenuLink(replies);
-    // Explicit opt-outs and offer requests still work when the options list is off.
-    const showOptions = !linkOnly && replies.options;
-    const crmReply = (!useAi && showOptions) || isExplicitCrmRequest(body)
+    // Marketing must not intercept normal AI conversations for seven days after an offer.
+    const crmReply = !aiMode || isExplicitCrmRequest(body)
         ? await getCrmReply(restaurantId, phone, body, chatId)
         : null;
     const prepared = await prepareConversation(restaurantId, chatId, customerName);
@@ -1055,8 +1029,11 @@ async function processIncomingWhatsAppMessageUnlocked({
         return;
     }
 
-    if (!linkOnly && replies.order_status_found && !hasMedia && getPhoneCandidates(body).length && await awaitingOrderPhone(sessionName, chatId, messageId)) {
-        const restaurant = await getRestaurantTemplateData(restaurantId);
+    if (!hasMedia && getPhoneCandidates(body).length && await awaitingOrderPhone(sessionName, chatId, messageId)) {
+        const [restaurant, templates] = await Promise.all([
+            getRestaurantTemplateData(restaurantId),
+            getWhatsAppTemplates(restaurantId),
+        ]);
         if (!restaurant) return;
         const variables = buildRestaurantTemplateVariables(restaurant, {
             NOME_DO_CLIENTE: prepared.customerName || customerName || "Cliente",
@@ -1067,20 +1044,16 @@ async function processIncomingWhatsAppMessageUnlocked({
             restaurantId,
             sessionName,
             chatId,
-            text: order ? renderOrderStatus(order, templates, variables) : orderPhoneRetry(replies),
+            text: order ? renderOrderStatus(order, templates, variables) : ORDER_PHONE_RETRY_TEXT,
         });
         return;
     }
 
-    const crmRows = showOptions ? crmReply?.rows.filter(row => row.rowId !== "menu_link" || replies.menu_link) : undefined;
-    if (crmReply && (crmReply.text || crmRows?.length)) {
+    if (crmReply) {
         const ok = !crmReply.text || await sendTrackedText({dedupeKey:`${messageId}:crm_reply`,restaurantId,sessionName,chatId,text:crmReply.text});
-        if (ok && crmRows?.length) await sendTrackedMenu({dedupeKey:`${messageId}:crm_menu`,restaurantId,sessionName,chatId,rows:crmRows});
+        if (ok) await sendTrackedMenu({dedupeKey:`${messageId}:crm_menu`,restaurantId,sessionName,chatId,rows:crmReply.rows});
         return;
     }
-
-    if (isComandaMessage(body) && (linkOnly || !replies.order_tracking)) return;
-    if (linkOnly && !shouldSendOnlyLink(prepared.state, body)) return;
 
     const typingPromise = startWahaTyping(sessionName, chatId).catch((error) => {
         console.warn("[WHATSAPP_AUTOMATION] start_typing_failed", {
@@ -1090,7 +1063,10 @@ async function processIncomingWhatsAppMessageUnlocked({
     });
 
     try {
-    const restaurant = await getRestaurantTemplateData(restaurantId);
+    const [restaurant, { templates, aiEnabled }] = await Promise.all([
+        getRestaurantTemplateData(restaurantId),
+        getWhatsAppBotSettings(restaurantId),
+    ]);
     if (!restaurant) return;
 
     const variables = buildRestaurantTemplateVariables(restaurant, {
@@ -1116,7 +1092,7 @@ async function processIncomingWhatsAppMessageUnlocked({
     }
 
     await respondToBotMessage({ restaurantId, sessionName, chatId, body, hasMedia, messageId,
-        prepared, phone, restaurant, templates, variables, aiEnabled: useAi, replies,
+        prepared, phone, restaurant, templates, variables, aiEnabled: aiEnabled && await hasIMenuPlusAccess(restaurantId),
         sendTrackedText, sendTrackedMenu, answerFlow, canBotRespond, replyGuard,
         getAiReply: async input => (await import("@/lib/services/whatsappAi")).getWhatsAppAiReply(input),
     });
@@ -1143,14 +1119,13 @@ type BotTransport = {
 // Shared conversation routing; transport and side effects are supplied by the caller.
 async function respondToBotMessage({
     restaurantId, sessionName, chatId, body, hasMedia, messageId, prepared, phone,
-    restaurant, templates, variables, aiEnabled, replies, sendTrackedText, sendTrackedMenu, answerFlow,
+    restaurant, templates, variables, aiEnabled, sendTrackedText, sendTrackedMenu, answerFlow,
     canBotRespond, getAiReply, replyGuard,
 }: {
     restaurantId: string; sessionName: string; chatId: string; body: string; hasMedia: boolean;
     messageId: string; prepared: PreparedConversation; phone: string | null;
     restaurant: NonNullable<Awaited<ReturnType<typeof getRestaurantTemplateData>>>;
     templates: WhatsAppMessageTemplates; variables: WhatsAppTemplateVariables; aiEnabled: boolean;
-    replies: WhatsAppReplies;
     getAiReply: typeof import("./whatsappAi").getWhatsAppAiReply; demoOrdering?: boolean;
     replyGuard?: () => Promise<boolean>;
 } & BotTransport) {
@@ -1211,43 +1186,27 @@ async function respondToBotMessage({
         return;
     }
 
-    if (onlyWhatsAppMenuLink(replies)) {
-        if (shouldSendOnlyLink(prepared.state, body)) {
-            await sendTrackedText({
-                dedupeKey: `${messageId}:menu_link`, restaurantId, sessionName, chatId,
-                text: variables.LINK_DO_CARDAPIO,
-            });
-        }
-        return;
-    }
-
     if (hasMedia && !normalize(body)) {
-        if (!replies.unsupported_media) return;
         await sendTrackedText({
             dedupeKey: `${messageId}:unsupported_media`,
             restaurantId, sessionName, chatId,
-            text: !replies.handoff ? "Não consigo analisar arquivos automaticamente."
-                : replies.options ? renderWhatsAppTemplate(templates.unsupported_media, variables)
-                : "Não consigo analisar arquivos automaticamente. Digite *atendente* para falar com a equipe.",
+            text: renderWhatsAppTemplate(templates.unsupported_media, variables),
         });
         return;
     }
 
-    const rows = replies.options ? MENU_ROWS.filter(row => flowEnabled(row.rowId, replies)) : [];
-    const requestMenu = isExplicitMainMenuRequest(body);
-    const menuLink = replies.menu_link ? variables.LINK_DO_CARDAPIO : undefined;
-    if (requestMenu && rows.length) {
+    if (isExplicitMainMenuRequest(body)) {
         await sendTrackedMenu({
             dedupeKey: `${messageId}:main_menu`,
             restaurantId, sessionName, chatId,
-            rows, menuLink,
+            menuLink: variables.LINK_DO_CARDAPIO,
         });
         return;
     }
-    const requestedFlow = requestMenu ? "menu_link" : detectFlow(body, rows);
-    if (requestedFlow && flowEnabled(requestedFlow, replies)) {
+    const flow = detectFlow(body);
+    if (flow) {
         await answerFlow({
-            flow: requestedFlow,
+            flow,
             templates,
             variables,
             restaurantId,
@@ -1260,31 +1219,24 @@ async function respondToBotMessage({
     }
 
     if (prepared.state === "welcome") {
-        const greeting = replies.welcome ? renderWhatsAppTemplate(templates.welcome, variables) : "";
-        if (!rows.length) {
-            const text = greeting || menuLink;
-            if (text) await sendTrackedText({ dedupeKey: `${messageId}:welcome`, restaurantId, sessionName, chatId, text });
-            return;
-        }
         await sendTrackedMenu({
             dedupeKey: `${messageId}:welcome`,
             restaurantId,
             sessionName,
             chatId,
-            description: greeting ? greeting + "\n\nOu escolha uma opção abaixo:" : undefined,
-            rows, menuLink,
+            description: renderWhatsAppTemplate(templates.welcome, variables) + "\n\nOu escolha uma opção abaixo:",
+            menuLink: variables.LINK_DO_CARDAPIO,
         });
         return;
     }
 
-    if (!replies.fallback || !rows.length) return;
     await sendTrackedMenu({
         dedupeKey: `${messageId}:fallback`,
         restaurantId,
         sessionName,
         chatId,
         description: "Não entendi essa mensagem.\n\nEscolha uma opção abaixo:",
-        rows, menuLink,
+        menuLink: variables.LINK_DO_CARDAPIO,
     });
 }
 
@@ -1298,7 +1250,7 @@ export type WhatsAppDemoState = {
 export async function simulateWhatsAppBotMessage(restaurantId: string, body: string, aiEnabled: boolean, state: WhatsAppDemoState) {
     const messages: WhatsAppDemoMessage[] = [];
     if (state.handedOff) return { messages, handedOff: true };
-    const [restaurant, { templates, replies }] = await Promise.all([
+    const [restaurant, { templates }] = await Promise.all([
         getRestaurantTemplateData(restaurantId), getWhatsAppBotSettings(restaurantId),
     ]);
     if (!restaurant) throw new Error("Restaurante não encontrado.");
@@ -1306,13 +1258,12 @@ export async function simulateWhatsAppBotMessage(restaurantId: string, body: str
     const prepared: PreparedConversation = { state: state.history.length ? "continue" : "welcome", customerName: "Cliente" };
     const messageId = String(Date.now());
     const last = state.history[state.history.length - 1];
-    if ((aiEnabled || (!onlyWhatsAppMenuLink(replies) && replies.order_status_found)) &&
-        getPhoneCandidates(body).length && last?.fromMe && ORDER_PHONE_PROMPTS.includes(last.body)) {
-        messages.push({ text: aiEnabled ? ORDER_PHONE_RETRY_TEXT : orderPhoneRetry(replies) });
+    if (getPhoneCandidates(body).length && last?.fromMe && [ORDER_PHONE_REQUEST_TEXT, ORDER_PHONE_RETRY_TEXT].includes(last.body)) {
+        messages.push({ text: ORDER_PHONE_RETRY_TEXT });
     } else if (!(aiEnabled ? isAutomatedRestaurantWhatsAppText(body) : isAutomatedWhatsAppText(body)) && !isComandaMessage(body)) {
         await respondToBotMessage({
             restaurantId, sessionName: "", chatId: "", body, hasMedia: false, messageId, prepared,
-            phone: null, restaurant, templates, variables, aiEnabled, replies, demoOrdering: true,
+            phone: null, restaurant, templates, variables, aiEnabled, demoOrdering: true,
             sendTrackedText: async ({ text }) => { messages.push({ text }); return true; },
             sendTrackedMenu: async ({ rows = MENU_ROWS, description }) => {
                 messages.push({ text: description ?? "Escolha uma opção para continuar:", options: rows }); return true;
@@ -1331,8 +1282,7 @@ export async function simulateWhatsAppBotMessage(restaurantId: string, body: str
     state.history = [...state.history, { id: messageId, timestamp, fromMe: false, body },
         ...messages.map((message, index) => ({
             id: messageId + ":" + index, timestamp, fromMe: true,
-            body: message.options && !message.options[0]?.rowId.startsWith("order_confirm:")
-                ? "Escolha uma opção:\n\n" + numberedMenu(message.options) : message.text,
+            body: message.options && !message.options[0]?.rowId.startsWith("order_confirm:") ? MENU_TEXT : message.text,
         })),
     ].slice(-WHATSAPP_HISTORY_LIMIT);
     return { messages, handedOff: state.handedOff };

@@ -120,10 +120,8 @@ function buildComanda(
         subitemsByOrderItem.set(subitem.order_item_id, current);
     }
 
-    // The bot reads the first iMenu code. Keep it before all customer and item text.
     const lines: string[] = [
-        `🧾 *Comanda iMenu • Pedido #${order.display_id ?? order.id.slice(0, 8).toUpperCase()}*`,
-        `Código iMenu: ${order.id}`,
+        `🧾 *PEDIDO #${order.display_id ?? order.id.slice(0, 8).toUpperCase()}*`,
     ];
 
     if (order.scheduled_for) {

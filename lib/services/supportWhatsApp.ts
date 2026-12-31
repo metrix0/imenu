@@ -702,7 +702,6 @@ export async function sendTrackedSupportText(input: {
     text: string;
     dedupeKey: string;
     replaceUnsentText?: boolean;
-    humanIntroduction?: boolean;
     greetingAttempt?: "initial" | "retry";
     model?: string | null;
     inputTokens?: number | null;
@@ -736,8 +735,6 @@ export async function sendTrackedSupportText(input: {
         messageId = inserted.rows[0].id;
     } else if (existing.rows[0].send_status === "sent") {
         return true;
-    } else if (input.humanIntroduction && existing.rows[0].send_status === "pending") {
-        throw new Error("A primeira resposta ainda não teve o envio confirmado.");
     }
 
     if (input.replaceUnsentText && existing.rows[0] && existing.rows[0].send_status !== "sent") {
@@ -774,7 +771,7 @@ export async function sendTrackedSupportText(input: {
         return true;
     } catch (error) {
         // A database failure after WAHA acknowledged the send must never queue a resend.
-        if ((input.greetingAttempt || input.humanIntroduction) && sendConfirmed) throw error;
+        if (input.greetingAttempt && sendConfirmed) throw error;
         const detail = error instanceof Error ? error.message : "WAHA send failed";
         const prefix = input.greetingAttempt === "initial" ? GREETING_RETRY_DUE
             : input.greetingAttempt === "retry" ? GREETING_RETRY_FAILED : "";

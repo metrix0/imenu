@@ -1,4 +1,3 @@
-import { DEFAULT_WHATSAPP_REPLIES } from "@/lib/services/whatsappReplySettings";
 import { NextRequest } from "next/server";
 import { GET, PATCH, PUT } from "./route";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
@@ -167,50 +166,4 @@ it("saves the preference for a disconnected restaurant without calling WAHA", as
     }));
     expect(response.status).toBe(200);
     expect(setWahaSessionPresence).not.toHaveBeenCalled();
-});
-
-describe("free automatic reply settings", () => {
-    const url = "http://localhost/api/whatsapp/settings?restaurantId=restaurant";
-    const patch = (replies: unknown, extra = {}) => PATCH(new NextRequest(url, {
-        method: "PATCH", body: JSON.stringify({ replies, ...extra }),
-    }));
-
-    it("reads the stored preferences and defaults missing keys to legacy behavior", async () => {
-        const env = jest.replaceProperty(process, "env", { ...process.env, IMENU_PUBLIC_URL: "https://example.test" });
-        (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
-        (query as jest.Mock).mockImplementation(async (sql: string) => {
-            if (sql.includes("AS bot_replies")) return { rows: [{ ai_enabled: true, bot_replies: { payment: false, linkOnly: true } }] };
-            if (sql.includes("phone_notifications_disabled")) return { rows: [{ ai_enabled: false }] };
-            if (sql.includes("FROM restaurants")) return { rows: [{ id: "restaurant", name: "Loja", url_slug: "loja" }] };
-            return { rows: [] };
-        });
-        try {
-            const response = await GET(new NextRequest(url));
-            const settings = await response.json();
-            expect(settings.replies).toEqual({ ...DEFAULT_WHATSAPP_REPLIES, payment: false, linkOnly: true });
-            // AI and its saved fallback must come from the same settings snapshot.
-            expect(settings.aiEnabled).toBe(true);
-        } finally {
-            env.restore();
-        }
-    });
-
-    it("saves the preferences independently of campaigns, templates and Plus", async () => {
-        (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
-        (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
-        const replies = { ...DEFAULT_WHATSAPP_REPLIES, linkOnly: true, payment: false };
-        expect((await patch(replies)).status).toBe(200);
-        expect(query).toHaveBeenCalledWith(expect.stringMatching(/automations=.*\|\|/s), [
-            "restaurant", JSON.stringify({ bot_replies: replies }),
-        ]);
-        expect(setWahaSessionPresence).not.toHaveBeenCalled();
-        expect((await patch(replies, { aiEnabled: true })).status).toBe(402);
-        expect(query).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([null, [], { delivery: false }, { ...DEFAULT_WHATSAPP_REPLIES, payment: "true" },
-        { ...DEFAULT_WHATSAPP_REPLIES, ai_enabled: true }])("rejects malformed or unknown settings %p", async value => {
-        expect((await patch(value)).status).toBe(400);
-        expect(query).not.toHaveBeenCalled();
-    });
 });

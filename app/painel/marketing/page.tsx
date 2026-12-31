@@ -1,5 +1,4 @@
 "use client";
-import MarketingCampaign from "@/components/restaurant-owner/promocoes/MarketingCampaign";
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageBadge from "@/components/ui/PageBadge";
@@ -47,7 +46,7 @@ const cardOrder: AutomationKind[] = ["habit", "reactivation", "cart", "loyalty"]
 
 type HistoryRow = {
   id: string;
-  kind: AutomationKind | "campaign";
+  kind: AutomationKind;
   customer_name: string;
   phone: string | null;
   offer: string | null;
@@ -190,9 +189,6 @@ export default function MarketingPage() {
           {error || saveError}
         </p>
       ) : null}
-      {id && plus === false && settings && (
-        <MarketingCampaign key={id} id={id} connected={connected} offers={[]} dailyLimit={settings.dailyTotalLimit} cancelOnly />
-      )}
       <PlusFeaturePaywall feature="marketing" locked={!plus} showOffer={plus === false && Boolean(settings)}
         onUpgrade={() => setPlusOpen(true)} contentClassName="space-y-6">
       {settings ? (
@@ -208,7 +204,6 @@ export default function MarketingPage() {
               </span>
             </WarningBox>
           ) : null}
-          {id && plus === true && <MarketingCampaign key={id} id={id} connected={connected} offers={offers} dailyLimit={settings.dailyTotalLimit} />}
           <div className="space-y-4">
             {historyError ? <p role="alert" className="text-sm panel-type-sm text-red-600">{historyError}</p> : null}
             <div className="[&_[data-ui=table]::-webkit-scrollbar]:h-[6px] [&_table]:table-fixed [&_table]:min-w-[780px]">
@@ -245,7 +240,7 @@ export default function MarketingPage() {
                     ) : <div className="flex min-w-0 items-center gap-3">{cell}</div>;
                   },
                 },
-                { key: "kind", label: "Automação", className: "w-[20%]", render: (row) => row.kind === "campaign" ? "Campanha" : AUTOMATION_LABELS[row.kind] },
+                { key: "kind", label: "Automação", className: "w-[20%]", render: (row) => AUTOMATION_LABELS[row.kind] },
                 {
                   key: "offer",
                   label: "Oferta",
@@ -379,7 +374,7 @@ export default function MarketingPage() {
             className="space-y-4"
             title="Limite diário de mensagens"
             titleBadge={<Badge variant="notRecommended">Não recomendado</Badge>}
-            description="Campanhas e automações compartilham este limite diário por restaurante. Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp."
+            description="As automações compartilham este limite diário por restaurante. Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp."
           >
             <div className="max-w-xs">
               <Input

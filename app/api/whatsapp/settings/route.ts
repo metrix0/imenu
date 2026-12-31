@@ -7,14 +7,13 @@ import {
     requireRestaurantOwner,
 } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
-import { isWhatsAppReplies, type WhatsAppReplies } from "@/lib/services/whatsappReplySettings";
 import { withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
 import { applyWhatsAppPhoneNotifications, phoneNotificationsDisabledSql } from "@/lib/services/whatsappPhoneNotifications";
 import {
     buildRestaurantTemplateVariables,
     getRestaurantTemplateData,
     getWhatsAppTemplateOverrides,
-    getWhatsAppBotSettings,
+    getWhatsAppTemplates,
     mergeWhatsAppTemplates,
 } from "@/lib/services/whatsappMessageTemplates";
 
@@ -91,9 +90,9 @@ export async function GET(request: NextRequest) {
             const pendingOnly = request.nextUrl.searchParams.get("pendingOnly") === "1";
             return NextResponse.json({ conversations: await listHandoffs(restaurantId, pendingOnly) });
         }
-        const [restaurant, { templates, replies, aiEnabled }, conversations] = await Promise.all([
+        const [restaurant, templates, conversations] = await Promise.all([
             getRestaurantTemplateData(restaurantId),
-            getWhatsAppBotSettings(restaurantId),
+            getWhatsAppTemplates(restaurantId),
             listHandoffs(restaurantId),
         ]);
 
@@ -106,8 +105,9 @@ export async function GET(request: NextRequest) {
 
         const [access, notificationSettings] = await Promise.all([
             hasIMenuPlusAccess(restaurantId),
-            query<{enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>(
+            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>(
                 `SELECT COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled,
+                        COALESCE(s.automations->>'ai_enabled','false')='true' ai_enabled,
                         COALESCE(s.automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction,
                         COALESCE(s.automations->>'order_notifications_ready_enabled','true')='true' ready_enabled,
                         COALESCE(s.automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled,
@@ -125,14 +125,13 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             orderNotificationsEnabled: notificationSettings.rows[0]?.enabled === true,
-            aiEnabled,
+            aiEnabled: notificationSettings.rows[0]?.ai_enabled === true,
             orderNotificationsWithoutRecentInteraction: notificationSettings.rows[0]?.without_recent_interaction === true,
             orderNotificationsReadyEnabled: notificationSettings.rows[0]?.ready_enabled !== false,
             orderNotificationsAcceptedEnabled: notificationSettings.rows[0]?.accepted_enabled === true,
             phoneNotificationsDisabled: notificationSettings.rows[0]?.phone_notifications_disabled === true,
             plus: access,
             templates,
-            replies,
             variables,
             conversations,
         });
@@ -200,14 +199,9 @@ export async function PATCH(request: NextRequest) {
         const body = await request.json();
         const plusSettings = typeof body?.orderNotificationsEnabled === "boolean" || typeof body?.aiEnabled === "boolean" || typeof body?.orderNotificationsWithoutRecentInteraction === "boolean" || typeof body?.orderNotificationsReadyEnabled === "boolean" || typeof body?.orderNotificationsAcceptedEnabled === "boolean";
         const phoneSetting = typeof body?.phoneNotificationsDisabled === "boolean";
-        const replySetting = body?.replies !== undefined;
-        if (replySetting && !isWhatsAppReplies(body.replies)) {
-            return NextResponse.json({ error: "Revise as respostas automáticas." }, { status: 400 });
-        }
-        if (plusSettings || phoneSetting || replySetting) {
+        if (plusSettings || phoneSetting) {
             if (plusSettings && !(await hasIMenuPlusAccess(restaurantId))) return NextResponse.json({error:"Recurso exclusivo do iMenu Plus."},{status:402});
-            const settings: Record<string, boolean | WhatsAppReplies> = {};
-            if (replySetting) settings.bot_replies = body.replies;
+            const settings: Record<string, boolean> = {};
             if (typeof body.orderNotificationsEnabled === "boolean") settings.order_notifications_enabled = body.orderNotificationsEnabled;
             if (typeof body.aiEnabled === "boolean") settings.ai_enabled = body.aiEnabled;
             if (typeof body.orderNotificationsWithoutRecentInteraction === "boolean") settings.order_notifications_without_recent_interaction = body.orderNotificationsWithoutRecentInteraction;

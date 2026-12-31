@@ -4,7 +4,6 @@ import { recordPlusFeatureTrials } from "@/lib/addons/featureTrials";
 import { buildOrdersWorkbook, type ExportOrder, type ExportOrderItem } from "@/lib/analytics/ordersWorkbook";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
-import { fiscalEnvironment } from "@/lib/nfce/sefaz";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,25 +63,13 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
         let items: ExportOrderItem[] | null = null;
         if (includeItems) {
-            // Issued notes keep their original classification even after menu edits.
-            // Never substitute today's codes for a missing archived line.
             const result = await query<ExportOrderItem>(
-                `SELECT i.order_id, i.name, i.quantity, i.price_cents, i.total_cents,
-                        d.order_id IS NOT NULL AS issued,
-                        CASE WHEN d.order_id IS NOT NULL THEN (
-                            SELECT line->'tax' FROM jsonb_array_elements(d.sale->'items') line
-                            WHERE line->>'uuid' = i.item_id::text LIMIT 1
-                        ) WHEN i.item_id IS NOT NULL THEN
-                            COALESCE(f.data->'itemTaxes'->(i.item_id::text), f.data->'defaultTax')
-                        END AS tax
-                 FROM public.order_items i
-                 LEFT JOIN public.nfce_documents d ON d.order_id=i.order_id AND d.restaurant_id=$3
-                    AND d.environment=$4 AND d.status IN ('authorized','canceled','contingency')
-                 LEFT JOIN public.nfce_issuers f ON f.restaurant_id=$3 AND f.environment=$4
-                 WHERE i.order_id = ANY($1::uuid[])
-                 ORDER BY i.order_id, i.id
+                `SELECT order_id, name, quantity, price_cents, total_cents
+                 FROM public.order_items
+                 WHERE order_id = ANY($1::uuid[])
+                 ORDER BY order_id, id
                  LIMIT $2`,
-                [orders.map(order => order.id), MAX_ITEMS + 1, id, fiscalEnvironment()],
+                [orders.map(order => order.id), MAX_ITEMS + 1],
             );
             items = result.rows;
             if (items.length > MAX_ITEMS) return exportError("Há itens demais para uma planilha. Selecione um período menor.", 422);

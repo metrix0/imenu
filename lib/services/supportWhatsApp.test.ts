@@ -375,26 +375,6 @@ describe("approved draft delivery",()=>{
   expect(sendWahaText).not.toHaveBeenCalled();
   expect(query).not.toHaveBeenCalledWith(expect.stringContaining("last_human_reply_at = CASE"),expect.anything());
  });
- test("a delivered introduction stays sent even if the subsequent human activity write fails", async () => {
-  mockDelivery(null);
-  const mock = query as jest.Mock;
-  const delivery = mock.getMockImplementation()!;
-  mock.mockImplementation(async (sql: string) => {
-   if (sql.includes("last_human_reply_at = CASE")) throw new Error("activity unavailable");
-   return delivery(sql);
-  });
-  const intro = { ...input, dedupeKey: "support:human:intro", humanIntroduction: true };
-  await expect(sendTrackedSupportText(intro)).rejects.toThrow("activity unavailable");
-  expect(sendWahaText).toHaveBeenCalledTimes(1);
-  expect(query).toHaveBeenCalledWith(expect.stringContaining("send_status = 'sent'"), ["message"]);
-  expect(query).not.toHaveBeenCalledWith(expect.stringContaining("send_status = 'failed'"), expect.anything());
- });
- test("an ambiguous pending introduction cannot be sent again on retry", async () => {
-  mockDelivery("pending");
-  const intro = { ...input, dedupeKey: "support:human:intro", humanIntroduction: true };
-  await expect(sendTrackedSupportText(intro)).rejects.toThrow();
-  expect(sendWahaText).not.toHaveBeenCalled();
- });
  test("provider failure is tracked and propagated to the review action",async()=>{
   mockDelivery(null);
   (sendWahaText as jest.Mock).mockRejectedValue(new Error("offline"));

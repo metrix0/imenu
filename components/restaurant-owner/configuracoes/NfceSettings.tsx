@@ -17,7 +17,6 @@ import SaveStatus from "@/components/ui/SaveStatus";
 import SettingsToggle from "@/components/ui/SettingsToggle";
 import Tooltip from "@/components/ui/Tooltip";
 import CollapsibleSection, { useCollapsible } from "@/components/ui/CollapsibleSection";
-import FiscalTaxFields from "./FiscalTaxFields";
 import { nfceRequest } from "@/components/restaurant-owner/pedidos/NfceHistory";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { completeRegistration, fiscalState } from "@/lib/nfce/states";
@@ -39,6 +38,27 @@ const blank: Settings = {
 };
 
 const orderChannels = [["salon", "Salão"], ["pickup", "Retirada"], ["delivery", "Delivery"]] as const;
+const taxFields = [["ncm", "NCM"], ["cfop", "CFOP"]] as const;
+const originOptions = [
+    { value: "", label: "Selecione a origem" },
+    { value: "0", label: "0 — Nacional" },
+    { value: "1", label: "1 — Estrangeira (importação direta)" },
+    { value: "2", label: "2 — Estrangeira (adquirida no Brasil)" },
+    { value: "3", label: "3 — Nacional (conteúdo importado de 40% a 70%)" },
+    { value: "4", label: "4 — Nacional (processo produtivo básico)" },
+    { value: "5", label: "5 — Nacional (conteúdo importado até 40%)" },
+    { value: "6", label: "6 — Estrangeira (sem similar nacional)" },
+    { value: "7", label: "7 — Estrangeira (adquirida no Brasil, sem similar)" },
+    { value: "8", label: "8 — Nacional (conteúdo importado superior a 70%)" },
+];
+const csosnOptions = [
+    { value: "", label: "Selecione o CSOSN" },
+    { value: "102", label: "102 — Sem permissão de crédito" },
+    { value: "103", label: "103 — Isenção por faixa de receita" },
+    { value: "300", label: "300 — Imune" },
+    { value: "400", label: "400 — Não tributada" },
+];
+
 function withStoreAddress(value: Settings, address: StoreAddress): Settings {
     return {
         ...value,
@@ -78,15 +98,12 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
     const [itemId, setItemId] = useState("");
     const [confirmDelivery, setConfirmDelivery] = useState(false);
     const [plusSalesOpen, setPlusSalesOpen] = useState(false);
-    const originalItemTaxes = useRef<Issuer["itemTaxes"]>({});
     const fileRef = useRef<HTMLInputElement>(null);
     const editor = useCollapsible();
     const effective = withStoreAddress(value, address);
 
     const save = useCallback(async ({ file, password, ...settings }: Settings) => {
         const body = new FormData();
-        // Do not overwrite edits made in the menu while this page was open.
-        body.set("originalItemTaxes", JSON.stringify(originalItemTaxes.current ?? {}));
         body.set("settings", JSON.stringify({
             ...settings,
             street: address?.street?.trim() || settings.street,
@@ -101,7 +118,6 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
         }
         const response = await nfceRequest(restaurant, { action: "settings" }, { method: "POST", body });
         const data = await response.json();
-        originalItemTaxes.current = data.itemTaxes;
         setHasCertificate(data.has_certificate === true);
         if (file) setValue(current => current.file === file && current.password === password
             ? { ...current, file: null, password: "" } : current);
@@ -113,7 +129,6 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
         let current = true;
         nfceRequest(restaurant, { action: "settings" }).then(response => response.json()).then(data => {
             if (!current || !data.plus) return;
-            originalItemTaxes.current = data.issuer?.data.itemTaxes ?? {};
             setEnvironment(data.environment);
             setItems(data.items ?? []);
             if (data.issuer) {
@@ -218,7 +233,16 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                 { value: "", label: "Padrão dos itens" },
                                 ...items.map(item => ({ value: item.id, label: item.name })),
                             ]} onChange={event => setItemId(event.target.value)} />
-                            <FiscalTaxFields tax={tax} setTax={setTax} />
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                {taxFields.map(([key, label]) => (
+                                    <Input key={key} label={label} inputMode="numeric" value={tax[key] ?? ""}
+                                        onChange={event => setTax(key, event.target.value)} />
+                                ))}
+                                <Dropdown custom label="CSOSN" value={tax.csosn ?? ""} options={csosnOptions}
+                                    onChange={event => setTax("csosn", event.target.value)} />
+                                <Dropdown custom label="Origem" value={tax.origin ?? ""} options={originOptions}
+                                    onChange={event => setTax("origin", event.target.value)} />
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <p className="text-xs panel-type-xs font-medium text-gray-900 panel-text-primary">Certificado A1</p>

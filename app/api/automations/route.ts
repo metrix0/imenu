@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 const HISTORY_PAGE_SIZE = 10;
 type HistoryRow = {
   id: string;
-  kind: AutomationKind | "campaign";
+  kind: AutomationKind;
   customer_name: string;
   phone: string | null;
   offer: string | null;
@@ -38,7 +38,7 @@ async function getAutomationHistory(restaurantId: string, page: number) {
        FROM whatsapp_outbound_messages h
        LEFT JOIN customers c ON c.restaurant_id = h.restaurant_id AND c.phone = h.customer_phone
        WHERE h.restaurant_id = $1
-         AND h.automation_type IN ('cart', 'reactivation', 'habit', 'loyalty', 'campaign')
+         AND h.automation_type IN ('cart', 'reactivation', 'habit', 'loyalty')
          AND h.status IN ('sent', 'failed')
        ORDER BY h.created_at DESC, h.dedupe_key DESC
        LIMIT $2 OFFSET $3`,
@@ -46,7 +46,7 @@ async function getAutomationHistory(restaurantId: string, page: number) {
     ),
     query<{ total: number }>(
       `SELECT COUNT(*)::int AS total FROM whatsapp_outbound_messages
-       WHERE restaurant_id = $1 AND automation_type IN ('cart', 'reactivation', 'habit', 'loyalty', 'campaign')
+       WHERE restaurant_id = $1 AND automation_type IN ('cart', 'reactivation', 'habit', 'loyalty')
          AND status IN ('sent', 'failed')`,
       [restaurantId],
     ),

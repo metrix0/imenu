@@ -1,5 +1,5 @@
 import { query } from "@/lib/database/sql";
-import { getWhatsAppInboxConnection, listWhatsAppInbox, setWhatsAppInboxHuman, WHATSAPP_INBOX_PAGE_SIZE } from "./whatsappInbox";
+import { getWhatsAppInboxConnection, listWhatsAppInbox, WHATSAPP_INBOX_PAGE_SIZE } from "./whatsappInbox";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
@@ -30,15 +30,6 @@ test.each([
 test("returns no connection for a restaurant that has never started pairing", async () => {
     (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
     await expect(getWhatsAppInboxConnection("restaurant")).resolves.toBeUndefined();
-});
-
-test("a stale return-to-bot action cannot undo a pause in Conversas", async () => {
-    jest.clearAllMocks();
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ excluded: true }] });
-    await expect(setWhatsAppInboxHuman({ restaurantId: "restaurant", chatId: "chat" }, false))
-        .rejects.toThrow("Retome as automações deste número antes de devolver a conversa ao robô.");
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("AS excluded"), ["restaurant", "chat", null]);
 });
 
 test("loads conversations in batches of 30 until exhausted", async () => {

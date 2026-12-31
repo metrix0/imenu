@@ -66,7 +66,7 @@ ${includeGmv ? `LEFT JOIN LATERAL (
       AND status IS DISTINCT FROM 'canceled' AND status IS DISTINCT FROM 'pending_online_payment'
 ) o ON TRUE` : ""}
 LEFT JOIN LATERAL (
-    SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation','loyalty','campaign')) AS marketing,
+    SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation','loyalty')) AS marketing,
         COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai' AND COALESCE(sent_at, updated_at, created_at) >= p.bot_usage_start) AS bot,
         COUNT(*) FILTER (WHERE dedupe_key LIKE 'order:%:ready' OR dedupe_key LIKE 'order:%:arrival') AS notifications
     FROM public.whatsapp_outbound_messages WHERE restaurant_id = p.restaurant_id

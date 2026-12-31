@@ -1,5 +1,4 @@
 import { strToU8, zipSync } from "fflate/browser";
-import type { FiscalTax } from "@/lib/nfce/sefaz";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod, LEGACY_CARD_METHOD } from "@/lib/payments/deliveryMethods";
 
 export type ExportOrder = {
@@ -16,8 +15,6 @@ export type ExportOrder = {
 };
 
 export type ExportOrderItem = {
-    tax: FiscalTax | null;
-    issued: boolean;
     order_id: string;
     name: string | null;
     quantity: number | null;
@@ -172,19 +169,10 @@ export function buildOrdersWorkbook(orders: ExportOrder[], items: ExportOrderIte
                 { title: "Valor unitário (R$)", width: 23, format: "currency" },
                 { title: "Total do item (R$)", width: 23, format: "currency" },
                 { title: "ID do pedido", width: 40 },
-                { title: "NCM", width: 15 },
-                { title: "CFOP", width: 12 },
-                { title: "CSOSN", width: 12 },
-                { title: "Origem", width: 13 },
-                { title: "CEST", width: 14 },
-                { title: "Fonte dos códigos", width: 24 },
             ],
             rows: items.map(item => [
                 numbersById.get(item.order_id) ?? null, item.name, item.quantity,
                 reais(item.price_cents), reais(item.total_cents), item.order_id,
-                item.tax?.ncm || null, item.tax?.cfop || null, item.tax?.csosn || null,
-                item.tax?.origin || null, item.tax?.cest || null,
-                item.tax && Object.values(item.tax).some(Boolean) ? (item.issued ? "NFC-e" : "Cadastro atual") : null,
             ]),
         });
     }

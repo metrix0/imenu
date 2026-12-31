@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Archive, ArrowLeft, BotOff, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { Archive, ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
@@ -31,7 +31,6 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
 import type { WhatsAppInboxConnectionState, WhatsAppInboxContact, WhatsAppInboxMessage } from "@/lib/services/whatsappInbox";
 
-const statusBadgeClass = "col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none aria-[hidden=true]:opacity-0 max-[360px]:[&>.panel-icon]:!hidden";
 const ENDPOINT = "/api/whatsapp/inbox";
 const CONVERSATIONS_PER_PAGE = 30;
 const INSTAGRAM_RELEASE_AT = Date.parse("2027-01-10T00:00:00-03:00");
@@ -223,8 +222,8 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                 <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
             <TextButton onClick={onBlacklist} className="h-[19px] w-full gap-2 text-left font-normal"
-                leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={BotOff} iconSize={15} /></span>}>
-                Automações pausadas
+                leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
+                Números bloqueados
             </TextButton>
         </div>
     );
@@ -422,7 +421,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                                     if (!event.repeat && body.length <= limit) void submit("send");
                                 }
                             }} />
-                        {!instagram && <Tooltip text="Retome as automações deste número para usar o robô." disabled={!contact.blacklisted}
+                        {!instagram && <Tooltip text="Este número está bloqueado." disabled={!contact.blacklisted}
                             parentClassName={`!inline-flex shrink-0 ${contact.blacklisted ? "cursor-not-allowed" : ""}`} tooltipClassName="!z-[100]">
                             <TextButton unstyled iconOnly type="button" aria-label="Devolver ao robô" title={contact.blacklisted ? undefined : "Devolver ao robô"}
                                 className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40 ${contact.blacklisted ? "pointer-events-none" : ""}`}
@@ -775,16 +774,17 @@ function InboxThread({ restaurantId, selection, listContact, listConnected, onAr
                         <span className="relative top-px">Devolver ao robô</span>
                     </TextButton>
                 </div>}
-                <span className="inline-grid shrink-0 self-center" aria-live="polite">
-                    {!instagramContact(contact) && <Badge variant="danger" icon={BotOff} aria-hidden={!contact.blacklisted} className={statusBadgeClass}>Sem robô</Badge>}
-                    <Badge variant="success" icon={MessageCircle} aria-hidden={contact.blacklisted || !contact.human} className={statusBadgeClass}>Humano</Badge>
-                    <Badge variant="neutral" icon={Bot} aria-hidden={contact.blacklisted || contact.human} className={statusBadgeClass}>Robô</Badge>
-                </span>
+                {contact.blacklisted ? <Badge variant="danger" icon={Ban} className="max-[360px]:[&>.panel-icon]:!hidden">Bloqueado</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
+                    <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
+                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:!hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
+                    <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
+                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:!hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
+                </span>}
                 <div className={onArchive ? "flex shrink-0 items-center [&_button]:!size-9 pointer-fine:[&_button]:!size-7 [&_button:focus-visible]:!-outline-offset-2" : "contents"}>
-                    {!instagramContact(contact) && <TextButton type="button" iconOnly aria-label={contact.blacklisted ? "Retomar automações deste número" : "Pausar automações deste número"}
-                        title={contact.blacklisted ? "Retomar automações deste número" : "Pausar automações deste número"}
+                    {!instagramContact(contact) && <TextButton type="button" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                        title={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
                         className={contact.blacklisted ? "!text-red-600 hover:!text-red-700" : ""}
-                        leftIcon={<PanelIcon icon={BotOff} iconSize={16} />} disabled={Boolean(preview) || !verified || blockBusy}
+                        leftIcon={<PanelIcon icon={Ban} iconSize={16} />} disabled={Boolean(preview) || !verified || blockBusy}
                         onClick={() => { setBlockError(""); setBlockOpen(true); }} />}
                     {onArchive && <ArchiveButton contact={contact} onArchive={onArchive} disabled={!verified || composerBusy || archiving} />}
                     {onOpenProfile && !instagramContact(contact) && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
@@ -839,10 +839,10 @@ function InboxThread({ restaurantId, selection, listContact, listConnected, onAr
                 onSendStatus={(requestId, status) => setLocalMessages(current => current.map(message =>
                     message.request_id === requestId ? { ...message, send_status: status } : message))} />}
             <ConfirmModal open={blockOpen} onClose={() => { if (!blockBusy) setBlockOpen(false); }}
-                title={contact.blacklisted ? "Retomar automações?" : "Pausar automações?"} inlineActions
-                icon={BotOff} variant={contact.blacklisted ? "neutral" : "danger"}
-                confirmLabel={contact.blacklisted ? "Retomar" : "Pausar"} isLoading={blockBusy}
-                description={contact.blacklisted ? "O iMenu poderá voltar a enviar respostas do robô, avisos automáticos de pedidos e campanhas para este número." : "Este número deixará de receber respostas do robô, avisos de pedidos e campanhas. O contato não será bloqueado no WhatsApp e vocês poderão conversar normalmente."}
+                title={contact.blacklisted ? "Desbloquear número?" : "Bloquear número?"}
+                icon={Ban} variant={contact.blacklisted ? "neutral" : "danger"}
+                confirmLabel={contact.blacklisted ? "Desbloquear" : "Bloquear"} isLoading={blockBusy}
+                description={contact.blacklisted ? "O robô poderá voltar a interagir com este número." : "O robô não interagirá mais com este número. Você ainda poderá receber e enviar mensagens manualmente."}
                 content={blockError ? <p role="alert" className="text-sm text-red-700">{blockError}</p> : undefined}
                 onConfirm={() => void toggleBlacklist()} />
         </section>

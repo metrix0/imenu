@@ -17,7 +17,6 @@ interface ConfirmModalProps {
     description?: ReactNode;
     descriptionAfter?: ReactNode;
     content?: ReactNode;
-    contentHeight?: number;
     confirmDisabled?: boolean;
     confirmLabel?: string;
     confirmClassName?: string;
@@ -41,7 +40,6 @@ export default function ConfirmModal({
     description,
     descriptionAfter,
     content,
-    contentHeight = 112,
     confirmDisabled = false,
     confirmLabel = "Confirmar",
     confirmClassName = "",
@@ -87,7 +85,7 @@ export default function ConfirmModal({
             : descriptionLength > 70
               ? 330
               : 310;
-    const height = baseHeight + (requiresConfirmation ? 104 : 0) + (content ? contentHeight : 0);
+    const height = baseHeight + (requiresConfirmation ? 104 : 0) + (content ? 112 : 0);
     const close = () => {
         if (!requiresConfirmation || !isLoading) onClose();
     };

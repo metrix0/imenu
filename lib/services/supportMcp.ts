@@ -5,8 +5,6 @@ import { normalizeSupportText, knowledgeSearchTerms, knowledgeSearchSql } from "
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { query } from "@/lib/database/sql";
-import { isDrinkSection } from "@/lib/menu/automaticOrder";
-import { isCategoryAvailable, type CategorySchedule } from "@/lib/menu/categorySchedule";
 import { SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { getIMenuPlusProductKnowledge } from "@/lib/addons/products";
 import { calculateOnePercentPayout } from "@/lib/services/payoutSafety";
@@ -154,7 +152,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "query_restaurant_data",
         description:
-            "Read rows from one safe restaurant-scoped data source. Every query is automatically locked to the restaurant selected for this conversation. For item_subcategories, subitems, item_media, order_items, order_item_subitems and restaurant_addon_payments, the conversation WhatsApp must also match a phone registered to that restaurant. Use item_id, item_subcategory_id, order_id, order_item_id or addon_id to filter the related records. A public restaurant name or slug alone does not authorize access to these records. When analyzing orders, `order_items.price_cents` already includes selected complements, and `total_cents` includes their quantities. Query `order_item_subitems` to identify complement charges. Do not add their prices again to the recorded item total. For menu ordering query categories or items including position. This is the saved manual sort key, not a public rank. Check menu_order and delivery_position_status before discussing a customer’s view.",
+            "Read rows from one safe restaurant-scoped data source. Every query is automatically locked to the restaurant selected for this conversation. For item_subcategories, subitems, item_media, order_items, order_item_subitems and restaurant_addon_payments, the conversation WhatsApp must also match a phone registered to that restaurant. Use item_id, item_subcategory_id, order_id, order_item_id or addon_id to filter the related records. A public restaurant name or slug alone does not authorize access to these records. When analyzing orders, `order_items.price_cents` already includes selected complements, and `total_cents` includes their quantities. Query `order_item_subitems` to identify complement charges. Do not add their prices again to the recorded item total.",
         inputSchema: {
             type: "object",
             properties: {
@@ -233,7 +231,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     },
 ];
 
-export async function searchSupportKnowledge(search: string, limit = 8, question = search) {
+export async function searchSupportKnowledge(search: string, limit = 8) {
     const trimmedSearch = search.trim().slice(0, 500);
     if (!trimmedSearch) return [];
 
@@ -242,14 +240,10 @@ export async function searchSupportKnowledge(search: string, limit = 8, question
     const ranked = knowledgeSearchSql("k.title", "k.content", "$3", "$1");
     const literal = knowledgeSearchSql("k.title", "k.content", "$2", "$1");
     const safeLimit = Math.min(8, Math.max(1, limit));
-    // A topical lookup (e.g. the traditional bot) can also contain a separate Plus question.
-    const normalizedQuestion = normalizeSupportText(question.slice(0, 500));
-    const asksAboutPlan = /\b(planos?|versao (?:gratuita e (?:a )?)?paga|recursos pagos)\b/.test(normalizedQuestion) &&
-        !/\b(vivo|operadora|internet|telefonia|plano (?:de |do )?(?:celular|saude))\b/.test(normalizedQuestion) &&
-        (!/\bplano (gratis|gratuito)\b/.test(normalizedQuestion) || /\bpago\b/.test(normalizedQuestion));
-    const asksAboutPlus = asksAboutPlan || /\b(plus|imenuplus|bonus|beneficios)\b/.test(normalizedQuestion) ||
-        /\b(multiplas fotos|video no cardapio|atendimento exclusivo|upsells automaticos|vendas ia|automacoes de marketing|robo (?:do )?whatsapp com ia)\b/.test(normalizedQuestion);
-    const asksAboutPrice = /\b(precos?|valor(?:es)?|custos?|custam?|mensalidade|quanto (?:e|fica|sai|pago|pagar|por mes|o plano|o plus))\b/.test(normalizedQuestion);
+    const normalizedQuestion = normalizeSupportText(trimmedSearch);
+    const asksAboutPlus = /\b(plus|bonus|beneficios)\b/.test(normalizedQuestion) ||
+        /\b(multiplas fotos|video no cardapio|atendimento exclusivo|upsells automaticos|vendas ia|automacoes de marketing)\b/.test(normalizedQuestion);
+    const asksAboutPrice = /\b(preco|valor|quanto|custa|mensalidade|mensal)\b/.test(normalizedQuestion);
     const productKnowledge = asksAboutPlus ? getIMenuPlusProductKnowledge(asksAboutPrice) : null;
     const includeProductKnowledge = (rows: KnowledgeResult[]): KnowledgeResult[] =>
         productKnowledge
@@ -615,90 +609,11 @@ function quoteIdentifier(value: string): string {
     return '"' + value.replace(/"/g, '""') + '"';
 }
 
-const REGISTERED_PHONE_SQL = `EXISTS (
-    SELECT 1 FROM public.restaurants AS scope_restaurant
-    LEFT JOIN auth.users AS scope_owner ON scope_owner.id = scope_restaurant.user_id
-    WHERE scope_restaurant.id = $1 AND (
-        regexp_replace(COALESCE(scope_restaurant.phone, ''), '[^0-9]', '', 'g') = ANY($2::text[])
-        OR regexp_replace(COALESCE(scope_restaurant.store_whatsapp, ''), '[^0-9]', '', 'g') = ANY($2::text[])
-        OR regexp_replace(COALESCE(scope_owner.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g') = ANY($2::text[])
-    )
-)`;
-
 type QueryFilter = {
     column?: unknown;
     operator?: unknown;
     value?: unknown;
 };
-
-type MenuEntry = { id: string; position: number; availability_schedule: CategorySchedule };
-
-// Fetch one scoped snapshot, including rows outside the agent's filter/limit.
-// Never read a visitor's receipts or assume which ordering they were shown.
-async function supportMenuOrder(conversation: SupportConversation, table: string, rows: Record<string, unknown>[]) {
-    const { rows: [snapshot] } = await query<{
-        enabled: boolean;
-        plus_active: boolean;
-        pinned: string[] | null;
-        categories: (MenuEntry & { name: string; items: MenuEntry[] })[] | null;
-    }>(`
-        SELECT s.enabled IS TRUE AS enabled, s.pinned,
-            EXISTS (SELECT 1 FROM public.restaurant_addons a WHERE a.restaurant_id = $1
-                AND a.product_key = 'ia_plus' AND public.imenu_plus_has_access(a, NOW())) AS plus_active,
-            (SELECT json_agg(section ORDER BY section.position) FROM (
-                SELECT c.id, c.name, c.position, c.availability_schedule,
-                    json_agg(json_build_object('id', i.id, 'position', i.position,
-                        'availability_schedule', i.availability_schedule) ORDER BY i.position) AS items
-                FROM public.categories c JOIN public.items i ON i.category_id = c.id AND i.restaurant_id = $1
-                WHERE c.restaurant_id = $1 AND c.is_paused IS NOT TRUE
-                    AND i.is_available IS TRUE AND i.available_for_delivery IS NOT FALSE
-                GROUP BY c.id
-            ) section) AS categories
-        FROM public.restaurants r LEFT JOIN imenu_private.menu_order_settings s ON s.restaurant_id = r.id
-        WHERE r.id = $1 AND ${REGISTERED_PHONE_SQL}
-    `, [conversation.restaurant_id, phoneCandidates(conversation.phone)]);
-
-    if (!snapshot) return {
-        rows, menu_order: { verified: false, guidance: "Não foi possível verificar a ordenação pública com este WhatsApp. position é apenas a ordem salva." },
-    };
-    const active = snapshot.enabled && snapshot.plus_active;
-    const pinned = new Set(snapshot.pinned);
-    const now = new Date();
-    const available = (entry: MenuEntry) => isCategoryAvailable(entry.availability_schedule, now);
-    const categories = (snapshot.categories ?? []).filter(available)
-        .map(c => ({ ...c, items: c.items.filter(available) })).filter(c => c.items.length);
-    const positions = new Map<string, { delivery_position_now: number | null; delivery_position_status: string }>();
-    const movable = categories.filter(c => !pinned.has(c.id));
-    const drinkIds = new Set(movable.filter(isDrinkSection).map(c => c.id));
-    function indexVisible(entries: MenuEntry[]) {
-        entries.forEach(({ id, position }, i) => {
-            const fixed = active && table === "categories" && pinned.has(id);
-            const tied = entries[i - 1]?.position === position || entries[i + 1]?.position === position;
-            const slots = table === "items" ? entries.length :
-                drinkIds.has(id) ? drinkIds.size : movable.length - drinkIds.size;
-            const variable = active && !fixed && slots > 1;
-            positions.set(id, {
-                delivery_position_now: variable || tied ? null : i + 1,
-                delivery_position_status: variable ? "may_vary_by_visitor" : tied ? "tied" : fixed ? "pinned" :
-                    active ? "only_matching_slot" : "manual",
-            });
-        });
-    }
-    if (table === "categories") indexVisible(categories);
-    else categories.forEach(category => indexVisible(category.items));
-    return {
-        menu_order: {
-            verified: true, automatic_enabled: snapshot.enabled, plus_active: snapshot.plus_active, automatic_active: active,
-            guidance: "position é a ordem salva. delivery_position_now conta apenas as abas visíveis ou os itens visíveis dentro da categoria no delivery/retirada agora, sem busca. A busca ordena por relevância. Mesa e vitrine não usam a otimização." +
-                (active ? " Só atribua possível variação por visitante ou horário à IA em may_vary_by_visitor. Bebidas e demais abas mantêm seus próprios espaços. Fixar categorias preserva a aba entre as visíveis, mas permite ordenar os produtos. Não afirme qual ordem um visitante viu." : ""),
-        },
-        rows: rows.map(row => ({
-            ...row,
-            ...(table === "categories" ? { category_pinned: active && pinned.has(String(row.id)) } : {}),
-            ...(positions.get(String(row.id)) ?? { delivery_position_now: null, delivery_position_status: "hidden" }),
-        })),
-    };
-}
 
 async function queryRestaurantData(
     conversation: SupportConversation,
@@ -748,7 +663,15 @@ async function queryRestaurantData(
             return { error: "The conversation WhatsApp must match a registered restaurant phone to read these related records." };
         }
         params.push(candidates);
-        where.push(REGISTERED_PHONE_SQL);
+        where.push(`EXISTS (
+            SELECT 1 FROM public.restaurants AS scope_restaurant
+            LEFT JOIN auth.users AS scope_owner ON scope_owner.id = scope_restaurant.user_id
+            WHERE scope_restaurant.id = $1 AND (
+                regexp_replace(COALESCE(scope_restaurant.phone, ''), '[^0-9]', '', 'g') = ANY($2::text[])
+                OR regexp_replace(COALESCE(scope_restaurant.store_whatsapp, ''), '[^0-9]', '', 'g') = ANY($2::text[])
+                OR regexp_replace(COALESCE(scope_owner.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g') = ANY($2::text[])
+            )
+        )`);
     }
 
     const filters = Array.isArray(args.filters)
@@ -810,10 +733,6 @@ async function queryRestaurantData(
     );
     params.push(limit);
 
-    const checkMenuOrder = (table === "categories" || table === "items") &&
-        (selectedColumns.includes("position") || orderBy === "position");
-    if (checkMenuOrder && !selectedColumns.includes("id")) selectedColumns.push("id");
-
     const sql =
         "SELECT " +
         selectedColumns.map(quoteIdentifier).join(", ") +
@@ -830,9 +749,7 @@ async function queryRestaurantData(
     return {
         table,
         restaurant_id: conversation.restaurant_id,
-        ...(checkMenuOrder && result.rows.length
-            ? await supportMenuOrder(conversation, table, result.rows)
-            : { rows: result.rows }),
+        rows: result.rows,
     };
 }
 

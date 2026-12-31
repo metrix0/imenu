@@ -12,7 +12,6 @@ jest.mock("@/lib/auth/restaurantOwner", () => ({
     },
 }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
-jest.mock("@/lib/nfce/sefaz", () => ({ fiscalEnvironment: () => 2 }));
 
 const restaurantId = "12345678-1234-4234-8234-123456789abc";
 const order = {
@@ -85,8 +84,7 @@ test("exports the selected items and customers with numeric totals and literal t
     (query as jest.Mock)
         .mockResolvedValueOnce({ rows: [order] })
         .mockResolvedValueOnce({ rows: [
-            { order_id: order.id, name: "Açaí", quantity: 2, price_cents: 2525, total_cents: 5050, issued: true,
-                tax: { ncm: "08119000", cfop: "5102", csosn: "102", origin: "0", cest: "0123456" } },
+            { order_id: order.id, name: "Açaí", quantity: 2, price_cents: 2525, total_cents: 5050 },
             { order_id: order.id, name: "Banana", quantity: 1, price_cents: 100, total_cents: 100 },
         ] });
 
@@ -97,8 +95,7 @@ test("exports the selected items and customers with numeric totals and literal t
     expect((query as jest.Mock).mock.calls[0][1]).toEqual([
         restaurantId, "2026-12-01", "2026-12-09", "done", "America/Sao_Paulo", true, 20001,
     ]);
-    expect((query as jest.Mock).mock.calls[1][1]).toEqual([[order.id], 50001, restaurantId, 2]);
-    expect((query as jest.Mock).mock.calls[1][0]).toContain("jsonb_array_elements(d.sale->'items')");
+    expect((query as jest.Mock).mock.calls[1][1]).toEqual([[order.id], 50001]);
     const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
     const orderSheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
     expect(orderSheet).toContain('<c r="B2" s="2"><v>46212.5</v></c>');
@@ -108,24 +105,5 @@ test("exports the selected items and customers with numeric totals and literal t
     expect(orderSheet).toContain("9007199254740993");
     expect(orderSheet).toContain("Itens do pedido");
     expect(orderSheet).toContain("2x Açaí; 1x Banana");
-    const itemSheet = strFromU8(files["xl/worksheets/sheet2.xml"]);
-    expect(itemSheet).toContain("Açaí");
-    for (const label of ["NCM", "CFOP", "CSOSN", "Origem", "CEST", "Fonte dos códigos"]) expect(itemSheet).toContain(label);
-    for (const [index, code] of ["08119000", "5102", "102", "0", "0123456", "NFC-e"].entries()) {
-        expect(itemSheet).toContain(`<c r="${"GHIJKL"[index]}2" t="inlineStr"><is><t xml:space="preserve">${code}</t>`);
-        expect(itemSheet).not.toContain(`<c r="${"GHIJKL"[index]}3"`);
-    }
-});
-
-test("distinguishes current menu codes from an issued invoice", async () => {
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [
-        { order_id: order.id, name: "Banana", quantity: 1, price_cents: 100, total_cents: 100,
-            issued: false, tax: { ncm: "08039000" } },
-    ] });
-    const response = await run("from=2026-12-01&to=2026-12-09&items=1");
-    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
-    const sheet = strFromU8(files["xl/worksheets/sheet2.xml"]);
-    expect(sheet).toContain("08039000");
-    expect(sheet).toContain("Cadastro atual");
-    expect(sheet).not.toContain("NFC-e");
+    expect(strFromU8(files["xl/worksheets/sheet2.xml"])).toContain("Açaí");
 });

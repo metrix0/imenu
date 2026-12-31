@@ -737,19 +737,12 @@ export async function POST(request: Request) {
                 return NextResponse.json(await getDashboardData());
             }
 
-            const result = await query(
+            await query(
                 mode === "human"
-                    ? "UPDATE support_conversations SET mode = 'human', followup_state = NULL, human_started_at = NOW(), last_human_reply_at = NULL, updated_at = NOW() WHERE id = $1 AND mode <> 'human'"
+                    ? "UPDATE support_conversations SET mode = 'human', followup_state = NULL, human_started_at = NOW(), last_human_reply_at = NULL, updated_at = NOW() WHERE id = $1"
                     : "UPDATE support_conversations SET mode = 'ai', followup_state = NULL, human_started_at = NULL, last_human_reply_at = NULL, ai_paused_until = NULL, handoff_prompted_at = NULL, updated_at = NOW() WHERE id = $1",
                 [id]
             );
-            if (body.modeOnly === true) {
-                if (!result.rowCount) {
-                    const current = await query("SELECT 1 FROM support_conversations WHERE id=$1 AND mode=$2", [id, mode]);
-                    if (!current.rowCount) return NextResponse.json({ error: "Conversa indisponível." }, { status: 409 });
-                }
-                return NextResponse.json({ ok: true, mode });
-            }
             return NextResponse.json(await getDashboardData());
         }
 
