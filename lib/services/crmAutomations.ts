@@ -28,6 +28,8 @@ import {
   type HabitPurchase,
   type PurchaseHabit,
   normalizeCustomerPhone,
+  normalizeCrmCommand,
+  isCrmOptOut,
   type AutomationKind,
   type AutomationRule,
 } from "./crmRules";
@@ -141,16 +143,22 @@ export async function getCrmReply(
 ): Promise<{ text?: string; rows: WahaListRow[] } | null> {
   const phone = normalizeCustomerPhone(phoneValue);
   if (!phone && !chatId) return null;
-  const normalized = body
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  if (["sair", "parar", "cancelar ofertas", "stop"].includes(normalized)) {
+  if (isCrmOptOut(body)) {
     const optedOut = await query(
       `INSERT INTO customers (restaurant_id,phone,opted_out_at)
        SELECT $1, p.phone, now() FROM (
          SELECT $2::text AS phone WHERE $2::text IS NOT NULL
+         UNION (
+           SELECT public.crm_phone(candidate.phone)
+           FROM whatsapp_conversations c
+           CROSS JOIN LATERAL unnest(ARRAY[c.inbox_phone, c.handoff_phone])
+             WITH ORDINALITY AS candidate(phone, priority)
+           WHERE c.restaurant_id=$1 AND c.chat_id=$3
+             AND $2::text IS NULL AND $3::text LIKE '%@lid'
+             AND trim(candidate.phone) ~ '^[+]?[0-9(). -]+$'
+             AND public.crm_phone(candidate.phone) ~ '^55[1-9][0-9]([2-9][0-9]{7}|9[0-9]{8})$'
+           ORDER BY candidate.priority LIMIT 1
+         )
          UNION SELECT customer_phone FROM whatsapp_outbound_messages
          WHERE restaurant_id=$1 AND chat_id=$3 AND customer_phone IS NOT NULL
            AND automation_type IN ('cart','reactivation','habit','loyalty','campaign')
@@ -170,9 +178,11 @@ export async function getCrmReply(
     [restaurantId, phone, chatId],
   );
   if (!last.rows[0]) return null;
+  const normalized = normalizeCrmCommand(body);
   const offer = String(last.rows[0].context?.offer || "");
   if (
     normalized === "crm_offer" ||
+    normalized === "crm offer" ||
     normalized === "quero a promocao" ||
     normalized === "receber promocao"
   ) {

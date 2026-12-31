@@ -1,26 +1,53 @@
 import { createHash, randomUUID } from "node:crypto";
 import { query, withTransaction } from "@/lib/database/sql";
 import { readAutomationSettings } from "./crmRules";
-import { automationOffers } from "./crmAutomations";
+import { automationOffers, type Offer } from "./crmAutomations";
 import { normalizeAutomationPhone } from "./automationRecipient";
 import { restaurantChatBlacklistSql, normalizeWhatsAppBlacklistPhone } from "./whatsappBlacklist";
 import { checkWahaPhoneExists, sendWahaImage, sendWahaText, getIMenuPublicUrl } from "./wahaClient";
 
 export class CampaignError extends Error {}
 
+// Only read a declared phone column from multi-column files. Other fields
+// (notably CPF) can look exactly like a valid Brazilian mobile number.
+function csvFields(line: string, separator: string) {
+  const fields: string[] = [];
+  let field = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = !quoted;
+    } else if (ch === separator && !quoted) {
+      fields.push(field.trim());
+      field = "";
+    } else field += ch;
+  }
+  if (quoted) throw new CampaignError("Confira as aspas da lista. Use um contato por linha.");
+  fields.push(field.trim());
+  return fields;
+}
+
 export function importedPhones(raw: string) {
   const phones = new Set<string>();
   let rejected = 0;
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line.trim() || (!phones.size && !/\d/.test(line) && /telefone|celular|whatsapp/i.test(line)))
-      continue;
-    const candidates = line
-      .split(/[;,\t]/)
-      .map((v) => v.trim().replace(/^"|"$/g, ""))
-      .filter((v) => /^\+?[\d(). -]+$/.test(v))
-      .map(normalizeAutomationPhone)
-      .filter(Boolean);
-    const phone = candidates.length === 1 ? normalizeWhatsAppBlacklistPhone(candidates[0]!) : null;
+  const lines = raw.split(/\r\n?|\n/).filter((line) => line.trim());
+  if (!lines.length) return { phones: [], rejected };
+  const separator = lines[0].includes(";") ? ";" : lines[0].includes("\t") ? "\t" : ",";
+  const headers = csvFields(lines[0], separator);
+  const columns = headers.flatMap((h, i) =>
+    /^(telefone|celular|whatsapp|fone|phone)(?:\s+(?:com\s+)?\(?ddd\)?)?$/i.test(h) ? [i] : []);
+  if (columns.length > 1 || (!columns.length && (headers.length > 1 || /[a-z]/i.test(headers[0]))))
+    throw new CampaignError("Use uma única coluna chamada Telefone, Celular ou WhatsApp.");
+  if (columns.length) lines.shift();
+  for (const line of lines) {
+    const fields = csvFields(line, separator);
+    const cell = fields[columns[0] ?? 0] || "";
+    const number = fields.length === headers.length && /^\+?[\d(). -]+$/.test(cell)
+      ? normalizeAutomationPhone(cell) : null;
+    const phone = number ? normalizeWhatsAppBlacklistPhone(number) : null;
     if (phone) phones.add(phone);
     else rejected++;
   }
@@ -52,13 +79,14 @@ export async function prepareAudience(id: string, audience: string, csv: string)
   if (csv.length > 500000) throw new CampaignError("A lista deve ter até 500 KB.");
   const imported = importedPhones(audience === "import" ? csv : "");
   if (imported.phones.length > 5000) throw new CampaignError("Selecione até 5.000 contatos por campanha.");
-  const { rows } = await query<{ phone: string; recent: boolean }>(
+  const { rows } = await query<{ phone: string; recent: boolean; url_slug: string }>(
     `WITH recent AS (${recentChats("$1")}), audience AS (
       SELECT phone FROM recent WHERE $2='recent'
       UNION SELECT ${canonicalPhone("phone")} FROM customers WHERE restaurant_id=$1 AND $2='customers' AND opted_out_at IS NULL
       UNION SELECT unnest($3::text[]) WHERE $2='import'
     )
-    SELECT a.phone, max(r.last_inbound_at) IS NOT NULL AS recent
+    SELECT a.phone, max(r.last_inbound_at) IS NOT NULL AS recent,
+      (SELECT url_slug FROM restaurants WHERE id=$1) AS url_slug
     FROM audience a LEFT JOIN recent r USING (phone)
     WHERE a.phone ~ '^55[1-9][0-9]([2-9][0-9]{7}|9[0-9]{8})$'
       AND NOT EXISTS (SELECT 1 FROM customers c WHERE c.restaurant_id=$1 AND ${canonicalPhone("c.phone")}=a.phone AND c.opted_out_at IS NOT NULL)
@@ -72,24 +100,28 @@ export async function prepareAudience(id: string, audience: string, csv: string)
     throw new CampaignError(
       "Nenhum contato elegível. Verifique os telefones com DDD e o público selecionado.",
     );
-  const digest = createHash("sha256")
-    .update(JSON.stringify([id, audience, [...phones].sort()]))
-    .digest("hex");
   return {
     phones,
-    digest,
+    slug: rows[0].url_slug,
     count: phones.length,
     recent: rows.filter((r) => r.recent).length,
     rejected: imported.rejected + (audience === "import" ? imported.phones.length - phones.length : 0),
   };
 }
 
+// Reserving the final contact empties the queue before WhatsApp acknowledges it.
+// Keep that row until the result arrives. After one cadence, a lost result can
+// be reported as unconfirmed without re-enqueuing the recipient.
+const awaitingResult = `previous.status='finished' AND previous.sent+previous.failed+previous.skipped<previous.total`;
+
 export async function campaignStatus(id: string) {
   return (
     (
       await query(
-        `SELECT id, status, cadence, total, sent, failed, skipped, next_at, created_at,
-      cardinality(phones) AS remaining, left(message,100) AS summary FROM ${table} WHERE restaurant_id=$1`,
+        `SELECT id, CASE WHEN ${awaitingResult}
+        THEN CASE WHEN next_at>now() THEN 'finishing' ELSE 'unconfirmed' END ELSE status END AS status,
+      cadence, total, sent, failed, skipped, next_at, created_at,
+      cardinality(phones) AS remaining, left(message,100) AS summary FROM ${table} previous WHERE restaurant_id=$1`,
         [id],
       )
     ).rows[0] ?? null
@@ -104,6 +136,13 @@ export async function cancelCampaign(id: string, campaign: string) {
   );
 }
 
+function campaignMessage(message: string, slug: string, offer?: Offer) {
+  const link = offer?.link || getIMenuPublicUrl() + "/" + encodeURIComponent(slug);
+  return [message, offer?.text, link, "Para não receber mais ofertas, responda SAIR."]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 export async function scheduleCampaign(id: string, form: FormData, preview: boolean) {
   const audience = String(form.get("audience"));
   const cadence = Number(form.get("cadence"));
@@ -111,44 +150,48 @@ export async function scheduleCampaign(id: string, form: FormData, preview: bool
   const offer = String(form.get("offer") ?? "");
   if (![15, 30, 60].includes(cadence) || !message || message.length > 600)
     throw new CampaignError("Confira a mensagem e o intervalo.");
-  if (offer && !(await automationOffers(id)).some((o) => o.value === offer))
+  const selected = offer ? (await automationOffers(id)).find((o) => o.value === offer) : undefined;
+  if (offer && !selected)
     throw new CampaignError("Escolha uma oferta ativa.");
   const file = form.get("image");
   let image: Buffer | null = null;
   if (file) {
     if (!(file instanceof File) || file.size > 5 * 1024 * 1024 || !/^image\/(png|webp|jpeg)$/.test(file.type))
       throw new CampaignError("Use uma imagem JPG, PNG ou WebP de até 5 MB.");
-    if (!preview) {
-      const { default: sharp } = await import("sharp");
-      try {
-        image = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 25_000_000 })
-          .rotate()
-          .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
-          .flatten({ background: "#fff" })
-          .jpeg({ quality: 83 })
-          .toBuffer();
-      } catch {
-        throw new CampaignError("Não foi possível ler a imagem.");
-      }
-      if (image.length > 2097152)
-        throw new CampaignError("Reduza o tamanho da foto antes de iniciar a campanha.");
+    const { default: sharp } = await import("sharp");
+    try {
+      image = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 25_000_000 })
+        .rotate()
+        .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+        .flatten({ background: "#fff" })
+        .jpeg({ quality: 83 })
+        .toBuffer();
+    } catch {
+      throw new CampaignError("Não foi possível ler a imagem.");
     }
+    if (image.length > 2097152)
+      throw new CampaignError("Reduza o tamanho da foto antes de iniciar a campanha.");
   }
-  const { phones, ...review } = await prepareAudience(id, audience, String(form.get("csv") ?? ""));
-  if (preview) return review;
-  if (form.get("consent") !== "yes" || form.get("digest") !== review.digest)
-    throw new CampaignError("Confirme a autorização e revise os destinatários novamente.");
+  const { phones, slug, ...review } = await prepareAudience(id, audience, String(form.get("csv") ?? ""));
+  const text = campaignMessage(message, slug, selected);
+  const hash = createHash("sha256")
+    .update(JSON.stringify([id, audience, [...phones].sort(), cadence, offer, text]));
+  if (image) hash.update(image);
+  const digest = hash.digest("hex");
+  if (preview) return { ...review, digest, message: text };
+  if (form.get("consent") !== "yes" || form.get("digest") !== digest)
+    throw new CampaignError("Confirme a autorização e revise a campanha novamente.");
   const created = await query(
     `INSERT INTO ${table} AS previous
-    (restaurant_id,id,phones,total,message,offer,image,cadence,audience)
-    SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 FROM whatsapp_connections
+    (restaurant_id,id,phones,total,message,offer,image,cadence,audience,approved_message)
+    SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10 FROM whatsapp_connections
     WHERE restaurant_id=$1 AND status='WORKING' AND desired_state='connected'
     ON CONFLICT (restaurant_id) DO UPDATE SET
       id=excluded.id, created_at=now(), next_at=now(), phones=excluded.phones, total=excluded.total,
       message=excluded.message, offer=excluded.offer, image=excluded.image, cadence=excluded.cadence,
-      audience=excluded.audience, status='active',sent=0,failed=0,skipped=0
-    WHERE previous.status<>'active' RETURNING id`,
-    [id, randomUUID(), phones, phones.length, message, offer, image, cadence, audience],
+      audience=excluded.audience, approved_message=excluded.approved_message, status='active',sent=0,failed=0,skipped=0
+    WHERE previous.status<>'active' AND NOT (${awaitingResult} AND previous.next_at>now()) RETURNING id`,
+    [id, randomUUID(), phones, phones.length, message, offer, image, cadence, audience, text],
   );
   if (!created.rowCount)
     throw new CampaignError("Verifique a conexão do WhatsApp e se já existe uma campanha em andamento.");
@@ -163,6 +206,7 @@ type Due = {
   offer: string;
   url_slug: string;
   message: string;
+  approved_message: string | null;
 };
 const ready = `FROM ${table} m JOIN restaurants r ON r.id=m.restaurant_id
     JOIN whatsapp_connections w ON w.restaurant_id=m.restaurant_id
@@ -199,6 +243,8 @@ async function reserve(c: Due, chat: string, message: string) {
       SELECT $1,$2,$3,$4,'sending','campaign',$5,jsonb_build_object('offer',$6::text,'message',$7::text)
       WHERE NOT ${restaurantChatBlacklistSql("$2", "$3::text", "$5::text", "bot")}
       AND ($9::text <> 'recent' OR EXISTS (SELECT 1 FROM (${recentChats("$2")}) current_contacts WHERE phone=$5))
+      AND ($9::text <> 'customers' OR EXISTS (SELECT 1 FROM customers
+        WHERE restaurant_id=$2 AND ${canonicalPhone("phone")}=$5 AND opted_out_at IS NULL))
       AND NOT EXISTS (SELECT 1 FROM customers WHERE restaurant_id=$2 AND opted_out_at IS NOT NULL
         AND (phone=ANY($8::text[]) OR phone IN (SELECT customer_phone FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND chat_id=$3)))
       AND NOT EXISTS (SELECT 1 FROM whatsapp_conversations WHERE restaurant_id=$2
@@ -231,18 +277,15 @@ async function reserve(c: Due, chat: string, message: string) {
 }
 
 async function sendNext(c: Due) {
-  const offer = c.offer ? (await automationOffers(c.restaurant_id)).find((o) => o.value === c.offer) : null;
-  if (c.offer && !offer) {
+  const offer = c.offer ? (await automationOffers(c.restaurant_id)).find((o) => o.value === c.offer) : undefined;
+  const message = campaignMessage(c.message, c.url_slug, offer);
+  if ((c.offer && !offer) || message !== c.approved_message) {
     await query(
       `UPDATE ${table} SET status='expired',phones='{}',image=NULL WHERE id=$1 AND status='active'`,
       [c.id],
     );
     return;
   }
-  const link = offer?.link || getIMenuPublicUrl() + "/" + encodeURIComponent(c.url_slug);
-  const message = [c.message, offer?.text, link, "Para não receber mais ofertas, responda SAIR."]
-    .filter(Boolean)
-    .join("\n\n");
   const contact = await checkWahaPhoneExists(c.session_name, c.phone);
   const valid = contact.numberExists && contact.chatId;
   const chat = valid || c.phone + "@c.us";
@@ -275,7 +318,7 @@ async function sendNext(c: Due) {
 
 export async function processMarketingCampaigns() {
   const due = await query<Due>(
-    `SELECT m.id, m.restaurant_id, m.phones[1] phone, w.session_name, m.offer, r.url_slug, m.message
+    `SELECT m.id, m.restaurant_id, m.phones[1] phone, w.session_name, m.offer, r.url_slug, m.message, m.approved_message
     ${ready} AND ${today}<CASE WHEN s.automations->>'dailyTotalLimit' ~ '^[1-9][0-9]{0,3}$' THEN (s.automations->>'dailyTotalLimit')::int ELSE $1 END
     ORDER BY m.next_at LIMIT 10`,
     [readAutomationSettings(null).dailyTotalLimit],

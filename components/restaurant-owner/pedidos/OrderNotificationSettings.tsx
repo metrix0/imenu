@@ -8,7 +8,7 @@ import { Star as BadgeStarIcon } from "lucide-react";
 import SettingsToggle, { SettingsToggleGroup } from "@/components/ui/SettingsToggle";
 
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
@@ -18,13 +18,12 @@ import { supabase } from "@/lib/database/supabaseClient";
 export default function OrderNotificationSettings({ restaurantId, plus, initialEnabled, onEnabledChange, initialWithoutRecentInteraction = false, initialReadyEnabled = true, initialAcceptedEnabled = false, children, templateSaveStatus = "idle", feature = "orderNotifications" }: { restaurantId: string; plus: boolean; initialEnabled: boolean; onEnabledChange?: (value: boolean) => void; initialWithoutRecentInteraction?: boolean; initialReadyEnabled?: boolean; initialAcceptedEnabled?: boolean; children?: ReactNode; templateSaveStatus?: SaveState; feature?: "orderNotifications" | "ai" }) {
     const ai = feature === "ai";
     const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Notificar cliente sobre pedidos no WhatsApp";
-    const [enabled, setEnabled] = useState(initialEnabled);
+    const [requestedEnabled, setEnabled] = useState(initialEnabled);
     const [withoutRecentInteraction, setWithoutRecentInteraction] = useState(initialWithoutRecentInteraction);
     const [readyEnabled, setReadyEnabled] = useState(initialReadyEnabled);
     const [acceptedEnabled, setAcceptedEnabled] = useState(initialAcceptedEnabled);
     const [sales, setSales] = useState(false);
     const [detailsOpen, setDetailsOpen] = useState(false);
-    const canExpand = !ai && Boolean(children) && plus && enabled;
     const patchSetting = async (field: string, value: boolean) => {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("Sessão expirada.");
@@ -36,6 +35,12 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
         if (!response.ok) throw new Error("Não foi possível salvar.");
     };
     const save = useAutoSave<boolean>(restaurantId, (value) => patchSetting(ai ? "aiEnabled" : "orderNotificationsEnabled", value));
+    // Dependent controls use the last confirmed mode until the server accepts the change.
+    const enabled = ai && save.status === "error" ? initialEnabled : requestedEnabled;
+    const canExpand = !ai && Boolean(children) && plus && enabled;
+    useEffect(() => {
+        if (save.status === "saved" && enabled !== initialEnabled) onEnabledChange?.(enabled);
+    }, [save.status, enabled, initialEnabled, onEnabledChange]);
     const restrictionSave = useAutoSave<boolean>(restaurantId, (value) => patchSetting("orderNotificationsWithoutRecentInteraction", value));
     const readySave = useAutoSave<boolean>(restaurantId, (value) => patchSetting("orderNotificationsReadyEnabled", value));
     const acceptedSave = useAutoSave<boolean>(restaurantId, (value) => patchSetting("orderNotificationsAcceptedEnabled", value));
@@ -51,7 +56,6 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
         }
         const next = !enabled;
         setEnabled(next);
-        onEnabledChange?.(next);
         setDetailsOpen(next);
         save.schedule(next);
     };

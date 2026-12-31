@@ -177,15 +177,19 @@ describe("free automatic reply settings", () => {
 
     it("reads the stored preferences and defaults missing keys to legacy behavior", async () => {
         const env = jest.replaceProperty(process, "env", { ...process.env, IMENU_PUBLIC_URL: "https://example.test" });
-        (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
+        (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
         (query as jest.Mock).mockImplementation(async (sql: string) => {
-            if (sql.includes("AS bot_replies")) return { rows: [{ bot_replies: { payment: false, linkOnly: true } }] };
+            if (sql.includes("AS bot_replies")) return { rows: [{ ai_enabled: true, bot_replies: { payment: false, linkOnly: true } }] };
+            if (sql.includes("phone_notifications_disabled")) return { rows: [{ ai_enabled: false }] };
             if (sql.includes("FROM restaurants")) return { rows: [{ id: "restaurant", name: "Loja", url_slug: "loja" }] };
             return { rows: [] };
         });
         try {
             const response = await GET(new NextRequest(url));
-            expect((await response.json()).replies).toEqual({ ...DEFAULT_WHATSAPP_REPLIES, payment: false, linkOnly: true });
+            const settings = await response.json();
+            expect(settings.replies).toEqual({ ...DEFAULT_WHATSAPP_REPLIES, payment: false, linkOnly: true });
+            // AI and its saved fallback must come from the same settings snapshot.
+            expect(settings.aiEnabled).toBe(true);
         } finally {
             env.restore();
         }

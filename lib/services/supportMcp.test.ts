@@ -38,7 +38,8 @@ describe("support knowledge search", () => {
         await expect(searchSupportKnowledge("Preciso configurar complementos", 5)).resolves.toEqual([]);
     });
 
-    it.each(["Me fale do plano", "O que tem na versão paga?", "Quanto tempo dura o Plus?"])(
+    it.each(["Me fale do plano", "O que tem na versão paga?", "Quanto tempo dura o Plus?",
+        "Qual a diferença entre o plano gratuito e o pago?", "Que planos posso assinar pelo celular?"])(
         "provides the current catalog without an unsolicited price for %s", async question => {
             const [product] = await searchSupportKnowledge(question);
             expect(product.id).toBe("product:imenu-plus");
@@ -54,7 +55,18 @@ describe("support knowledge search", () => {
         },
     );
 
-    it.each(["Quanto?", "E o valor?", "Qual é a mensalidade?", "Eu pago por isso?"])(
+    it("keeps the Plus price and the bot article for two questions in one message", async () => {
+        const article = { id: "bot", title: "Robô tradicional", content: "O robô sem IA envia o link." };
+        mockedQuery.mockResolvedValue({ rows: [article] });
+        const { automaticKnowledge } = await retrieveSupportKnowledge([
+            { direction: "inbound", body: "Quanto custa o Plus? O robô tradicional envia só o link?" },
+        ]);
+        expect(mockedQuery.mock.calls[1][1][0]).toBe("%Robô WhatsApp tradicional link cardápio%");
+        expect(automaticKnowledge[0].content).toContain(IA_PLUS_PRICE_LABEL);
+        expect(automaticKnowledge[1]).toEqual(article);
+    });
+
+    it.each(["Quanto?", "E o valor?", "Qual é a mensalidade?", "Quanto custa a assinatura?", "E o valor da assinatura?", "Eu pago por isso?"])(
         "connects %s to the plan identified in the preceding reply", async question => {
             const { automaticKnowledge } = await retrieveSupportKnowledge([
                 { direction: "inbound", body: "Onde fica?" },
@@ -66,7 +78,8 @@ describe("support knowledge search", () => {
         },
     );
 
-    it.each(["A taxa do Pix Online é quanto?", "Qual o valor do pedido mínimo?", "Alterar o plano da Vivo", "O plano gratuito tem limite?"])(
+    it.each(["A taxa do Pix Online é quanto?", "Qual o valor do pedido mínimo?", "Alterar o plano da Vivo",
+        "Como mudar o plano de celular?", "O plano gratuito tem limite?"])(
         "does not upsell or treat %s as a plan price follow-up", async question => {
             const { automaticKnowledge } = await retrieveSupportKnowledge([
                 { direction: "outbound", body: "Consulte o iMenu Plus em Planos." },
@@ -387,21 +400,83 @@ describe("support menu position diagnostics", () => {
         });
     });
 
+    it("recomputes the visible slots at the end of an overnight item schedule", async () => {
+        const overnight = [{ days: [3], start: "23:00", end: "01:00" }];
+        const state = { ...snapshot, pinned: [drinks.id], categories: [
+            { ...meals, name: "Bebidas e Lanches", items: [{ ...meals.items[0], availability_schedule: overnight }] },
+            { ...other, availability_schedule: [{ days: [3], start: "11:00", end: "15:00" }] },
+            { ...drinks, name: "Coca-Cola" },
+        ] };
+        jest.useFakeTimers({ now: new Date("2026-12-31T03:30:00Z") }); // Thursday 00:30 in São Paulo
+        try {
+            await expect(lookup("categories", state.categories, state)).resolves.toMatchObject({
+                menu_order: { guidance: expect.stringContaining("sem busca") },
+                rows: [
+                    { delivery_position_now: 1, delivery_position_status: "only_matching_slot" },
+                    { delivery_position_now: null, delivery_position_status: "hidden" },
+                    { delivery_position_now: 2, delivery_position_status: "pinned" },
+                ],
+            });
+            jest.setSystemTime(new Date("2026-12-31T04:00:00Z"));
+            await expect(lookup("categories", [meals, drinks], state)).resolves.toMatchObject({
+                rows: [
+                    { delivery_position_now: null, delivery_position_status: "hidden" },
+                    { delivery_position_now: 1, delivery_position_status: "pinned" },
+                ],
+            });
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("treats a mixed lunch heading and a soft drink as independent slots", async () => {
+        const categories = [{ ...meals, name: "Bebidas e Lanches" }, { ...drinks, name: "Coca-Cola" }];
+        await expect(lookup("categories", categories, { ...snapshot, categories })).resolves.toMatchObject({
+            rows: [1, 2].map(position => ({ delivery_position_now: position, delivery_position_status: "only_matching_slot" })),
+        });
+    });
+
     it("never treats unverified settings or tied positions as a known public rank", async () => {
         await expect(lookup("categories", [meals], null)).resolves.toMatchObject({ menu_order: { verified: false } });
         await expect(lookup("categories", [meals], {
             ...snapshot, enabled: false, categories: [meals, { ...other, position: meals.position }],
         })).resolves.toMatchObject({ rows: [{ delivery_position_now: null, delivery_position_status: "tied" }] });
+        await expect(lookup("categories", [meals], {
+            ...snapshot, pinned: [meals.id], categories: [meals, { ...other, position: meals.position }],
+        })).resolves.toMatchObject({ rows: [{ delivery_position_now: null, delivery_position_status: "tied" }] });
+        await expect(lookup("items", meals.items, {
+            ...snapshot, enabled: false, categories: [{ ...meals, items: meals.items.map(item => ({ ...item, position: 2 })) }],
+        })).resolves.toMatchObject({ rows: meals.items.map(() => ({ delivery_position_now: null, delivery_position_status: "tied" })) });
     });
 });
 
 it.each([
     ["Esse pix on-line vocês cobram?", "Taxa do Pix Online"],
     ["O cliente consegue acompanhar o pedido?", "Acompanhamento do pedido"],
+    ["Recebe mensagem quando o pedido sai pra entrega?", "Atualizações de pedidos pelo WhatsApp para clientes"],
     ["Só sai na impressora 1, tenho 2 impressoras", "iMenu Impressora imprimir duas vias"],
     ["O robô sem IA manda o link?", "Robô WhatsApp tradicional link cardápio"],
+    ["Só quero que o bot envie o link", "Robô WhatsApp tradicional link cardápio"],
+    ["Quero que mande só o link", "Link e domínio do cardápio Robô"],
+    ["O bot envia só o link do boleto?", "O bot envia só o link do boleto?"],
+    ["Só quero o link do cardápio pra mandar pro cliente no WhatsApp", "Link e domínio do cardápio"],
+    ["Não houve alteração alguma e está mostrando lá embaixo depois das bebidas", "Cardápio: atualização e organização"],
+    ["As bebidas estão aparecendo antes das marmitas", "Cardápio: atualização e organização"],
+    ["A posição da categoria mudou no cardápio", "Cardápio: atualização e organização"],
 ])("retrieves the official topic while preserving the original customer question: %s", async (body, topic) => {
     const result = await retrieveSupportKnowledge([{direction:"inbound",body}]);
     expect(result.automaticKnowledgeQuery).toBe(body);
     expect(mockedQuery.mock.calls[1][1][0]).toBe("%" + topic + "%");
+});
+
+it.each([
+    ["Abra o Robô WhatsApp.", "Quero que mande só o link", "Robô WhatsApp tradicional link cardápio"],
+    ["O robô sem IA envia o menu de opções.", "Só o link", "Robô WhatsApp tradicional link cardápio"],
+    ["Abra Compartilhar cardápio.", "Quero que mande só o link", "Quero que mande só o link"],
+    ["Abra o Robô WhatsApp.", "Só o link do boleto", "Só o link do boleto"],
+    ["No Pix Online o pagamento é confirmado.", "Quanto?", "Taxa do Pix Online"],
+    ["O repasse do Pix Online depende das vendas.", "Quanto?", "Quanto?"],
+])("resolves short follow-ups only for the current topic: %s → %s", async (previous, body, topic) => {
+    await retrieveSupportKnowledge([{ direction: "outbound", body: previous }, { direction: "inbound", body }]);
+    expect(mockedQuery.mock.calls.at(-1)?.[1][0]).toBe("%" + topic + "%");
 });

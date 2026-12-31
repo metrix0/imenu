@@ -3,16 +3,22 @@ import { searchSupportKnowledge } from "@/lib/services/supportMcp";
 
 type KnowledgeMessage = { direction: "inbound" | "outbound"; body: string };
 
-// Short follow-ups often refer to the plan named by the assistant, not the
-// preceding inbound question. Keep that context local to the very next turn.
-function plusFollowUp(history: readonly KnowledgeMessage[]) {
+const traditionalBot = "Robô WhatsApp tradicional link cardápio";
+
+// Short follow-ups can refer to a topic named by the assistant. Keep that
+// context local to the very next turn, without assuming what a bare link is for.
+function supportFollowUp(history: readonly KnowledgeMessage[]) {
     const latest = history.findLastIndex(message => message.direction === "inbound");
     if (latest < 1) return "";
     const previous = normalizeSupportText(history[latest - 1].body);
+    const question = normalizeSupportText(history[latest].body).replace(/^e /, "");
+    if (/\b(robo|bot|menu de opcoes)\b/.test(previous) &&
+        /^(?:quero (?:que (?:mande|envie) )?)?(?:so|apenas|somente) (?:o )?link(?: do cardapio)?$/.test(question)) return traditionalBot;
+    if (/\bpix on ?line\b/.test(previous) && !/\b(plus|repasses?|receb\w*|taxa de entrega|pedido minimo)\b/.test(previous) &&
+        /^(?:quanto(?: custa)?|qual a taxa|voces cobram)$/.test(question)) return "Taxa do Pix Online";
     if (!/\b(plus|imenuplus|plano pago|versao paga|robo whatsapp com ia|do plano|sobre o plano)\b/.test(previous) ||
         /\b(pix on ?line|taxa de entrega|pedido minimo|plano (?:da vivo|de celular))\b/.test(previous)) return "";
-    const question = normalizeSupportText(history[latest].body).replace(/^e /, "");
-    if (/^(?:(?:qual )?(?:e )?(?:o |a )?(?:preco|valor|mensalidade)|quanto(?: custa| fica| e| sai| pago)?)(?: por mes| mensal| dele| disso)?$/.test(question)) {
+    if (/^(?:(?:qual )?(?:e )?(?:o |a )?(?:preco|valor|mensalidade)|quanto(?: custa| fica| e| sai| pago)?)(?: por mes| mensal| dele| disso| d?a assinatura)?$/.test(question)) {
         return "iMenu Plus preço mensal";
     }
     if (/^(?:(?:eu )?pago por isso|(?:isso )?e (?:pago|gratis|gratuito)|(?:o )?que (?:inclui|vem|esta incluso)|tem o que|quais (?:os )?beneficios)$/.test(question)) {
@@ -23,19 +29,28 @@ function plusFollowUp(history: readonly KnowledgeMessage[]) {
 
 // Search the official topic even when the customer uses a spelling variant or
 // refers to physical printers as "vias". Keep the user's original text for other tools.
-function supportTopic(question: string) {
+function supportTopic(question: string, standalone: boolean) {
     const text = normalizeSupportText(question);
-    if (/\bpix on ?line\b/.test(text) && /\b(cobr\w*|taxas?|descont\w*|cust\w*|porcentagem|tarifa\w*)\b/.test(text)) return "Taxa do Pix Online";
+    if (/\bpix on ?line\b/.test(text) && /\b(cobr\w*|taxas?|descont\w*|cust\w*|porcentagem|tarifa\w*|gratis|gratuito|ficam com quanto)\b/.test(text)) return "Taxa do Pix Online";
     if (/\b(impressoras?|imprimir|impressao)\b/.test(text) && /\b(2|duas|segunda|ambas|vias|diferentes)\b/.test(text)) return "iMenu Impressora imprimir duas vias";
     if (/\b(pedidos?|comandas?)\b/.test(text) && /\b(acompanh\w*|rastre\w*|andamento)\b/.test(text)) return "Acompanhamento do pedido";
-    if (/\b(robo|bot|whatsapp)\b/.test(text) && /\b(sem ia|sem a ia|deslig\w*|desativ\w*|so o link|apenas o link|tradicional)\b/.test(text)) return "Robô WhatsApp tradicional link cardápio";
+    if (/\bpedidos?\b/.test(text) && /\bmensage(?:m|ns)\b/.test(text) &&
+        /\b(?:saiu? (?:pra|para) (?:a )?entrega|pronto (?:pra|para) (?:a )?retirada)\b/.test(text)) return "Atualizações de pedidos pelo WhatsApp para clientes";
+    if (/\b(categorias?|cardapio|bebidas?|marmitas?)\b/.test(text) &&
+        /\b(ordem|posicao|posicoes|fixar|topo|embaixo|otimizacao|(?:depois|antes|acima|abaixo) d[ao]s? (?:bebidas?|marmitas?|categorias?))\b/.test(text)) return "Cardápio: atualização e organização";
+    if (/\b(robo|bot|whatsapp)\b/.test(text) && /\b(sem ia|sem a ia|deslig\w*|desativ\w*|tradicional)\b/.test(text)) return traditionalBot;
+    if (/\b(robo|bot|menu de opcoes)\b/.test(text) && /\b(?:so|somente|apenas)\b.*\blink\b/.test(text) &&
+        !/\b(pagamento|pedido|boleto|pix)\b/.test(text)) return traditionalBot;
+    if (/\bquero (?:o )?link do (?:meu )?cardapio\b/.test(text)) return "Link e domínio do cardápio";
+    // With no prior context, retrieve both ordinary link sharing and the bot option.
+    if (standalone && /^quero que (?:mande|envie) (?:so|somente|apenas) (?:o )?link$/.test(text)) return "Link e domínio do cardápio Robô";
     return question;
 }
 
 // Both assistants use the same latest-question and contextual follow-up retrieval.
 export async function retrieveSupportKnowledge(history: readonly KnowledgeMessage[]) {
     const automaticKnowledgeQuery = buildAutomaticKnowledgeQuery(history);
-    const followUp = plusFollowUp(history);
+    const followUp = supportFollowUp(history);
     if (followUp) return {
         automaticKnowledgeQuery,
         contextualKnowledgeQuery: followUp,
@@ -43,7 +58,7 @@ export async function retrieveSupportKnowledge(history: readonly KnowledgeMessag
     };
     const contextualKnowledgeQuery = buildContextualKnowledgeQuery(history);
     const primaryKnowledge = automaticKnowledgeQuery
-        ? await searchSupportKnowledge(supportTopic(automaticKnowledgeQuery), 5)
+        ? await searchSupportKnowledge(supportTopic(automaticKnowledgeQuery, history.length === 1), 5, automaticKnowledgeQuery)
         : [];
     const contextualKnowledge = contextualKnowledgeQuery
         ? await searchSupportKnowledge(contextualKnowledgeQuery, 3)

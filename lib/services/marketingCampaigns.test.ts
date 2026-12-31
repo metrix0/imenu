@@ -31,6 +31,7 @@ const c = {
   phone: "5519999994444",
   url_slug: "teste",
   message: "Boa tarde!",
+  approved_message: "Boa tarde!\n\nhttps://menu.test/teste\n\nPara não receber mais ofertas, responda SAIR.",
   offer: "",
 };
 const sql = jest.fn();
@@ -48,9 +49,18 @@ beforeEach(() => {
 test("CSV with names, headers, accents, duplicate DDD, invalid and ambiguous recipients", () => {
   expect(
     importedPhones(
-      'Nome;Telefone\r\nAna;"(19) 99999-4444"\n+55 19 99999 4444\n5519999994444,11999998888\nfoo\n123',
+      'Nome;Telefone\r\n"Ana; Souza";"(19) 99999-4444"\nAna;+55 19 99999 4444\n5519999994444,11999998888\nfoo\n123',
     ),
   ).toEqual({ phones: [c.phone], rejected: 3 });
+});
+test("imports only phone columns and never substitutes a CPF or another number", () => {
+  const csv = 'Nome;CPF;Telefone\nCliente;11912345678;\n"José; Silva";25912345678;19999994444';
+  expect(importedPhones(csv)).toEqual({ phones: [c.phone], rejected: 1 });
+  expect(importedPhones("telefone\n5519999994444\n123")).toEqual({ phones: [c.phone], rejected: 1 });
+  expect(importedPhones("+55 19 99999 4444\n(19) 99999-4444")).toEqual({ phones: [c.phone], rejected: 0 });
+  for (const header of ["Nome,CPF", "Telefone,WhatsApp", "CPF"]) {
+    expect(() => importedPhones(header + "\nAna,11912345678")).toThrow("única coluna");
+  }
 });
 test("only the owner can schedule; Plus checked before parsing or querying the audience", async () => {
   const request = new NextRequest(
@@ -91,6 +101,44 @@ test("preview never sends or stores recipients, stale or missing consent blocks 
   expect(db.mock.calls.some(([q]) => q.includes("INSERT"))).toBe(false);
   expect(sendWahaText).not.toHaveBeenCalled();
 });
+test("review includes the outbound link and opt-out, and rejects changes before scheduling", async () => {
+  const data = new FormData();
+  data.set("message", c.message);
+  data.set("cadence", "15");
+  data.set("audience", "recent");
+  data.set("consent", "yes");
+  const preview = await scheduleCampaign("loja", data, true);
+  if (!("digest" in preview)) throw new Error("Missing review");
+  expect(preview.message).toBe("Boa tarde!\n\nhttps://menu.test/teste\n\nPara não receber mais ofertas, responda SAIR.");
+  data.set("digest", preview.digest);
+  for (const [field, value] of [["message", "Outro texto"], ["cadence", "60"]]) {
+    const original = data.get(field)!;
+    data.set(field, value);
+    await expect(scheduleCampaign("loja", data, false)).rejects.toThrow("revise");
+    data.set(field, original);
+  }
+  db.mockResolvedValueOnce({ rows: [{ ...c, url_slug: "outra-url" }] });
+  await expect(scheduleCampaign("loja", data, false)).rejects.toThrow("revise");
+  expect(db.mock.calls.some(([q]) => q.includes("INSERT"))).toBe(false);
+});
+test("a coupon changed after review requires a new confirmation", async () => {
+  const data = new FormData();
+  data.set("message", c.message);
+  data.set("cadence", "30");
+  data.set("audience", "recent");
+  data.set("consent", "yes");
+  data.set("offer", "coupon:42");
+  const coupon = { value: "coupon:42", link: "https://menu.test/teste?c=TESTE" };
+  (automationOffers as jest.Mock)
+    .mockResolvedValueOnce([{ ...coupon, text: "Cupom 10%" }])
+    .mockResolvedValueOnce([{ ...coupon, text: "Cupom 5%" }]);
+  const preview = await scheduleCampaign("loja", data, true);
+  if (!("digest" in preview)) throw new Error("Missing review");
+  expect(preview.message).toContain("Cupom 10%\n\n" + coupon.link);
+  data.set("digest", preview.digest);
+  await expect(scheduleCampaign("loja", data, false)).rejects.toThrow("revise");
+  expect(db.mock.calls.some(([q]) => q.includes("INSERT"))).toBe(false);
+});
 test.each([[], [{ used: 15 }]])(
   "skip if canceled, already claimed or daily limit reached: %j",
   async (...rows) => {
@@ -109,7 +157,10 @@ test("a skipped claim can never send; guard includes opt-out, pauses, human mode
   expect(sendWahaText).not.toHaveBeenCalled();
 });
 test("one image with promotion link and opt-out, no redundant text send", async () => {
-  db.mockResolvedValue({ rows: [{ ...c, offer: "coupon:42" }] });
+  db.mockResolvedValue({ rows: [{
+    ...c, offer: "coupon:42",
+    approved_message: "Boa tarde!\n\nCupom TESTE\n\nhttps://menu.test/teste?c=TESTE\n\nPara não receber mais ofertas, responda SAIR.",
+  }] });
   (automationOffers as jest.Mock).mockResolvedValue([
     { value: "coupon:42", text: "Cupom TESTE", link: "https://menu.test/teste?c=TESTE" },
   ]);
@@ -127,6 +178,15 @@ test("one image with promotion link and opt-out, no redundant text send", async 
 test("expired offer stops campaign before contacting the provider", async () => {
   db.mockResolvedValue({ rows: [{ ...c, offer: "coupon:42" }] });
   (automationOffers as jest.Mock).mockResolvedValue([]);
+  await processMarketingCampaigns();
+  expect(db).toHaveBeenCalledWith(expect.stringContaining("status='expired'"), [c.id]);
+  expect(checkWahaPhoneExists).not.toHaveBeenCalled();
+});
+test("a changed coupon cannot silently replace the approved offer after scheduling", async () => {
+  db.mockResolvedValue({ rows: [{ ...c, offer: "coupon:42", approved_message: "Cupom 30%" }] });
+  (automationOffers as jest.Mock).mockResolvedValue([
+    { value: "coupon:42", text: "Cupom 5%", link: "https://menu.test/teste?c=TESTE" },
+  ]);
   await processMarketingCampaigns();
   expect(db).toHaveBeenCalledWith(expect.stringContaining("status='expired'"), [c.id]);
   expect(checkWahaPhoneExists).not.toHaveBeenCalled();

@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
             const pendingOnly = request.nextUrl.searchParams.get("pendingOnly") === "1";
             return NextResponse.json({ conversations: await listHandoffs(restaurantId, pendingOnly) });
         }
-        const [restaurant, { templates, replies }, conversations] = await Promise.all([
+        const [restaurant, { templates, replies, aiEnabled }, conversations] = await Promise.all([
             getRestaurantTemplateData(restaurantId),
             getWhatsAppBotSettings(restaurantId),
             listHandoffs(restaurantId),
@@ -106,9 +106,8 @@ export async function GET(request: NextRequest) {
 
         const [access, notificationSettings] = await Promise.all([
             hasIMenuPlusAccess(restaurantId),
-            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>(
+            query<{enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>(
                 `SELECT COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled,
-                        COALESCE(s.automations->>'ai_enabled','false')='true' ai_enabled,
                         COALESCE(s.automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction,
                         COALESCE(s.automations->>'order_notifications_ready_enabled','true')='true' ready_enabled,
                         COALESCE(s.automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled,
@@ -126,7 +125,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             orderNotificationsEnabled: notificationSettings.rows[0]?.enabled === true,
-            aiEnabled: notificationSettings.rows[0]?.ai_enabled === true,
+            aiEnabled,
             orderNotificationsWithoutRecentInteraction: notificationSettings.rows[0]?.without_recent_interaction === true,
             orderNotificationsReadyEnabled: notificationSettings.rows[0]?.ready_enabled !== false,
             orderNotificationsAcceptedEnabled: notificationSettings.rows[0]?.accepted_enabled === true,

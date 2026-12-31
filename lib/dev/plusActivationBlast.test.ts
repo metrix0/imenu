@@ -1,6 +1,8 @@
 import { buildPlusActivationMessage, getPlusActivationCandidates, getSentPlusActivationBlasts, PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
 import { query } from "@/lib/database/sql";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
+import { MESSAGE_ROWS_SQL } from "./messageHistory";
+import { usageSql } from "./plusUsage";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 
@@ -8,6 +10,12 @@ const unused = {
     marketing: 0, nfce: null, assistant: 0, sales: 0, whatsapp_ai: 0,
     menu_media: 0, automatic_upsell: 0, order_notifications: 0, dark_menu: 0,
 };
+
+test("restaurant campaigns appear in customer automation history and sent marketing usage", () => {
+    expect(MESSAGE_ROWS_SQL).toMatch(/o\.automation_type IN \([^)]*'campaign'/);
+    expect(usageSql).toMatch(/COUNT\(\*\) FILTER \(WHERE automation_type IN \([^)]*'campaign'[^)]*\)\) AS marketing/);
+    expect(usageSql).toContain("AND status = 'sent'");
+});
 
 test("recommends exactly the top two unused tracked features from the global list", () => {
     const message = buildPlusActivationMessage({ ...unused, assistant: 1, automatic_upsell: 1, dark_menu: 1 });

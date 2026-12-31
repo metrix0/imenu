@@ -79,8 +79,12 @@ export function rankMenu(categories: Category[], groups: ItemsByCategory, pinned
 
 // Match the section heading, not a meal that happens to include a drink.
 export function isDrinkSection({ name }: Pick<Category, "name">) {
-    const heading = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/^[^a-z]+/, "");
-    return /^(?:(?:outras? )?bebidas?|refris?|refrigerantes?|sucos?|aguas?|energeticos?|milk[ -]?shakes?)\b/.test(heading)
+    const heading = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+        .replace(/^[^a-z]+/, "").replace(/[^a-z0-9]+/g, " ");
+    // Mixed headings such as "Bebidas e Lanches" may contain the main meal.
+    if (/\b(marmitas?|lanches?|refeicao|refeicoes|pratos?|combos?|hamburguer(?:es)?|salgados?|espetinhos?|pizzas?|sobremesas?|mousses?)\b/.test(heading)) return false;
+    return /^(?:(?:(?:outras?|nossas?) )?bebidas?|(?:pra|para) beber|refris?|refrigerantes?|sucos?|aguas?|energeticos?|milk ?shakes?)\b/.test(heading)
+        || /^(?:coca|refrescos?|cap+uc+inos?|vitaminas?)\b/.test(heading)
         || /^(?:cervejas?|chopps?|vinhos?|(?:soft )?drinks?|destilados?|cachacas?|licor(?:es)?|gins?|growlers?)\b/.test(heading)
         || /^(?:chas?|cafes?)\b(?! da (?:manha|tarde)\b)/.test(heading);
 }

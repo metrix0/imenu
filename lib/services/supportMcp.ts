@@ -233,7 +233,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     },
 ];
 
-export async function searchSupportKnowledge(search: string, limit = 8) {
+export async function searchSupportKnowledge(search: string, limit = 8, question = search) {
     const trimmedSearch = search.trim().slice(0, 500);
     if (!trimmedSearch) return [];
 
@@ -242,9 +242,11 @@ export async function searchSupportKnowledge(search: string, limit = 8) {
     const ranked = knowledgeSearchSql("k.title", "k.content", "$3", "$1");
     const literal = knowledgeSearchSql("k.title", "k.content", "$2", "$1");
     const safeLimit = Math.min(8, Math.max(1, limit));
-    const normalizedQuestion = normalizeSupportText(trimmedSearch);
-    const asksAboutPlan = /\b(planos?|versao paga|recursos pagos)\b/.test(normalizedQuestion) &&
-        !/\b(vivo|operadora|celular|internet|telefonia|plano de saude|plano (gratis|gratuito))\b/.test(normalizedQuestion);
+    // A topical lookup (e.g. the traditional bot) can also contain a separate Plus question.
+    const normalizedQuestion = normalizeSupportText(question.slice(0, 500));
+    const asksAboutPlan = /\b(planos?|versao (?:gratuita e (?:a )?)?paga|recursos pagos)\b/.test(normalizedQuestion) &&
+        !/\b(vivo|operadora|internet|telefonia|plano (?:de |do )?(?:celular|saude))\b/.test(normalizedQuestion) &&
+        (!/\bplano (gratis|gratuito)\b/.test(normalizedQuestion) || /\bpago\b/.test(normalizedQuestion));
     const asksAboutPlus = asksAboutPlan || /\b(plus|imenuplus|bonus|beneficios)\b/.test(normalizedQuestion) ||
         /\b(multiplas fotos|video no cardapio|atendimento exclusivo|upsells automaticos|vendas ia|automacoes de marketing|robo (?:do )?whatsapp com ia)\b/.test(normalizedQuestion);
     const asksAboutPrice = /\b(precos?|valor(?:es)?|custos?|custam?|mensalidade|quanto (?:e|fica|sai|pago|pagar|por mes|o plano|o plus))\b/.test(normalizedQuestion);
@@ -687,7 +689,7 @@ async function supportMenuOrder(conversation: SupportConversation, table: string
     return {
         menu_order: {
             verified: true, automatic_enabled: snapshot.enabled, plus_active: snapshot.plus_active, automatic_active: active,
-            guidance: "position é a ordem salva. delivery_position_now conta apenas as abas visíveis ou os itens visíveis dentro da categoria no delivery/retirada agora. Mesa e vitrine não usam a otimização." +
+            guidance: "position é a ordem salva. delivery_position_now conta apenas as abas visíveis ou os itens visíveis dentro da categoria no delivery/retirada agora, sem busca. A busca ordena por relevância. Mesa e vitrine não usam a otimização." +
                 (active ? " Só atribua possível variação por visitante ou horário à IA em may_vary_by_visitor. Bebidas e demais abas mantêm seus próprios espaços. Fixar categorias preserva a aba entre as visíveis, mas permite ordenar os produtos. Não afirme qual ordem um visitante viu." : ""),
         },
         rows: rows.map(row => ({

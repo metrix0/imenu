@@ -206,6 +206,8 @@ describe("first human reply", () => {
         const sql = (query as jest.Mock).mock.calls[1][0];
         expect(sql).toContain("c.mode='human' AND c.last_human_reply_at IS NULL");
         expect(sql).toContain("c.human_started_at");
+        expect(sql).toContain("sent.send_status IN ('sent','pending')");
+        expect(sql).toContain("sent.dedupe_key LIKE 'support:human:%'");
         expect(sendTrackedSupportText).not.toHaveBeenCalled();
     });
 
@@ -214,7 +216,7 @@ describe("first human reply", () => {
         expect((await reply()).status).toBe(200);
         expect(sendTrackedSupportText).toHaveBeenCalledTimes(1);
         expect(sendTrackedSupportText).toHaveBeenCalledWith(expect.objectContaining({
-            text: "Olá! Sou a Júlia do iMenu. Já estou verificando.", dedupeKey: `support:human:${id}:${requestId}`,
+            text: "Olá! Sou a Júlia do iMenu. Já estou verificando.", dedupeKey: `support:human:${id}:${requestId}`, humanIntroduction: true,
         }));
     });
 

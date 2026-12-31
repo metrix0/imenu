@@ -228,13 +228,19 @@ test("loyalty uses one dynamic template and rechecks the exact unexpired cycle d
   expect(claims[0][1]?.slice(12)).toEqual(["progress", 8, 10]);
   expect(claims[1][1]?.slice(12)).toEqual(["reward", 10, 10]);
 });
-test("SAIR persists opt-out without requiring campaign context", async () => {
+test.each(["SAIR", " Sair! ", "Parar.", "CANCELAR   OFERTAS!", "Stop 🛑"])("%s persists opt-out without requiring campaign context", async (body) => {
   (query as jest.Mock).mockResolvedValue({ rows: [] });
-  const result = await getCrmReply(id, "5519999991234", "SAIR");
+  const result = await getCrmReply(id, "5519999991234", body);
   expect(result?.text).toContain("não receberá mais");
   expect((query as jest.Mock).mock.calls[0][0]).toContain("opted_out_at=now()");
   expect((query as jest.Mock).mock.calls).toHaveLength(1);
   expect((query as jest.Mock).mock.calls[0][0]).not.toContain("marketing_consent");
+});
+
+test("an ordinary message containing sair does not opt out", async () => {
+  (query as jest.Mock).mockResolvedValue({ rows: [] });
+  expect(await getCrmReply(id, "5519999991234", "Vai sair para entrega?")).toBeNull();
+  expect((query as jest.Mock).mock.calls[0][0]).not.toContain("opted_out_at");
 });
 
 describe("CRM recipient resolution", () => {
@@ -313,9 +319,29 @@ test("the original crm_offer row resolves the stored promotion to its product li
 
 test("SAIR can opt out a campaign recipient by WhatsApp LID when number lookup fails", async () => {
   (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
-  const reply = await getCrmReply(id, null, "SAIR", "recipient@lid");
+  const reply = await getCrmReply(id, null, "SAIR!", "recipient@lid");
   expect(reply?.text).toContain("não receberá");
   expect(query).toHaveBeenCalledWith(expect.stringContaining("'campaign'"), [id, null, "recipient@lid"]);
+});
+
+test("an unresolved LID uses only that restaurant's stored contact before the first campaign send", async () => {
+  (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
+  const reply = await getCrmReply(id, null, "SAIR!", "123456789@lid");
+  expect(reply?.text).toContain("não receberá");
+  expect(query).toHaveBeenCalledTimes(1);
+  const [statement, args] = (query as jest.Mock).mock.calls[0];
+  expect(args).toEqual([id, null, "123456789@lid"]);
+  expect(statement).toContain("FROM whatsapp_conversations c");
+  expect(statement).toContain("c.restaurant_id=$1 AND c.chat_id=$3");
+  expect(statement).toContain("$2::text IS NULL AND $3::text LIKE '%@lid'");
+  expect(statement).toContain("c.inbox_phone, c.handoff_phone");
+  expect(statement).toContain("ORDER BY candidate.priority LIMIT 1");
+});
+
+test.each([null, "", "inválido"])("no confirmation for unresolvable LID and unusable phone %p", async (phone) => {
+  (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
+  expect(await getCrmReply(id, phone, "SAIR!", "123456789@lid")).toBeNull();
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("opted_out_at"), [id, null, "123456789@lid"]);
 });
 
 test("campaigns count against the daily budget before looking up other contacts", async () => {

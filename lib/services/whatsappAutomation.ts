@@ -8,6 +8,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { isAutomatedWhatsAppText, isAutomatedRestaurantWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { handleOrderNotificationReply } from "@/lib/services/whatsappNotification";
 import { getCrmReply } from "@/lib/services/crmAutomations";
+import { isCrmOptOut, normalizeCrmCommand } from "@/lib/services/crmRules";
 import { DEFAULT_WHATSAPP_REPLIES, onlyWhatsAppMenuLink, type WhatsAppReplies } from "@/lib/services/whatsappReplySettings";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { sendOwnerPush } from "@/lib/push/server";
@@ -89,7 +90,12 @@ export function isRecentWahaMessage(timestamp: unknown, now = Date.now()): boole
 const ORDER_PHONE_REQUEST_TEXT = "Não encontrei um pedido pelo número deste WhatsApp. Envie o telefone com DDD usado no pedido (ex.: 11999999999).";
 const ORDER_PHONE_RETRY_TEXT = "Não encontrei um pedido recente para esse telefone. Envie outro telefone com DDD ou escolha *Falar com atendente*.";
 const ORDER_PHONE_RETRY_ONLY = "Não encontrei um pedido recente para esse telefone. Envie outro telefone com DDD.";
-const ORDER_PHONE_PROMPTS = [ORDER_PHONE_REQUEST_TEXT, ORDER_PHONE_RETRY_TEXT, ORDER_PHONE_RETRY_ONLY];
+const ORDER_PHONE_RETRY_TYPED = "Não encontrei um pedido recente para esse telefone. Envie outro telefone com DDD ou digite *atendente*.";
+const ORDER_PHONE_PROMPTS = [ORDER_PHONE_REQUEST_TEXT, ORDER_PHONE_RETRY_TEXT, ORDER_PHONE_RETRY_ONLY, ORDER_PHONE_RETRY_TYPED];
+function orderPhoneRetry(replies: WhatsAppReplies) {
+    if (!replies.handoff) return ORDER_PHONE_RETRY_ONLY;
+    return replies.options ? ORDER_PHONE_RETRY_TEXT : ORDER_PHONE_RETRY_TYPED;
+}
 // WAHA can accept a send after our HTTP request times out. Check its history
 // a bounded number of times instead of retrying or claiming delivery failed.
 const OUTBOUND_CONFIRMATION_DELAYS_MS = [0, 1_500, 2_500, 3_500, 4_500];
@@ -140,17 +146,11 @@ const FLOW_BY_TEXT = new Map<string, BotFlow>([
 ]);
 
 function normalize(value: unknown): string {
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9_\s]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+    return normalizeCrmCommand(String(value ?? ""));
 }
 
 function isExplicitCrmRequest(body: string): boolean {
-    return ["sair", "parar", "cancelar ofertas", "stop", "crm offer", "crm_offer", "quero a promocao", "receber promocao"].includes(normalize(body));
+    return isCrmOptOut(body) || ["crm offer", "crm_offer", "quero a promocao", "receber promocao"].includes(normalize(body));
 }
 
 function isExplicitMainMenuRequest(value: unknown): boolean {
@@ -160,6 +160,7 @@ function isExplicitMainMenuRequest(value: unknown): boolean {
 }
 
 function shouldSendOnlyLink(state: ConversationState, body: string) {
+    if (isCrmOptOut(body)) return false;
     return state === "welcome" || isExplicitMainMenuRequest(body) || detectFlow(body, []) === "menu_link" ||
         /^(?:(?:quero|gostaria de|pode|poderia) )?(?:me )?(?:manda|mandar|envia|enviar|ver|receber)? ?(?:o )?(?:cardapio|link(?: do cardapio)?)(?: por favor)?$/.test(normalize(body));
 }
@@ -479,7 +480,7 @@ async function claimOutboundMessage({
              WHERE dedupe_key NOT LIKE 'order:%'
                AND dedupe_key NOT LIKE 'support:%'
                AND created_at < NOW() - INTERVAL '48 hours'
-               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation','loyalty'))`
+               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation','loyalty','campaign'))`
         ).catch((error) =>
             console.warn("[WHATSAPP_AUTOMATION] Outbound cleanup failed:", error)
         );
@@ -1003,15 +1004,29 @@ async function processIncomingWhatsAppMessageUnlocked({
     aiMode?: boolean;
 }): Promise<void> {
     const paused = await query("SELECT id FROM restaurants WHERE id = $1 AND paused_at IS NOT NULL", [restaurantId]);
-    if (paused.rows.length) return;
+    if (paused.rows.length && !isCrmOptOut(body)) return;
     if (aiMode ? isAutomatedRestaurantWhatsAppText(body) : isAutomatedWhatsAppText(body)) {
         console.info("[WHATSAPP_AUTOMATION] inbound_automated_message_ignored", { restaurantId });
         return;
     }
     if (replyGuard && !(await replyGuard())) return;
-    if (await isRestaurantContactExcluded(restaurantId, chatId, null, "bot")) return;
+    const excluded = async (phone: string | null) => {
+        if (!(await isRestaurantContactExcluded(restaurantId, chatId, phone, "bot"))) return false;
+        // A temporary pause in Conversas must not discard a permanent marketing opt-out.
+        // Bot-only exclusions (official iMenu numbers) remain outside CRM.
+        if (isCrmOptOut(body) && await isRestaurantContactExcluded(restaurantId, chatId, phone)) {
+            await getCrmReply(restaurantId, phone ?? await resolveWahaChatPhone(sessionName, chatId), body, chatId);
+        }
+        return true;
+    };
+    if (await excluded(null)) return;
     const phone = await resolveWahaChatPhone(sessionName, chatId);
-    if (await isRestaurantContactExcluded(restaurantId, chatId, phone, "bot")) return;
+    if (await excluded(phone)) return;
+    if (paused.rows.length) {
+        // Honor the customer's opt-out after the normal contact checks, without sending a confirmation.
+        await getCrmReply(restaurantId, phone, body, chatId);
+        return;
+    }
 
     const { templates, replies: savedReplies, aiEnabled } = await getWhatsAppBotSettings(restaurantId);
     const useAi = aiEnabled && await hasIMenuPlusAccess(restaurantId);
@@ -1052,7 +1067,7 @@ async function processIncomingWhatsAppMessageUnlocked({
             restaurantId,
             sessionName,
             chatId,
-            text: order ? renderOrderStatus(order, templates, variables) : replies.handoff ? ORDER_PHONE_RETRY_TEXT : ORDER_PHONE_RETRY_ONLY,
+            text: order ? renderOrderStatus(order, templates, variables) : orderPhoneRetry(replies),
         });
         return;
     }
@@ -1211,8 +1226,9 @@ async function respondToBotMessage({
         await sendTrackedText({
             dedupeKey: `${messageId}:unsupported_media`,
             restaurantId, sessionName, chatId,
-            text: replies.handoff ? renderWhatsAppTemplate(templates.unsupported_media, variables)
-                : "Não consigo analisar arquivos automaticamente.",
+            text: !replies.handoff ? "Não consigo analisar arquivos automaticamente."
+                : replies.options ? renderWhatsAppTemplate(templates.unsupported_media, variables)
+                : "Não consigo analisar arquivos automaticamente. Digite *atendente* para falar com a equipe.",
         });
         return;
     }
@@ -1292,7 +1308,7 @@ export async function simulateWhatsAppBotMessage(restaurantId: string, body: str
     const last = state.history[state.history.length - 1];
     if ((aiEnabled || (!onlyWhatsAppMenuLink(replies) && replies.order_status_found)) &&
         getPhoneCandidates(body).length && last?.fromMe && ORDER_PHONE_PROMPTS.includes(last.body)) {
-        messages.push({ text: aiEnabled || replies.handoff ? ORDER_PHONE_RETRY_TEXT : ORDER_PHONE_RETRY_ONLY });
+        messages.push({ text: aiEnabled ? ORDER_PHONE_RETRY_TEXT : orderPhoneRetry(replies) });
     } else if (!(aiEnabled ? isAutomatedRestaurantWhatsAppText(body) : isAutomatedWhatsAppText(body)) && !isComandaMessage(body)) {
         await respondToBotMessage({
             restaurantId, sessionName: "", chatId: "", body, hasMedia: false, messageId, prepared,

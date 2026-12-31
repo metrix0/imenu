@@ -17,8 +17,8 @@ type Message = { id:string; direction:string; body:string; model:string|null; de
 type ConversationContext = { id: string; mode: "ai" | "human"; introSession: string | null };
 type Props = { url: string; fallback?: string | null; scrollToBottomOnLoad?: boolean; possibleHandoff?: boolean; manualLabel?: string; onSent?: () => void; onSendingChange?: (sending: boolean) => void };
 
-function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSendingChange }: {
-    conversation: ConversationContext; possibleHandoff?: boolean; label: string;
+function ReplyComposer({ conversation, messages, possibleHandoff, label, onSent, onSendingChange }: {
+    conversation: ConversationContext; messages: Message[]; possibleHandoff?: boolean; label: string;
     onSent: () => void; onSendingChange?: (sending: boolean) => void;
 }) {
     const inputId = useId();
@@ -33,7 +33,17 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
     const [sending, setSending] = useState(false);
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState("");
-    const [requestId, setRequestId] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState<{ id: string; introSession: string | null } | null>(null);
+    useEffect(() => {
+        if (!attempt?.introSession || sending) return;
+        // A dropped HTTP response can still be confirmed by the delivered message in history.
+        const key = `support:human:${conversation.id}:${attempt.id}`;
+        if (!messages.some(message => message.direction === "outbound" && message.dedupe_key === key)) return;
+        setDismissedIntro(attempt.introSession);
+        setReply("");
+        setAttempt(null);
+        setError("");
+    }, [attempt, conversation.id, messages, sending]);
     const needsTakeover = conversation.mode === "ai";
     const canSend = !!draft.trim() && draft.trim().length <= 8000 && !sending && !generating;
     function editDraft(value: string) {
@@ -41,7 +51,7 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
             setDismissedIntro(introSession);
             setReply(value);
         } else setReply(value.slice(prefix.length));
-        setRequestId(null);
+        setAttempt(null);
     }
     async function generateReply() {
         if (sending || generating) return;
@@ -51,7 +61,7 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
         try {
             const result = await devJson<{text:string}>("/api/dev/support/drafts", {method:"POST",body:JSON.stringify({id:conversation.id,action:"generate_ai_answer"})});
             setReply(result.text);
-            setRequestId(null);
+            setAttempt(null);
         } catch (caught) {
             setError(caught instanceof Error ? caught.message : "Não foi possível gerar a resposta.");
         } finally {
@@ -61,8 +71,8 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
     }
     async function sendReply() {
         if (!canSend) return;
-        const id = requestId || window.crypto.randomUUID();
-        setRequestId(id);
+        const request = attempt ?? { id: window.crypto.randomUUID(), introSession };
+        setAttempt(request);
         setError("");
         setSending(true);
         onSendingChange?.(true);
@@ -76,14 +86,14 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
             await devJson("/api/dev/support/drafts", {
                 method: "POST",
                 body: JSON.stringify({
-                    id: conversation.id, action: "send_human_message", text: draft.trim(), requestId: id,
-                    ...(introSession ? { introSession } : {}),
+                    id: conversation.id, action: "send_human_message", text: draft.trim(), requestId: request.id,
+                    ...(request.introSession ? { introSession: request.introSession } : {}),
                     ...(needsTakeover && possibleHandoff ? { possibleHandoff: true } : {}),
                 }),
             });
             setDismissedIntro(conversation.introSession);
             setReply("");
-            setRequestId(null);
+            setAttempt(null);
         } catch (caught) {
             setError(caught instanceof Error ? caught.message : "Não foi possível enviar a mensagem.");
         } finally {
@@ -234,7 +244,7 @@ function SupportConversation({url,fallback,scrollToBottomOnLoad=false,possibleHa
             </div>;
         }) : <p className="py-5 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhuma mensagem registrada.</p>}
         </div>
-        {conversation && <ReplyComposer key={conversation.id} conversation={conversation}
+        {conversation && <ReplyComposer key={conversation.id} conversation={conversation} messages={messages}
             possibleHandoff={possibleHandoff} label={manualLabel} onSendingChange={onSendingChange}
             onSent={() => { setRevision(value => value + 1); onSent?.(); }} />}
     </div>;

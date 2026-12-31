@@ -190,6 +190,9 @@ export default function MarketingPage() {
           {error || saveError}
         </p>
       ) : null}
+      {id && plus === false && settings && (
+        <MarketingCampaign key={id} id={id} connected={connected} offers={[]} dailyLimit={settings.dailyTotalLimit} cancelOnly />
+      )}
       <PlusFeaturePaywall feature="marketing" locked={!plus} showOffer={plus === false && Boolean(settings)}
         onUpgrade={() => setPlusOpen(true)} contentClassName="space-y-6">
       {settings ? (

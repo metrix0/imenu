@@ -197,7 +197,8 @@ export default function RoboWhatsAppPage() {
     const [loading, setLoading] = useState(true);
     const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
     const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
-    const [replies, setReplies] = useState<WhatsAppReplies>(DEFAULT_WHATSAPP_REPLIES);
+    const [draftReplies, setReplies] = useState<WhatsAppReplies>(DEFAULT_WHATSAPP_REPLIES);
+    const [confirmedReplies, setConfirmedReplies] = useState<WhatsAppReplies>(DEFAULT_WHATSAPP_REPLIES);
     const [templates, setTemplates] = useState<WhatsAppMessageTemplates | null>(null);
     const [variables, setVariables] = useState<TemplateVariable[]>([]);
     const [openTemplate, setOpenTemplate] = useState<WhatsAppTemplateKey | null>(null);
@@ -250,7 +251,11 @@ export default function RoboWhatsAppPage() {
         await crmRequest("/api/whatsapp/settings", restaurantId, {
             method: "PATCH", body: JSON.stringify({ replies: value }),
         });
+        if (useCreationStore.getState().restaurantId === restaurantId) setConfirmedReplies(value);
     });
+    const replies = replySave.status === "error" ? confirmedReplies : draftReplies;
+    const aiActive = Boolean(plus && notificationSettings?.aiEnabled);
+    const linkOnly = !aiActive && onlyWhatsAppMenuLink(replies);
     const updateReply = (key: keyof WhatsAppReplies, checked: boolean) => {
         const next = { ...replies, [key]: checked };
         setReplies(next);
@@ -275,6 +280,7 @@ export default function RoboWhatsAppPage() {
         let active = true;
         setLoading(true);
         setTemplates(null);
+        setNotificationSettings(null);
         setPhoneNotificationsDisabled(null);
         const loadPage = async () => {
             const session = await getAuthenticatedSession();
@@ -333,7 +339,9 @@ export default function RoboWhatsAppPage() {
                 setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true,withoutRecentInteraction:settingsData.orderNotificationsWithoutRecentInteraction===true,readyEnabled:settingsData.orderNotificationsReadyEnabled!==false,acceptedEnabled:settingsData.orderNotificationsAcceptedEnabled===true});
                 setPhoneNotificationsDisabled(settingsData.phoneNotificationsDisabled === true);
                 setTemplates(settingsData.templates);
-                setReplies(readWhatsAppReplies(settingsData.replies));
+                const savedReplies = readWhatsAppReplies(settingsData.replies);
+                setReplies(savedReplies);
+                setConfirmedReplies(savedReplies);
                 setVariables(settingsData.variables || []);
                 resetSave();
             } else {
@@ -406,7 +414,7 @@ export default function RoboWhatsAppPage() {
         return (
             <ConfigurationCard key={key} embedded compact className="px-4 py-3"
                 title={field.title} description={field.description}
-                checked={replies[key]} onChange={value => updateReply(key, value)}
+                disabled={aiActive} checked={replies[key]} onChange={value => updateReply(key, value)}
                 collapse={{
                     open: openTemplate === key,
                     onOpenChange: open => {
@@ -444,7 +452,7 @@ export default function RoboWhatsAppPage() {
                         <SettingsShortcut
                             icon={LucideMessageCircle}
                             title="Atendimento humano"
-                            description="Quando um cliente pedir atendimento humano, você receberá uma notificação e poderá acompanhá-lo na aba Conversas."
+                            description="Com o encaminhamento automático ativo, você recebe um aviso quando um cliente pede um atendente. Acompanhe os pedidos de atendimento em Conversas."
                             action="Ver conversas"
                             onClick={() => router.push("/painel/conversas")}
                         />
@@ -484,7 +492,9 @@ export default function RoboWhatsAppPage() {
                             <div className="min-w-0 flex-1">
                                 <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Personalizar mensagens</h2>
                                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                    Estas respostas valem quando a IA está desligada. As notificações de pedidos são configuradas separadamente.
+                                    {aiActive
+                                        ? "A IA pode usar os textos como referência. As opções de envio abaixo só valem com a IA desligada."
+                                        : "Estas respostas valem quando a IA está desligada. As notificações de pedidos são configuradas separadamente."}
                                 </p>
                             </div>
                         </div>
@@ -492,8 +502,12 @@ export default function RoboWhatsAppPage() {
                         {replySave.error && <p role="alert" className="px-5 pb-4 text-sm panel-type-sm text-red-600 sm:px-7">{replySave.error}</p>}
                         <ConfigurationCard embedded compact className="border-t panel-border-standard px-5 py-4 sm:px-7"
                             title="Enviar só o link do cardápio"
-                            description="Envia o link no início da conversa ou quando o cliente pede o cardápio, sem outras respostas do robô."
-                            checked={onlyWhatsAppMenuLink(replies)}
+                            description={aiActive
+                                ? onlyWhatsAppMenuLink(replies)
+                                    ? "Desative “Robô WhatsApp com IA” acima para voltar a enviar só o link."
+                                    : "Desative “Robô WhatsApp com IA” acima e ative esta opção."
+                                : "Envia o link no início da conversa ou quando o cliente pede o cardápio, sem outras respostas do robô."}
+                            disabled={aiActive} checked={linkOnly}
                             onChange={checked => {
                                 if (!checked && onlyWhatsAppMenuLink({ ...replies, linkOnly: false })) {
                                     setReplies(DEFAULT_WHATSAPP_REPLIES);
@@ -501,18 +515,18 @@ export default function RoboWhatsAppPage() {
                                 } else updateReply("linkOnly", checked);
                             }}
                         />
-                        <CollapsibleContent id="message-templates" expanded={!onlyWhatsAppMenuLink(replies)}>
+                        <CollapsibleContent id="message-templates" expanded={!linkOnly}>
                             <div className="divide-y divide-gray-200 border-t border-gray-200 panel-border-standard px-1 sm:px-3">
                                 <ConfigurationCard embedded compact className="py-3 pl-4 pr-[60px]"
                                     title="Menu de opções" description="Mostra as opções ativas no início da conversa e quando o cliente digita “menu”."
-                                    checked={replies.options} onChange={value => updateReply("options", value)} />
+                                    disabled={aiActive} checked={replies.options} onChange={value => updateReply("options", value)} />
                                 {TEMPLATE_FIELDS.filter((field) => field.key !== "status_notification").map(renderTemplate)}
                                 <ConfigurationCard embedded compact className="py-3 pl-4 pr-[60px]"
                                     title="Mensagem não reconhecida" description="Mostra o menu de opções novamente quando o robô não entende a mensagem."
-                                    disabled={!replies.options} checked={replies.options && replies.fallback} onChange={value => updateReply("fallback", value)} />
+                                    disabled={aiActive || !replies.options} checked={replies.options && replies.fallback} onChange={value => updateReply("fallback", value)} />
                                 <ConfigurationCard embedded compact className="py-3 pl-4 pr-[60px]"
                                     title="Áudios e arquivos" description="Avisa quando o robô não consegue analisar a mídia recebida."
-                                    checked={replies.unsupported_media} onChange={value => updateReply("unsupported_media", value)} />
+                                    disabled={aiActive} checked={replies.unsupported_media} onChange={value => updateReply("unsupported_media", value)} />
                             </div>
                         </CollapsibleContent>
                     </Card>
@@ -542,7 +556,7 @@ export default function RoboWhatsAppPage() {
                     <h2 className="pr-12 text-xl font-semibold">Testar meu robô</h2>
                     {testOpen && restaurantId && <WhatsAppTestChat key={restaurantId} name={restaurant?.name || "Meu restaurante"}
                         logoUrl={restaurant?.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.logo_url).data.publicUrl : null}
-                        initialAiEnabled={Boolean(plus && notificationSettings?.aiEnabled)} sendMessage={async input => {
+                        initialAiEnabled={aiActive} sendMessage={async input => {
                             const session = await getAuthenticatedSession();
                             if (!session) throw new Error("Sua sessão expirou. Entre novamente.");
                             const response = await fetch(`/api/whatsapp/demo?restaurantId=${encodeURIComponent(restaurantId)}`, {

@@ -262,6 +262,7 @@ export async function POST(request: Request) {
             if (!raw || (raw.tax !== null && (typeof raw.tax !== "object" || Array.isArray(raw.tax)))) {
                 throw new FiscalError("Configuração fiscal inválida.");
             }
+            if (!raw.previous?.defaultTax || !("tax" in raw.previous)) throw new FiscalError("Reabra os códigos fiscais deste item.", 409);
             const value = raw.tax === null ? null : tax(raw.tax, true);
             // A draft may omit codes before NFC-e setup. Never save an incomplete
             // override over a live issuer, or change its certificate or numbering.
@@ -276,14 +277,17 @@ export async function POST(request: Request) {
                     CASE WHEN $4::jsonb IS NULL THEN COALESCE(nfce_issuers.data->'itemTaxes','{}'::jsonb) - $3::uuid::text
                     ELSE COALESCE(nfce_issuers.data->'itemTaxes','{}'::jsonb) || (excluded.data->'itemTaxes') END)
                 WHERE ($6::boolean OR NOT nfce_issuers.enabled)
+                    AND ((nfce_issuers.data->'itemTaxes'->($3::uuid::text)) IS NOT DISTINCT FROM $4::jsonb
+                        OR jsonb_build_object('tax', nfce_issuers.data->'itemTaxes'->($3::uuid::text),
+                            'defaultTax', $5::jsonb || COALESCE(nfce_issuers.data->'defaultTax','{}'::jsonb))=$7::jsonb)
                     AND ($4::jsonb IS NULL OR (nfce_issuers.data->'itemTaxes') ? $3::uuid::text
                         OR (SELECT count(*) FROM jsonb_object_keys(nfce_issuers.data->'itemTaxes')) < 1000)
-                RETURNING restaurant_id`,
-            [restaurant, env, id, value && JSON.stringify(value), JSON.stringify(draftTax(null)), complete]);
+                RETURNING data->'defaultTax' AS "defaultTax"`,
+            [restaurant, env, id, value && JSON.stringify(value), JSON.stringify(draftTax(null)), complete, JSON.stringify(raw.previous)]);
             if (!saved.rowCount) throw new FiscalError(complete
-                ? "Verifique o item e o limite de 1.000 tributações personalizadas."
+                ? "Reabra o item para conferir os códigos atuais e o limite de 1.000 tributações personalizadas."
                 : "Para a NFC-e ativa, preencha NCM, CFOP, CSOSN e origem.");
-            return NextResponse.json({ ok: true }, { headers });
+            return NextResponse.json({ defaultTax: draftTax(saved.rows[0].defaultTax), tax: value }, { headers });
         }
         if (action === "settings") {
             const form = await request.formData();

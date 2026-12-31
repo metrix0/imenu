@@ -18,9 +18,11 @@ const audiences = [
 ];
 const labels = {
   active: "Em andamento",
+  finishing: "Aguardando confirmação de envio",
+  unconfirmed: "Encerrada com envios sem confirmação",
   canceled: "Cancelada",
   finished: "Concluída",
-  expired: "Oferta indisponível",
+  expired: "Encerrada por alteração da oferta ou do link",
 };
 type Campaign = {
   id: string;
@@ -33,18 +35,20 @@ type Campaign = {
   summary: string;
   cadence: number;
 };
-type Review = { count: number; recent: number; rejected: number; digest: string };
+type Review = { count: number; recent: number; rejected: number; digest: string; message: string };
 
 export default function MarketingCampaign({
   id,
   connected,
   offers,
   dailyLimit,
+  cancelOnly = false,
 }: {
   id: string;
   connected: boolean;
   offers: { value: string; label: string }[];
   dailyLimit: number;
+  cancelOnly?: boolean;
 }) {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [audience, setAudience] = useState("recent");
@@ -62,7 +66,8 @@ export default function MarketingCampaign({
   const photo = useRef<HTMLInputElement>(null),
     list = useRef<HTMLInputElement>(null);
   const version = useRef(0);
-  const active = campaign?.status === "active";
+  const finishing = campaign?.status === "finishing";
+  const active = campaign?.status === "active" || finishing;
   useEffect(() => {
     if (!image) {
       setPhotoUrl("");
@@ -84,12 +89,12 @@ export default function MarketingCampaign({
       }
     }
     void refresh();
-    const timer = active ? setInterval(refresh, 60000) : undefined;
+    const timer = active ? setInterval(refresh, finishing ? 10000 : 60000) : undefined;
     return () => {
       stopped = true;
       clearInterval(timer);
     };
-  }, [id, active]);
+  }, [id, active, finishing]);
 
   async function submit(action: "preview" | "schedule" | "cancel") {
     if (busy) return;
@@ -136,14 +141,15 @@ export default function MarketingCampaign({
       setBusy(false);
     }
   }
-  const selected = offers.find((o) => o.value === offer);
+  if (cancelOnly && !active) return null;
+  const paused = !finishing && (cancelOnly || !connected);
   return (
     <ConfigurationCard
       title="Campanha pelo WhatsApp"
       collapse={{ defaultOpen: false }}
       description={
         active
-          ? "Em andamento · " + campaign.sent + " de " + campaign.total + " envios confirmados"
+          ? (paused ? "Pausada" : labels[campaign.status]) + " · " + campaign.sent + " de " + campaign.total + " com envio confirmado"
           : "Envie uma mensagem com foto, promoção ou cupom para seus clientes."
       }
     >
@@ -151,20 +157,28 @@ export default function MarketingCampaign({
         {campaign && (
           <div className="space-y-1 break-words rounded-lg bg-gray-50 p-3">
             <p className="font-medium">
-              {labels[campaign.status]} · {campaign.summary}
+              {active && paused ? "Pausada" : labels[campaign.status]} · {campaign.summary}
             </p>
             <p className="text-xs panel-text-secondary">
-              {campaign.sent} enviados · {campaign.failed} falhas · {campaign.skipped} ignorados ·{" "}
+              {campaign.sent} {campaign.sent === 1 ? "enviado" : "enviados"} ·{" "}
+              {campaign.failed} {campaign.failed === 1 ? "falha" : "falhas"} ·{" "}
+              {campaign.skipped} {campaign.skipped === 1 ? "ignorado" : "ignorados"} ·{" "}
               {campaign.remaining} na fila
             </p>
           </div>
         )}
-        {active ? (
+        {finishing ? (
+          <p>O último envio já foi iniciado. Você pode fechar esta página.</p>
+        ) : active ? (
           <>
-            <p>
-              Intervalo mínimo de {campaign.cadence} min. A campanha continua com esta página fechada e
-              respeita o limite diário do restaurante.
-            </p>
+            {paused ? (
+              <p>Os envios serão retomados quando o iMenu Plus estiver ativo e o WhatsApp conectado.</p>
+            ) : (
+              <p>
+                Intervalo mínimo de {campaign.cadence} min. A campanha continua com esta página fechada e
+                respeita o limite diário do restaurante.
+              </p>
+            )}
             <Button variant="secondary" onClick={() => setCancel(true)}>
               Cancelar campanha
             </Button>
@@ -234,8 +248,8 @@ export default function MarketingCampaign({
                   }}
                 />
                 <p className="text-xs panel-text-secondary">
-                  Até 5.000 clientes. Use um telefone com DDD por linha. Os contatos importados valem só para
-                  esta campanha.
+                  Até 5.000 clientes por campanha. Cole um telefone com DDD por linha ou use um CSV com a
+                  coluna Telefone, Celular ou WhatsApp. A lista vale só para esta campanha.
                 </p>
               </div>
             )}
@@ -323,6 +337,9 @@ export default function MarketingCampaign({
         title="Iniciar campanha?"
         icon={Send}
         variant="primary"
+        inlineActions
+        contentHeight={photoUrl ? 380 : 270}
+        cancelLabel="Voltar"
         isLoading={busy}
         confirmLabel="Iniciar campanha"
         onClose={() => {
@@ -332,8 +349,8 @@ export default function MarketingCampaign({
         description={
           review && (
             <span>
-              {review.count} destinatários, dos quais {review.recent} conversaram nos últimos 30 dias.
-              Intervalo mínimo de {cadence} min.
+              {review.count} {review.count === 1 ? "destinatário" : "destinatários"} ·{" "}
+              {review.recent} com conversa nos últimos 30 dias. Intervalo mínimo de {cadence} min.
               {review.rejected > 0 ? " Linhas inválidas ou excluídas: " + review.rejected + "." : ""}
             </span>
           )
@@ -343,9 +360,9 @@ export default function MarketingCampaign({
             {photoUrl && (
               <img className="h-24 w-full rounded-lg object-contain" alt="Foto selecionada" src={photoUrl} />
             )}
-            <p className="max-h-36 overflow-y-auto whitespace-pre-wrap break-all">{message}</p>
-            <p>{selected?.label || "Link do cardápio"}</p>
-            <p className="text-xs panel-text-secondary">Para não receber mais ofertas, responda SAIR.</p>
+            <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-3 text-left [overflow-wrap:anywhere]">
+              {review?.message}
+            </p>
           </div>
         }
       />

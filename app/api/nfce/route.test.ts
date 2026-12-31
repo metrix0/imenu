@@ -155,7 +155,8 @@ describe("item tax settings", () => {
     const item = "091f09ae-22c9-4236-9543-553d18f865b4";
     const endpoint = `action=item-tax&item=${item}`;
     const valid = { ncm: "08119000", cfop: "5102", csosn: "102", origin: "0", cest: "0123456" };
-    const write = (tax: unknown) => POST(new Request(request(endpoint), { method: "POST", body: JSON.stringify({ tax }) }));
+    const previous = { defaultTax: valid, tax: null };
+    const write = (tax: unknown) => POST(new Request(request(endpoint), { method: "POST", body: JSON.stringify({ tax, previous }) }));
 
     beforeEach(() => {
         jest.mocked(query).mockReset();
@@ -207,5 +208,17 @@ describe("item tax settings", () => {
         const [sql, params] = jest.mocked(query).mock.calls[0];
         expect(sql).toContain("$6::boolean OR NOT nfce_issuers.enabled");
         expect(params![5]).toBe(false);
+    });
+
+    test("requires the item and default values last seen by the editor and tolerates a lost response", async () => {
+        const missing = await POST(new Request(request(endpoint), { method: "POST", body: JSON.stringify({ tax: valid }) }));
+        expect(missing.status).toBe(409);
+        expect(query).not.toHaveBeenCalled();
+        jest.mocked(query).mockResolvedValue({ rows: [{ defaultTax: valid }], rowCount: 1 });
+        expect(await (await write({ ...valid, ncm: "0811.90.00" })).json()).toEqual({ defaultTax: valid, tax: valid });
+        const [sql, params] = jest.mocked(query).mock.calls[0];
+        expect(sql).toContain("IS NOT DISTINCT FROM $4::jsonb");
+        expect(sql).toContain("=$7::jsonb");
+        expect(JSON.parse(params![6])).toEqual(previous);
     });
 });

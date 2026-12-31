@@ -16,6 +16,9 @@ const CONVERSATION_JOIN = `LEFT JOIN support_conversations c ON c.id=d.conversat
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const VISIBLE_DRAFT_SQL = "NOT " + supportBlacklistMatchSql("c.phone", "d.chat_id");
 const INTRO_SESSION = `CASE WHEN c.mode='human' AND c.last_human_reply_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM support_messages sent
+        WHERE sent.conversation_id=c.id AND sent.created_at>=c.human_started_at AND sent.direction='outbound'
+          AND sent.send_status IN ('sent','pending') AND sent.dedupe_key LIKE 'support:human:%')
     THEN EXTRACT(EPOCH FROM c.human_started_at)::text END`;
 const CONTEXT_FIELDS = `c.id,c.mode,${INTRO_SESSION} AS "introSession"`;
 
@@ -179,7 +182,8 @@ export async function POST(request: Request) {
                 return NextResponse.json({ error: "Contato WhatsApp inválido." }, { status: 400 });
             }
             const dedupeKey = `support:human:${conversation.id}:${body.requestId}`;
-            const send = () => sendTrackedSupportText({ conversationId: conversation.id, sessionName, chatId, text, dedupeKey });
+            const send = () => sendTrackedSupportText({ conversationId: conversation.id, sessionName, chatId, text, dedupeKey,
+                ...(typeof body.introSession === "string" ? { humanIntroduction: true } : {}) });
             const sent = typeof body.introSession === "string"
                 ? await sendFirstReply(conversation.id, body.introSession, dedupeKey, send)
                 : await send();

@@ -1,4 +1,14 @@
 export type AutomationKind = "cart" | "reactivation" | "habit" | "loyalty";
+
+export function normalizeCrmCommand(body: string): string {
+  return body.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9_\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function isCrmOptOut(body: string): boolean {
+  return ["sair", "parar", "cancelar ofertas", "stop"].includes(normalizeCrmCommand(body));
+}
+
 export const LOYALTY_REMINDER_DAYS = 3;
 export type AutomationRule = {
   enabled: boolean;
