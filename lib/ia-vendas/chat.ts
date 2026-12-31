@@ -281,6 +281,18 @@ function estimateInputTokens(input: unknown) {
   );
 }
 
+const ASSISTANT_REPLY_FORMAT = {
+  type: "json_schema" as const,
+  name: "assistant_reply",
+  strict: true,
+  schema: {
+    type: "object",
+    properties: { reply: { type: "string", pattern: "\\S" }, summary: text },
+    required: ["reply", "summary"],
+    additionalProperties: false,
+  },
+};
+
 const ASSISTANT_EDIT_OFFER =
   "\nAo indicar um caminho no painel ou sugerir um recurso, se a alteração puder ser feita com propose_action, mencione que ela também pode ser feita por aqui mediante aprovação da proposta.";
 
@@ -953,6 +965,7 @@ export async function runChat(args: {
           !["propose_action", "estimate_revenue"].includes(name))
       : deep ? analysisTools : reportTools;
     const chatToolTokens = isChatConversation ? estimateInputTokens(chatTools) : 0;
+    const replyFormatTokens = isChatConversation ? estimateInputTokens(ASSISTANT_REPLY_FORMAT) : 0;
     const chatResponseTokens = 2500;
     let maxRounds = deep ? LIMITS.analysisRounds + (resumedRepair ? 1 : 0) : 5;
     let retriedAssistantJson = false;
@@ -982,7 +995,7 @@ export async function runChat(args: {
       // for the replayed reasoning while accounting for the rest of the context.
       const estimateContext = () => estimateInputTokens(deep ? input.map((item) =>
         item.type === "reasoning" ? { ...item, encrypted_content: undefined } : item,
-      ) : input) + attachments.length * 5000 + (deep ? outputTokens : 0);
+      ) : input) + attachments.length * 5000 + (deep ? outputTokens : replyFormatTokens);
       const estimatedContext = estimateContext();
       const remainingInput = LIMITS.runInput - inputTokens;
       const remainingOutput = maxOutput - outputTokens;
@@ -1054,7 +1067,7 @@ export async function runChat(args: {
           ...(!deep && isChatConversation ? {} : {
             reasoning: { effort: deep ? "medium" as const : "low" as const },
           }),
-          text: { format: deep ? productReportFormat(ctx) : { type: "json_object" } },
+          text: { format: deep ? productReportFormat(ctx) : isChatConversation ? ASSISTANT_REPLY_FORMAT : { type: "json_object" } },
           store: false,
           ...(deep ? { include: ["reasoning.encrypted_content"] } : {}),
         };
@@ -1102,6 +1115,7 @@ export async function runChat(args: {
       const inputLength = input.length;
       input.push(...response.output);
       const calls = response.output.filter((o) => o.type === "function_call");
+      if (retriedAssistantJson && calls.length) throw new Error("Unexpected tool call during assistant reply repair");
       for (const name of retryTools) {
         if (calls.some(call => call.name === name)) continue;
         assistantRetryFailed = true;
@@ -1125,12 +1139,19 @@ export async function runChat(args: {
         let result: Data;
         try {
           result = JSON.parse(raw);
+          if (isChatConversation && (typeof result?.reply !== "string" || !result.reply.trim() ||
+              typeof result.summary !== "string" || Object.keys(result).length !== 2))
+            throw new Error("Invalid assistant reply fields");
         } catch (error) {
-          if (!isChatConversation || retriedAssistantJson || response.status !== "completed" ||
+          if (!isChatConversation || response.status !== "completed" ||
               response.output.some(o => o.type === "message" && o.content.some(c => c.type === "refusal"))) throw error;
+          console.warn("[IA_VENDAS] Invalid assistant reply", {
+            run, round, retry: retriedAssistantJson, reason: error instanceof SyntaxError ? "invalid_json" : "invalid_fields",
+          });
+          if (retriedAssistantJson) throw error;
           // Reuse the tool results, discard the malformed message and request only the final text.
           input = [...input.slice(0, inputLength), {
-            role: "developer", content: 'Responda apenas com JSON válido com "reply" e "summary". Escape as quebras de linha como \\n dentro das strings.',
+            role: "developer", content: 'Responda apenas com JSON válido. Inclua uma resposta não vazia em "reply" e um texto em "summary". Se algo impediu a ação, explique o motivo em "reply". Escape as quebras de linha como \\n dentro das strings.',
           }];
           if (Date.now() >= deadline || outputTokens + 500 > maxOutput ||
               inputTokens + estimateContext() > LIMITS.runInput) throw error;
@@ -1212,13 +1233,13 @@ export async function runChat(args: {
           reply = report.summary;
         } else {
           const validated = await proposalReply(String(result.reply || ""), cards, restaurant, conversation);
-          if (isChatConversation && validated === MISSING_PROPOSAL_CARD_REPLY &&
+          if (isChatConversation && !retriedAssistantJson && validated === MISSING_PROPOSAL_CARD_REPLY &&
               !retriedMissingProposal && !assistantRetryFailed && !imageLimitNotice && Date.now() < deadline) {
             const correction = {
               role: "developer" as const,
               content: "A resposta anterior afirmou ter uma proposta ou prévia pronta, mas a validação não encontrou um cartão válido nesta conversa. Corrija a resposta: reutilize apenas uma proposta válida desta conversa, ou use as ferramentas disponíveis para preparar a alteração solicitada, lendo os dados necessários. Não invente IDs, não repita propostas já criadas nem aplique mudanças sem aprovação. Se não for possível ou necessário criar uma proposta, responda diretamente sem afirmar que ela existe.",
             };
-            const retryContext = estimateInputTokens([...input, correction]) + attachments.length * 5000;
+            const retryContext = estimateInputTokens([...input, correction]) + attachments.length * 5000 + replyFormatTokens;
             if (retryContext * 2 + chatToolTokens <= LIMITS.runInput - inputTokens &&
                 maxOutput - outputTokens >= chatResponseTokens + 500) {
               retriedMissingProposal = true;
