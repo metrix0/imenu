@@ -54,6 +54,30 @@ test("sparse data preserves tabs and promotes a neighboring item with a photo", 
     expect(order?.itemIds).toEqual(["2","1","3","4","5"]);
 });
 
+const lunch = ["MARMITAS", "Combo com bebida", "🥤 BEBIDAS ", "Águas e sucos"].map(
+    (name, i) => ({ ...categories[i], name }),
+);
+
+test.each(["sales", "revenue"] as const)("drinks cannot displace meals under %s or personalized ranking", variant => {
+    const active = [lunch[0], lunch[2]];
+    const drinkOnly = [{ id: "4", sales: 1, revenue: 800 }];
+    for (const history of [drinkOnly, [], null]) {
+        const order = rankMenu(lunch, groups, [], history, variant, history === drinkOnly ? [] : ["4"]);
+        expect(applyMenuOrder(active, groups, order).categories).toEqual(active);
+    }
+});
+
+test("keeps visible drink slots while ranking within each group, respecting pins and drink-first menus", () => {
+    const order = rankMenu(lunch, groups, [], signals, "sales", ["3"]);
+    const visible = (menu: typeof lunch, ranking = order) =>
+        applyMenuOrder(menu, groups, ranking).categories.map(c => c.id);
+    expect(visible(lunch)).toEqual(["b", "a", "d", "c"]);
+    expect(visible(lunch, rankMenu(lunch, groups, ["c"], signals, "sales"))).toEqual(["a", "b", "c", "d"]);
+    expect(visible(lunch.slice(2))).toEqual(["d", "c"]);
+    const bar = [lunch[2], lunch[0], lunch[3]];
+    expect(visible(bar, rankMenu(bar, groups, [], signals, "revenue", ["1"]))).toEqual(["c", "a", "d"]);
+});
+
 const manual = { visitors: 400, buyers: 100, mean: 100, variance: 10000 };
 const better = { ...manual, mean: 130 };
 test("keeps a manual holdout and explores both policies after learning", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CollapsibleChevron, CollapsibleContent } from "@/components/ui/CollapsibleSection";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
 import {
@@ -19,7 +19,7 @@ import { usePanelModalCache } from "@/components/restaurant-owner/PanelModalProv
 import { crmRequest } from "@/lib/api/crm";
 import WhatsAppTestChat from "@/components/common/WhatsAppTestChat";
 import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/StoreWhatsappField";
-import Badge from "@/components/ui/Badge";
+import { DEFAULT_WHATSAPP_REPLIES, onlyWhatsAppMenuLink, readWhatsAppReplies, type WhatsAppReplies } from "@/lib/services/whatsappReplySettings";
 import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SettingsShortcut from "@/components/ui/SettingsShortcut";
@@ -35,11 +35,11 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
-import { Bot as LucideBot, Plus as LucidePlus, Crown as LucideCrown, MessageCircle as LucideMessageCircle, Trash2 as LucideTrash2 } from "lucide-react";
+import { Bot as LucideBot, Plus as LucidePlus, MessageCircle as LucideMessageCircle, Trash2 as LucideTrash2 } from "lucide-react";
 import { WhatsAppConnectionPanel, useWhatsAppConnectionUpdates, type RestaurantInfo, type WhatsAppConnection } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
 
 type TemplateField = {
-    key: WhatsAppTemplateKey;
+    key: Extract<WhatsAppTemplateKey, keyof WhatsAppReplies> | "status_notification";
     title: string;
     description: string;
     variables: string[];
@@ -86,7 +86,7 @@ const TEMPLATE_FIELDS: TemplateField[] = [
     {
         key: "menu_link",
         title: "Link do cardápio",
-        description: "Enviada quando o cliente pede o cardápio.",
+        description: "Resposta a quem pede o cardápio. As outras mensagens podem incluir o link.",
         variables: BASE_VARIABLES,
     },
     {
@@ -110,7 +110,7 @@ const TEMPLATE_FIELDS: TemplateField[] = [
     {
         key: "handoff",
         title: "Atendimento humano",
-        description: "Confirma que o robô parou e a equipe assumiu.",
+        description: "Encaminha a conversa à equipe quando o cliente pede um atendente.",
         variables: BASE_VARIABLES,
     },
     {
@@ -191,14 +191,13 @@ export default function RoboWhatsAppPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const plus = useRestaurantPlus(restaurantId);
     const [testOpen, setTestOpen] = useState(false);
-    const [messagesChanged, setMessagesChanged] = useState(false);
-    const [notificationTemplateChanged, setNotificationTemplateChanged] = useState(false);
     const editorRefs = useRef<Record<string, TemplateEditorHandle | null>>({});
     const [notificationSettings,setNotificationSettings]=useState<{enabled:boolean;aiEnabled:boolean;withoutRecentInteraction:boolean;readyEnabled:boolean;acceptedEnabled:boolean}|null>(null);
     const [phoneNotificationsDisabled, setPhoneNotificationsDisabled] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
     const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
     const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
+    const [replies, setReplies] = useState<WhatsAppReplies>(DEFAULT_WHATSAPP_REPLIES);
     const [templates, setTemplates] = useState<WhatsAppMessageTemplates | null>(null);
     const [variables, setVariables] = useState<TemplateVariable[]>([]);
     const [openTemplate, setOpenTemplate] = useState<WhatsAppTemplateKey | null>(null);
@@ -246,6 +245,17 @@ export default function RoboWhatsAppPage() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Erro ao salvar mensagens.");
     });
+    const replySave = useAutoSave<WhatsAppReplies>(restaurantId, async (value) => {
+        if (!restaurantId) throw new Error("Restaurante não encontrado.");
+        await crmRequest("/api/whatsapp/settings", restaurantId, {
+            method: "PATCH", body: JSON.stringify({ replies: value }),
+        });
+    });
+    const updateReply = (key: keyof WhatsAppReplies, checked: boolean) => {
+        const next = { ...replies, [key]: checked };
+        setReplies(next);
+        replySave.schedule(next);
+    };
     const phoneNotificationsSave = useAutoSave<boolean>(restaurantId, async (value) => {
         if (!restaurantId) throw new Error("Restaurante não encontrado.");
         const session = await getAuthenticatedSession();
@@ -266,8 +276,6 @@ export default function RoboWhatsAppPage() {
         setLoading(true);
         setTemplates(null);
         setPhoneNotificationsDisabled(null);
-        setMessagesChanged(false);
-        setNotificationTemplateChanged(false);
         const loadPage = async () => {
             const session = await getAuthenticatedSession();
             if (!active) return;
@@ -325,6 +333,7 @@ export default function RoboWhatsAppPage() {
                 setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true,withoutRecentInteraction:settingsData.orderNotificationsWithoutRecentInteraction===true,readyEnabled:settingsData.orderNotificationsReadyEnabled!==false,acceptedEnabled:settingsData.orderNotificationsAcceptedEnabled===true});
                 setPhoneNotificationsDisabled(settingsData.phoneNotificationsDisabled === true);
                 setTemplates(settingsData.templates);
+                setReplies(readWhatsAppReplies(settingsData.replies));
                 setVariables(settingsData.variables || []);
                 resetSave();
             } else {
@@ -349,8 +358,6 @@ export default function RoboWhatsAppPage() {
 
     const updateTemplate = (key: WhatsAppTemplateKey, value: string) => {
         if (!templates || templates[key] === value) return;
-        if (key === "status_notification") setNotificationTemplateChanged(true);
-        else setMessagesChanged(true);
         const next = { ...templates, [key]: value };
         setTemplates(next);
         scheduleSave(next);
@@ -358,69 +365,58 @@ export default function RoboWhatsAppPage() {
 
     const renderTemplate = (field: TemplateField) => {
         if (!templates) return null;
-        const isOpen = field.key === "status_notification" || openTemplate === field.key;
         const examples = field.key === "status_notification" ? NOTIFICATION_STATUS_EXAMPLES : field.key === "order_status_found" ? LOOKUP_STATUS_EXAMPLES : undefined;
         const fieldVariables = examples ? variables.map(variable => variable.key === "STATUS_DO_PEDIDO" ? { ...variable, value: examples[field.key === "order_status_found" ? 2 : 0], examples } : variable) : variables;
-        return (
-            <div key={field.key}>
-                {field.key !== "status_notification" && <button
+        const editor = (
+            <div className={field.key === "status_notification" ? "pt-4" : ""}>
+                <TemplateEditor
+                    ref={(editor) => {
+                        editorRefs.current[field.key] = editor;
+                    }}
+                    value={templates[field.key]}
+                    variables={fieldVariables}
+                    ariaLabel={`Mensagem: ${field.key === "status_notification" ? "Atualização automática do pedido" : field.title}`}
+                    onChange={(value) => updateTemplate(field.key, value)}
+                />
+                <button
                     type="button"
-                    onClick={() => {
-                        setOpenTemplate(isOpen ? null : field.key);
+                    onClick={() =>
+                        setOpenVariables(
+                            openVariables === field.key ? null : field.key
+                        )
+                    }
+                    className="mt-3 cursor-pointer rounded-md panel-control-radius border panel-control-border border-brand/20 px-3 py-2 text-sm panel-type-sm font-medium text-brand panel-accent transition-colors hover:bg-brand/5"
+                >
+                    <PanelIcon icon={LucidePlus} className="mr-2" />
+                    Adicionar variável
+                </button>
+                <VariablePicker
+                    allowedVariables={field.variables}
+                    variables={fieldVariables}
+                    open={openVariables === field.key}
+                    onSelect={(variable) => {
+                        editorRefs.current[field.key]?.insertVariable(variable);
                         setOpenVariables(null);
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-4 text-left"
-                    aria-expanded={isOpen}
-                    aria-controls={`template-${field.key}`}
-                >
-                    <span>
-                        <span className="block text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            {field.title}
-                        </span>
-                        {field.description && (
-                            <span className="mt-0.5 block text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                {field.description}
-                            </span>
-                        )}
-                    </span>
-                    <CollapsibleChevron expanded={isOpen} className="text-gray-400" />
-                </button>}
-
-                <CollapsibleContent id={`template-${field.key}`} expanded={isOpen}>
-                    <div className={field.key === "status_notification" ? "pt-4" : "border-t border-gray-100 panel-border-standard px-4 pb-5 pt-4"}>
-                        <TemplateEditor
-                            ref={(editor) => {
-                                editorRefs.current[field.key] = editor;
-                            }}
-                            value={templates[field.key]}
-                            variables={fieldVariables}
-                            ariaLabel={`Mensagem: ${field.key === "status_notification" ? "Atualização automática do pedido" : field.title}`}
-                            onChange={(value) => updateTemplate(field.key, value)}
-                        />
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setOpenVariables(
-                                    openVariables === field.key ? null : field.key
-                                )
-                            }
-                            className="mt-3 cursor-pointer rounded-md panel-control-radius border panel-control-border border-brand/20 px-3 py-2 text-sm panel-type-sm font-medium text-brand panel-accent transition-colors hover:bg-brand/5"
-                        >
-                            <PanelIcon icon={LucidePlus} className="mr-2" />
-                            Adicionar variável
-                        </button>
-                        <VariablePicker
-                            allowedVariables={field.variables}
-                            variables={fieldVariables}
-                            open={openVariables === field.key}
-                            onSelect={(variable) => {
-                                editorRefs.current[field.key]?.insertVariable(variable);
-                                setOpenVariables(null);
-                            }}
-                        />
-                    </div>
-                </CollapsibleContent>
+                />
             </div>
+        );
+        const key = field.key;
+        if (key === "status_notification") return <div key={key}>{editor}</div>;
+        return (
+            <ConfigurationCard key={key} embedded compact className="px-4 py-3"
+                title={field.title} description={field.description}
+                checked={replies[key]} onChange={value => updateReply(key, value)}
+                collapse={{
+                    open: openTemplate === key,
+                    onOpenChange: open => {
+                        setOpenTemplate(open ? key : null);
+                        setOpenVariables(null);
+                    },
+                }}
+            >
+                {editor}
+            </ConfigurationCard>
         );
     };
 
@@ -434,8 +430,10 @@ export default function RoboWhatsAppPage() {
         <div className="mx-auto max-w-4xl px-4 pb-24 pt-8 sm:px-6">
             <PageSaveHeader className="mb-6" title="Robô WhatsApp"
                 description="Conecte o número e personalize as respostas automáticas."
-                actions={<Button variant="secondary" disabled={!restaurantId} leftIcon={<PanelIcon icon={LucideBot} />} onClick={() => setTestOpen(true)}>Testar meu robô</Button>} />
+                actions={<Button variant="secondary" disabled={!restaurantId || replySave.status === "saving" || saveStatus === "saving"} leftIcon={<PanelIcon icon={LucideBot} />} onClick={() => setTestOpen(true)}>Testar meu robô</Button>} />
             <SaveStatus status={phoneNotificationsSave.status} />
+            <SaveStatus status={replySave.status} />
+            <SaveStatus status={saveStatus} />
 
             <div className="space-y-6">
                 <section aria-label="WhatsApp do restaurante" className="@container min-w-0">
@@ -459,6 +457,7 @@ export default function RoboWhatsAppPage() {
                         restaurantId={restaurantId}
                         plus={plus}
                         initialEnabled={notificationSettings.aiEnabled}
+                        onEnabledChange={aiEnabled => setNotificationSettings(current => current && { ...current, aiEnabled })}
                         feature="ai"
                     />
                 )}
@@ -472,7 +471,6 @@ export default function RoboWhatsAppPage() {
                         initialWithoutRecentInteraction={notificationSettings.withoutRecentInteraction}
                         initialReadyEnabled={notificationSettings.readyEnabled}
                         initialAcceptedEnabled={notificationSettings.acceptedEnabled}
-                        templateSaveStatus={notificationTemplateChanged ? saveStatus : "idle"}
                     >
                         {templates && TEMPLATE_FIELDS.filter((field) => field.key === "status_notification").map((field) =>
                             renderTemplate({ ...field, title: "Personalizar mensagem", description: "" })
@@ -486,15 +484,37 @@ export default function RoboWhatsAppPage() {
                             <div className="min-w-0 flex-1">
                                 <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Personalizar mensagens</h2>
                                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                    Se você possui a opção Robô WhatsApp com IA ativada{" "}<Badge variant="orange" icon={LucideCrown}>iMenu Plus</Badge>, não se preocupe em definir as mensagens automáticas. O robô será capaz de criá-las com IA.
+                                    Estas respostas valem quando a IA está desligada. As notificações de pedidos são configuradas separadamente.
                                 </p>
                             </div>
-                            {messagesChanged && <SaveStatus status={saveStatus} className="ml-auto" />}
                         </div>
                         {saveError ? <p role="alert" className="px-5 pb-4 text-sm panel-type-sm text-red-600 sm:px-7">{saveError}</p> : null}
-                        <div id="message-templates" className="divide-y divide-gray-200 border-t border-gray-200 panel-border-standard px-1 sm:px-3">
-                            {TEMPLATE_FIELDS.filter((field) => field.key !== "status_notification").map(renderTemplate)}
-                        </div>
+                        {replySave.error && <p role="alert" className="px-5 pb-4 text-sm panel-type-sm text-red-600 sm:px-7">{replySave.error}</p>}
+                        <ConfigurationCard embedded compact className="border-t panel-border-standard px-5 py-4 sm:px-7"
+                            title="Enviar só o link do cardápio"
+                            description="Envia o link no início da conversa ou quando o cliente pede o cardápio, sem outras respostas do robô."
+                            checked={onlyWhatsAppMenuLink(replies)}
+                            onChange={checked => {
+                                if (!checked && onlyWhatsAppMenuLink({ ...replies, linkOnly: false })) {
+                                    setReplies(DEFAULT_WHATSAPP_REPLIES);
+                                    replySave.schedule(DEFAULT_WHATSAPP_REPLIES);
+                                } else updateReply("linkOnly", checked);
+                            }}
+                        />
+                        <CollapsibleContent id="message-templates" expanded={!onlyWhatsAppMenuLink(replies)}>
+                            <div className="divide-y divide-gray-200 border-t border-gray-200 panel-border-standard px-1 sm:px-3">
+                                <ConfigurationCard embedded compact className="py-3 pl-4 pr-[60px]"
+                                    title="Menu de opções" description="Mostra as opções ativas no início da conversa e quando o cliente digita “menu”."
+                                    checked={replies.options} onChange={value => updateReply("options", value)} />
+                                {TEMPLATE_FIELDS.filter((field) => field.key !== "status_notification").map(renderTemplate)}
+                                <ConfigurationCard embedded compact className="py-3 pl-4 pr-[60px]"
+                                    title="Mensagem não reconhecida" description="Mostra o menu de opções novamente quando o robô não entende a mensagem."
+                                    disabled={!replies.options} checked={replies.options && replies.fallback} onChange={value => updateReply("fallback", value)} />
+                                <ConfigurationCard embedded compact className="py-3 pl-4 pr-[60px]"
+                                    title="Áudios e arquivos" description="Avisa quando o robô não consegue analisar a mídia recebida."
+                                    checked={replies.unsupported_media} onChange={value => updateReply("unsupported_media", value)} />
+                            </div>
+                        </CollapsibleContent>
                     </Card>
                 )}
 
@@ -522,7 +542,7 @@ export default function RoboWhatsAppPage() {
                     <h2 className="pr-12 text-xl font-semibold">Testar meu robô</h2>
                     {testOpen && restaurantId && <WhatsAppTestChat key={restaurantId} name={restaurant?.name || "Meu restaurante"}
                         logoUrl={restaurant?.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.logo_url).data.publicUrl : null}
-                        initialAiEnabled={true} sendMessage={async input => {
+                        initialAiEnabled={Boolean(plus && notificationSettings?.aiEnabled)} sendMessage={async input => {
                             const session = await getAuthenticatedSession();
                             if (!session) throw new Error("Sua sessão expirou. Entre novamente.");
                             const response = await fetch(`/api/whatsapp/demo?restaurantId=${encodeURIComponent(restaurantId)}`, {

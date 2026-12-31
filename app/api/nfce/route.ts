@@ -48,10 +48,27 @@ function failure(error: unknown) {
     return NextResponse.json({ error: "Não foi possível concluir a operação fiscal." }, { status: 500, headers });
 }
 
+function itemId(params: URLSearchParams) {
+    const id = (params.get("item") ?? "").toLowerCase();
+    if (!uuid.test(id)) throw new FiscalError("Item inválido.", 400);
+    return id;
+}
+
 export async function GET(request: Request) {
     try {
         const { params, restaurant, plus, env } = await owner(request);
         const action = params.get("action") ?? "list";
+        if (action === "item-tax") {
+            if (!plus) throw new FiscalError("Disponível com iMenu Plus.", 403);
+            if (!env) throw new FiscalError("A configuração fiscal está indisponível neste ambiente.", 503);
+            const result = await query(`
+                SELECT f.data->'defaultTax' AS "defaultTax", f.data->'itemTaxes'->(i.id::text) AS tax
+                FROM public.items i
+                LEFT JOIN public.nfce_issuers f ON f.restaurant_id=i.restaurant_id AND f.environment=$2
+                WHERE i.restaurant_id=$1 AND i.id=$3`, [restaurant, env, itemId(params)]);
+            if (!result.rowCount) throw new FiscalError("Item não encontrado.", 404);
+            return NextResponse.json({ defaultTax: draftTax(result.rows[0].defaultTax), tax: result.rows[0].tax }, { headers });
+        }
         if (!env) {
             if (action === "settings") {
                 if (!plus) throw new FiscalError("Disponível com iMenu Plus.", 403);
@@ -206,10 +223,11 @@ function draftTax(value: Record<string, unknown> | null | undefined): FiscalTax 
         origin: digits(value?.origin), cest: digits(value?.cest) };
 }
 
-function tax(value: Record<string, unknown>): FiscalTax {
+function tax(value: Record<string, unknown>, allowMissing = false): FiscalTax {
     const result = draftTax(value);
-    if (!/^\d{8}$/.test(result.ncm) || !/^5\d{3}$/.test(result.cfop) || !["102", "103", "300", "400"].includes(result.csosn)
-        || !/^[0-8]$/.test(result.origin) || (result.cest && !/^\d{7}$/.test(result.cest))) throw new FiscalError("Revise NCM, CFOP, CSOSN, origem e CEST.");
+    const invalid = (code: string, pattern: RegExp) => (!allowMissing || code !== "") && !pattern.test(code);
+    if (invalid(result.ncm, /^\d{8}$/) || invalid(result.cfop, /^5\d{3}$/) || invalid(result.csosn, /^(102|103|300|400)$/)
+        || invalid(result.origin, /^[0-8]$/) || (result.cest && !/^\d{7}$/.test(result.cest))) throw new FiscalError("Revise NCM, CFOP, CSOSN, origem e CEST.");
     return result;
 }
 
@@ -238,6 +256,35 @@ export async function POST(request: Request) {
             return NextResponse.json({ ok: true }, { headers });
         }
         if (!env || !plus) throw new FiscalError("Emissão de notas fiscais indisponível.", 403);
+        if (action === "item-tax") {
+            const id = itemId(params);
+            const raw = await request.json();
+            if (!raw || (raw.tax !== null && (typeof raw.tax !== "object" || Array.isArray(raw.tax)))) {
+                throw new FiscalError("Configuração fiscal inválida.");
+            }
+            const value = raw.tax === null ? null : tax(raw.tax, true);
+            // A draft may omit codes before NFC-e setup. Never save an incomplete
+            // override over a live issuer, or change its certificate or numbering.
+            if (value && !Object.values(value).some(Boolean)) throw new FiscalError("Informe os códigos ou use o padrão da loja.");
+            const complete = !value || Boolean(value.ncm && value.cfop && value.csosn && value.origin);
+            const saved = await query(`
+                INSERT INTO public.nfce_issuers (restaurant_id, environment, data)
+                SELECT i.restaurant_id, $2, jsonb_build_object('series',1,'defaultTax',$5::jsonb,
+                    'itemTaxes',CASE WHEN $4::jsonb IS NULL THEN '{}'::jsonb ELSE jsonb_build_object(i.id::text,$4::jsonb) END)
+                FROM public.items i WHERE i.restaurant_id=$1 AND i.id=$3::uuid
+                ON CONFLICT (restaurant_id,environment) DO UPDATE SET data=jsonb_set(nfce_issuers.data, '{itemTaxes}',
+                    CASE WHEN $4::jsonb IS NULL THEN COALESCE(nfce_issuers.data->'itemTaxes','{}'::jsonb) - $3::uuid::text
+                    ELSE COALESCE(nfce_issuers.data->'itemTaxes','{}'::jsonb) || (excluded.data->'itemTaxes') END)
+                WHERE ($6::boolean OR NOT nfce_issuers.enabled)
+                    AND ($4::jsonb IS NULL OR (nfce_issuers.data->'itemTaxes') ? $3::uuid::text
+                        OR (SELECT count(*) FROM jsonb_object_keys(nfce_issuers.data->'itemTaxes')) < 1000)
+                RETURNING restaurant_id`,
+            [restaurant, env, id, value && JSON.stringify(value), JSON.stringify(draftTax(null)), complete]);
+            if (!saved.rowCount) throw new FiscalError(complete
+                ? "Verifique o item e o limite de 1.000 tributações personalizadas."
+                : "Para a NFC-e ativa, preencha NCM, CFOP, CSOSN e origem.");
+            return NextResponse.json({ ok: true }, { headers });
+        }
         if (action === "settings") {
             const form = await request.formData();
             const raw = JSON.parse(String(form.get("settings") ?? "{}"));
@@ -286,12 +333,13 @@ export async function POST(request: Request) {
                     certificate=COALESCE(excluded.certificate,nfce_issuers.certificate),
                     next_number=GREATEST(excluded.next_number,nfce_issuers.next_number),
                     enabled=$6 AND $7 AND COALESCE(excluded.certificate,nfce_issuers.certificate) IS NOT NULL
-                WHERE (nfce_issuers.data->>'cnpj'=excluded.data->>'cnpj' AND nfce_issuers.data->>'series'=excluded.data->>'series')
-                    OR NOT EXISTS (SELECT 1 FROM public.nfce_documents d WHERE d.restaurant_id=$1 AND d.environment=$2 AND d.access_key IS NOT NULL)
+                WHERE ($8::jsonb IS NULL OR COALESCE(nfce_issuers.data->'itemTaxes','{}'::jsonb)=$8::jsonb)
+                    AND ((nfce_issuers.data->>'cnpj'=excluded.data->>'cnpj' AND nfce_issuers.data->>'series'=excluded.data->>'series')
+                    OR NOT EXISTS (SELECT 1 FROM public.nfce_documents d WHERE d.restaurant_id=$1 AND d.environment=$2 AND d.access_key IS NOT NULL))
                 RETURNING enabled,certificate IS NOT NULL AS has_certificate,next_number`,
-            [restaurant, env, JSON.stringify(config), encrypted, next, raw.enabled === true, complete]);
-            if (!saved.rowCount) throw new FiscalError("CNPJ e série já estão vinculados a notas deste restaurante.");
-            return NextResponse.json({ ...saved.rows[0], ok: true }, { headers });
+            [restaurant, env, JSON.stringify(config), encrypted, next, raw.enabled === true, complete, form.get("originalItemTaxes")]);
+            if (!saved.rowCount) throw new FiscalError("Confira o CNPJ e a série das notas emitidas. Se a tributação dos itens mudou, recarregue a página.", 409);
+            return NextResponse.json({ ...saved.rows[0], ok: true, itemTaxes: config.itemTaxes }, { headers });
         }
         const raw = await request.json();
         const order = text(raw.order, 36);

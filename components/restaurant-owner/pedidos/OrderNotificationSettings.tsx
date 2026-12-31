@@ -15,7 +15,7 @@ import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { supabase } from "@/lib/database/supabaseClient";
 
-export default function OrderNotificationSettings({ restaurantId, plus, initialEnabled, initialWithoutRecentInteraction = false, initialReadyEnabled = true, initialAcceptedEnabled = false, children, templateSaveStatus = "idle", feature = "orderNotifications" }: { restaurantId: string; plus: boolean; initialEnabled: boolean; initialWithoutRecentInteraction?: boolean; initialReadyEnabled?: boolean; initialAcceptedEnabled?: boolean; children?: ReactNode; templateSaveStatus?: SaveState; feature?: "orderNotifications" | "ai" }) {
+export default function OrderNotificationSettings({ restaurantId, plus, initialEnabled, onEnabledChange, initialWithoutRecentInteraction = false, initialReadyEnabled = true, initialAcceptedEnabled = false, children, templateSaveStatus = "idle", feature = "orderNotifications" }: { restaurantId: string; plus: boolean; initialEnabled: boolean; onEnabledChange?: (value: boolean) => void; initialWithoutRecentInteraction?: boolean; initialReadyEnabled?: boolean; initialAcceptedEnabled?: boolean; children?: ReactNode; templateSaveStatus?: SaveState; feature?: "orderNotifications" | "ai" }) {
     const ai = feature === "ai";
     const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Notificar cliente sobre pedidos no WhatsApp";
     const [enabled, setEnabled] = useState(initialEnabled);
@@ -51,6 +51,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
         }
         const next = !enabled;
         setEnabled(next);
+        onEnabledChange?.(next);
         setDetailsOpen(next);
         save.schedule(next);
     };

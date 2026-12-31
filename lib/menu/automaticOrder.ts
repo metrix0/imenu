@@ -77,6 +77,14 @@ export function rankMenu(categories: Category[], groups: ItemsByCategory, pinned
     return { pinned, categoryIds, itemIds };
 }
 
+// Match the section heading, not a meal that happens to include a drink.
+export function isDrinkSection({ name }: Pick<Category, "name">) {
+    const heading = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/^[^a-z]+/, "");
+    return /^(?:(?:outras? )?bebidas?|refris?|refrigerantes?|sucos?|aguas?|energeticos?|milk[ -]?shakes?)\b/.test(heading)
+        || /^(?:cervejas?|chopps?|vinhos?|(?:soft )?drinks?|destilados?|cachacas?|licor(?:es)?|gins?|growlers?)\b/.test(heading)
+        || /^(?:chas?|cafes?)\b(?! da (?:manha|tarde)\b)/.test(heading);
+}
+
 // Fill only unpinned slots after the channel and schedule filters have run.
 export function applyMenuOrder(categories: Category[], itemsByCategory: ItemsByCategory, order?: MenuOrder | null) {
     if (!order) return { categories, itemsByCategory };
@@ -84,10 +92,19 @@ export function applyMenuOrder(categories: Category[], itemsByCategory: ItemsByC
     const ranks = new Map(order.categoryIds.map((id, i) => [id, i]));
     const products = new Map(order.itemIds.map((id, i) => [id, i]));
     const movable = categories.filter(c => !pinned.has(c.id)).sort((a, b) => ranks.get(a.id)! - ranks.get(b.id)!);
-    let index = 0;
+    // Sales and repeat purchases can favor a drink even when every main is new.
+    // Respect the owner's beverage slots, including a drinks-first or bar menu.
+    const drinks = movable.filter(isDrinkSection);
+    const drinkIds = new Set(drinks.map(c => c.id));
+    const other = movable.filter(c => !drinkIds.has(c.id));
+    let drinkIndex = 0, otherIndex = 0;
+    const ordered = categories.map(c => {
+        if (pinned.has(c.id)) return c;
+        return drinkIds.has(c.id) ? drinks[drinkIndex++] : other[otherIndex++];
+    });
     const groups = { ...itemsByCategory };
     for (const c of categories) {
         groups[c.id] = [...groups[c.id]].sort((a, b) => products.get(a.id)! - products.get(b.id)!);
     }
-    return { categories: categories.map(c => pinned.has(c.id) ? c : movable[index++]), itemsByCategory: groups };
+    return { categories: ordered, itemsByCategory: groups };
 }

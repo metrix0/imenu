@@ -4,6 +4,7 @@ import { getWhatsAppAiReply } from "@/lib/services/whatsappAi";
 import { getCrmReply } from "@/lib/services/crmAutomations";
 import { sendWahaText, sendWahaList, sendWahaPoll, findWahaSentTextSince, startWahaTyping, stopWahaTyping, resolveWahaChatPhone, WahaPollVotesUnavailableError } from "@/lib/services/wahaClient";
 import { buildDeliveryDetails, DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getRestaurantTemplateData, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
+import { DEFAULT_WHATSAPP_REPLIES } from "./whatsappReplySettings";
 import { sendOwnerPush } from "@/lib/push/server";
 import { recordAiRequestFailure } from "@/lib/dev/health";
 import { isAutomaticOwnerMessage, isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
@@ -37,12 +38,14 @@ jest.mock("@/lib/services/whatsappMessageTemplates", () => {
 });
 const input = { restaurantId: "restaurant", sessionName: "session", chatId: "chat", messageId: "message", body: "Qual sabor você recomenda?", hasMedia: false };
 let welcome: boolean, mode: string, aiEnabled: boolean, latest: string;
+let replies = { ...DEFAULT_WHATSAPP_REPLIES };
 beforeEach(() => {
     jest.clearAllMocks();
     welcome = false; mode = "bot"; aiEnabled = true; latest = "message";
+    replies = { ...DEFAULT_WHATSAPP_REPLIES };
     (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
     (getWhatsAppBotSettings as jest.Mock).mockImplementation(async () => ({
-        templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, aiEnabled,
+        templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, aiEnabled, replies,
     }));
     (withAdvisoryLock as jest.Mock).mockImplementation((_: string, fn: () => unknown) => fn());
     (withTransaction as jest.Mock).mockImplementation((fn: (client: unknown) => unknown) => fn({ query }));
@@ -516,4 +519,91 @@ test("blocks an official number known by the inbox even before resolving its LID
     expect(resolveWahaChatPhone).not.toHaveBeenCalled();
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
     expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+describe("non-AI automatic replies", () => {
+    const link = "https://example.com/loja";
+    const comanda = "Comanda iMenu\nCódigo iMenu: abba1234-0123-4abc-9abc-123456789abc";
+    beforeEach(() => { aiEnabled = false; });
+
+    test.each([true, false])("sends just the URL on opening and explicit requests (shortcut=%s)", async shortcut => {
+        if (shortcut) replies.linkOnly = true;
+        else Object.assign(replies, {
+            welcome: false, menu_link: false, delivery: false, payment: false, order_status_found: false,
+            handoff: false, order_tracking: false, unsupported_media: false, options: false,
+        });
+        welcome = true;
+        await processIncomingWhatsAppMessage({ ...input, body: "Oi" });
+        welcome = false;
+        for (const body of ["Obrigado pelo link", "pagamento", comanda, "menu", "Pode me mandar o cardápio?"]) {
+            await processIncomingWhatsAppMessage({ ...input, messageId: body, body });
+        }
+        expect(jest.mocked(sendWahaText).mock.calls.map(call => call[2])).toEqual([link, link, link]);
+        expect(sendWahaList).not.toHaveBeenCalled();
+        expect(sendWahaPoll).not.toHaveBeenCalled();
+        expect(getCrmReply).not.toHaveBeenCalled();
+        expect(startWahaTyping).toHaveBeenCalledTimes(3);
+    });
+
+    test("keeps opt-outs operational without adding a menu in link-only mode", async () => {
+        replies.linkOnly = true;
+        (getCrmReply as jest.Mock).mockResolvedValue({ text: "Cancelado", rows: [{ rowId: "menu_link" }] });
+        await processIncomingWhatsAppMessage({ ...input, body: "SAIR" });
+        expect(getCrmReply).toHaveBeenCalled();
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Cancelado");
+        expect(sendWahaList).not.toHaveBeenCalled();
+    });
+
+    test("drops disabled choices in both the list and the numbered text fallback", async () => {
+        replies.order_status_found = false;
+        replies.handoff = false;
+        replies.welcome = false;
+        welcome = true;
+        jest.mocked(sendWahaList).mockRejectedValueOnce(Object.assign(new Error(), { providerCode: 473 }));
+        jest.mocked(sendWahaPoll).mockRejectedValueOnce(new WahaPollVotesUnavailableError());
+        await processIncomingWhatsAppMessage({ ...input, body: "Oi" });
+        expect(jest.mocked(sendWahaList).mock.calls[0][2].map(row => row.rowId)).toEqual(["menu_link", "delivery", "payment"]);
+        expect(jest.mocked(sendWahaText).mock.calls[0][2]).toBe("1. Ver o cardápio\n2. Entrega e retirada\n3. Formas de pagamento\n\n" + link);
+        welcome = false;
+        await processIncomingWhatsAppMessage({ ...input, messageId: "selection", body: "2" });
+        expect(sendWahaText).toHaveBeenLastCalledWith("session", "chat", expect.stringContaining("Entrega e retirada"));
+    });
+
+    test("sends a standalone greeting and no list when options are off", async () => {
+        replies.options = false;
+        replies.payment = false;
+        welcome = true;
+        await processIncomingWhatsAppMessage({ ...input, body: "Oi" });
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining("Peça online"));
+        expect(jest.mocked(sendWahaText).mock.calls[0][2]).not.toContain("escolha uma opção");
+        welcome = false;
+        for (const body of ["payment", "4", "Obrigado"]) await processIncomingWhatsAppMessage({ ...input, body });
+        expect(sendWahaText).toHaveBeenCalledTimes(1);
+        expect(sendWahaList).not.toHaveBeenCalled();
+    });
+
+    test("suppresses disabled fallback, media and order tracking independently", async () => {
+        replies.fallback = replies.unsupported_media = replies.order_tracking = false;
+        await processIncomingWhatsAppMessage(input);
+        await processIncomingWhatsAppMessage({ ...input, hasMedia: true, body: "" });
+        await processIncomingWhatsAppMessage({ ...input, body: comanda });
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(sendWahaList).not.toHaveBeenCalled();
+        await processIncomingWhatsAppMessage({ ...input, body: "menu" });
+        expect(sendWahaList).toHaveBeenCalledTimes(1);
+        replies.order_tracking = true;
+        await processIncomingWhatsAppMessage({ ...input, body: comanda });
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining(link + "/abba1234-"));
+    });
+
+    test("uses saved preferences in the test chat and leaves AI replies unchanged", async () => {
+        replies.linkOnly = true;
+        const state: WhatsAppDemoState = { history: [], order: { draft: null }, handedOff: false };
+        expect((await simulateWhatsAppBotMessage("restaurant", "Olá", false, state)).messages).toEqual([{ text: link }]);
+        expect((await simulateWhatsAppBotMessage("restaurant", "Obrigado", false, state)).messages).toEqual([]);
+        aiEnabled = true;
+        (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Temos pizza!" });
+        await processIncomingWhatsAppMessage(input);
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Temos pizza!");
+    });
 });

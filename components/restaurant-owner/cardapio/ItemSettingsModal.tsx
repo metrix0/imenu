@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import ListLoader from "@/components/ui/ListLoader";
+import TextButton from "@/components/ui/TextButton";
 import SettingsToggle from "@/components/ui/SettingsToggle";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
@@ -12,6 +16,9 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
+import FiscalTaxFields from "@/components/restaurant-owner/configuracoes/FiscalTaxFields";
+import { nfceRequest } from "@/components/restaurant-owner/pedidos/NfceHistory";
+import type { FiscalTax } from "@/lib/nfce/sefaz";
 import type { MenuItemSettingsUpdate, MenuItemType } from "./MenuItemRow";
 import ItemMediaSettings from "./ItemMediaSettings";
 import AvailabilityScheduleEditor, { useAvailabilityScheduleEditor } from "./AvailabilityScheduleEditor";
@@ -23,6 +30,8 @@ type Availability = {
     available_for_salao: boolean;
     availability_schedule: CategorySchedule;
 };
+
+const emptyTax: FiscalTax = { ncm: "", cfop: "", csosn: "", origin: "", cest: "" };
 
 export default function ItemSettingsModal({ item, restaurantId, open, onClose, onUpdated, onOpenComplements, onDuplicate }: {
     item: MenuItemType;
@@ -42,10 +51,35 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
     });
     const [mediaBusy, setMediaBusy] = useState(false);
     const plusActive = useRestaurantPlus(restaurantId);
+    const [plusFeature, setPlusFeature] = useState<"nfce" | "menu_media">("menu_media");
     const [plusSalesOpen, setPlusSalesOpen] = useState(false);
     const plusSalesPresent = useModalExitSnapshot(plusSalesOpen, plusSalesOpen);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState("");
+    const [taxOpen, setTaxOpen] = useState(false);
+    const [taxData, setTaxData] = useState<{ defaultTax: FiscalTax; tax: FiscalTax | null } | null>(null);
+    const [taxError, setTaxError] = useState("");
+    const tax = taxData?.tax ?? taxData?.defaultTax ?? emptyTax;
+    useEffect(() => {
+        if (!taxOpen || !plusActive || taxData) return;
+        const controller = new AbortController();
+        setTaxError("");
+        void nfceRequest(restaurantId, { action: "item-tax", item: item.id }, { signal: controller.signal })
+            .then(response => response.json())
+            .then(data => { if (!controller.signal.aborted) setTaxData(data); })
+            .catch(error => { if (!controller.signal.aborted) setTaxError(error.message); });
+        return () => controller.abort();
+    }, [taxOpen, plusActive, restaurantId, item.id, taxData]);
+    const saveTax = useAutoSave<FiscalTax | null>(`${restaurantId}:${item.id}`, async tax => {
+        await nfceRequest(restaurantId, { action: "item-tax", item: item.id }, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tax }),
+        });
+    });
+    const updateTax = (tax: FiscalTax | null) => {
+        if (!taxData || !plusActive) return;
+        setTaxData({ ...taxData, tax });
+        saveTax.schedule(tax);
+    };
     const save = useAutoSave<Availability>(`${restaurantId}:${item.id}`, async value => {
         const { data, error } = await supabase.from("items").update(value)
             .eq("id", item.id).eq("restaurant_id", restaurantId)
@@ -79,10 +113,11 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
         }
     };
 
-    const isBusy = mediaBusy || save.status === "saving";
+    const isBusy = mediaBusy || save.status === "saving" || saveTax.status === "saving";
 
     return <>
         <SaveStatus status={scheduleEditor.scheduleError && save.status !== "saving" ? "error" : save.status} />
+        <SaveStatus status={saveTax.status} />
         <Modal height={680} open={open} onClose={() => { if (!isBusy && !plusSalesOpen) onClose(); }} className="!overflow-hidden" bodyClassName="flex min-h-0 flex-col !overflow-hidden" showCloseButton>
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6 [scrollbar-gutter:stable]">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pr-10">
@@ -95,7 +130,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     <Button variant="secondary" disabled={isBusy || plusSalesOpen} onClick={() => { onClose(); onDuplicate(); }} leftIcon={<PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />}>Duplicar item</Button>
                 </div>}
                 <ItemMediaSettings item={item} restaurantId={restaurantId} onUpdated={onUpdated} onBusyChange={setMediaBusy}
-                    plusActive={plusActive} onOpenPlus={() => setPlusSalesOpen(true)} />
+                    plusActive={plusActive} onOpenPlus={() => { setPlusFeature("menu_media"); setPlusSalesOpen(true); }} />
                 <section className="space-y-2">
                     <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Disponibilidade</h3>
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -107,6 +142,29 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="do item" />
                 </section>
                 {save.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{save.error}</p>}
+                <CollapsibleSection title="Códigos fiscais" inlineChevron compactHeader chevronSize="md"
+                    titleBadge={plusActive === false ? <Badge variant="orange">iMenu Plus</Badge> : undefined}
+                    open={taxOpen && plusActive === true}
+                    onOpenChange={expanded => {
+                        if (plusActive === false) {
+                            setPlusFeature("nfce");
+                            setPlusSalesOpen(true);
+                        } else setTaxOpen(expanded);
+                    }}>
+                    {taxError ? <p role="alert" className="text-sm panel-type-sm text-red-600">{taxError}</p>
+                        : <div className="relative" aria-busy={!taxData}>
+                            {!taxData && <div className="absolute inset-0"><ListLoader lines={5} /></div>}
+                            <fieldset disabled={!taxData || !plusActive} className="min-w-0 space-y-3 disabled:invisible">
+                                <FiscalTaxFields includeCest tax={tax}
+                                    setTax={(field, value) => updateTax({ ...tax, [field]: value })} />
+                                <TextButton disabled={!taxData?.tax} onClick={() => updateTax(null)}
+                                    className="text-sm panel-type-sm enabled:text-brand disabled:opacity-100">
+                                    {taxData?.tax ? "Restaurar padrão da loja" : "Padrão da loja"}
+                                </TextButton>
+                            </fieldset>
+                        </div>}
+                </CollapsibleSection>
+                {saveTax.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{saveTax.error}</p>}
                 <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Quer adicionar opções ao produto?{" "}
                     <button type="button" disabled={isBusy} onClick={() => { onClose(); onOpenComplements?.(); }} className="cursor-pointer font-medium text-brand panel-accent hover:underline disabled:opacity-50">Acesse Complementos.</button>
@@ -118,7 +176,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap" leftIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />}>
                         {copied ? "Link copiado" : <span>Copiar link<span className="max-[375px]:hidden"> do item</span></span>}
                     </Button>
-                    <Button onClick={onClose} disabled={isBusy || plusSalesOpen}>Concluir</Button>
+                    <Button onClick={onClose} disabled={isBusy || plusSalesOpen || !!saveTax.error}>Concluir</Button>
                 </div>
             </div>
         </Modal>
@@ -126,8 +184,9 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
             open={plusSalesOpen}
             onClose={() => setPlusSalesOpen(false)}
             restaurantId={restaurantId}
-            contextFeature="menu_media"
-            contextMessage="Com o iMenu Plus, você pode adicionar mais de uma foto e um vídeo aos itens do cardápio."
+            contextFeature={plusFeature}
+            contextMessage={plusFeature === "nfce" ? "Com o iMenu Plus, configure os códigos fiscais de cada item e exporte os dados em Excel."
+                : "Com o iMenu Plus, você pode adicionar mais de uma foto e um vídeo aos itens do cardápio."}
             onPaid={async () => {
                 setPlusSalesOpen(false);
                 await useSalesStore.getState().refreshPlus(restaurantId);

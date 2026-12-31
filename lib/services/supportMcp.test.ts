@@ -1,4 +1,6 @@
 import { query } from "@/lib/database/sql";
+import { retrieveSupportKnowledge } from "./supportKnowledgeContext";
+import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { executeSupportMcpTool, searchSupportKnowledge, SUPPORT_MCP_TOOLS, SUPPORT_MENU_LINK_TOOL } from "./supportMcp";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -34,6 +36,52 @@ describe("support knowledge search", () => {
 
     it("does not inject Plus details into unrelated support topics", async () => {
         await expect(searchSupportKnowledge("Preciso configurar complementos", 5)).resolves.toEqual([]);
+    });
+
+    it.each(["Me fale do plano", "O que tem na versão paga?", "Quanto tempo dura o Plus?"])(
+        "provides the current catalog without an unsolicited price for %s", async question => {
+            const [product] = await searchSupportKnowledge(question);
+            expect(product.id).toBe("product:imenu-plus");
+            expect(product.content).toContain("Robô WhatsApp com IA");
+            expect(product.content).not.toContain(IA_PLUS_PRICE_LABEL);
+        },
+    );
+
+    it.each(["Qual o valor dos planos?", "Quanto custa o Robô WhatsApp com IA?", "Quais os preços do iMenuPlus?"])(
+        "provides the catalog price for %s", async question => {
+            const [product] = await searchSupportKnowledge(question);
+            expect(product.content).toContain(IA_PLUS_PRICE_LABEL);
+        },
+    );
+
+    it.each(["Quanto?", "E o valor?", "Qual é a mensalidade?", "Eu pago por isso?"])(
+        "connects %s to the plan identified in the preceding reply", async question => {
+            const { automaticKnowledge } = await retrieveSupportKnowledge([
+                { direction: "inbound", body: "Onde fica?" },
+                { direction: "outbound", body: "O Robô WhatsApp com IA exige iMenu Plus ativo." },
+                { direction: "inbound", body: question },
+            ]);
+            expect(automaticKnowledge[0].id).toBe("product:imenu-plus");
+            expect(automaticKnowledge[0].content.includes(IA_PLUS_PRICE_LABEL)).toBe(question !== "Eu pago por isso?");
+        },
+    );
+
+    it.each(["A taxa do Pix Online é quanto?", "Qual o valor do pedido mínimo?", "Alterar o plano da Vivo", "O plano gratuito tem limite?"])(
+        "does not upsell or treat %s as a plan price follow-up", async question => {
+            const { automaticKnowledge } = await retrieveSupportKnowledge([
+                { direction: "outbound", body: "Consulte o iMenu Plus em Planos." },
+                { direction: "inbound", body: question },
+            ]);
+            expect(automaticKnowledge).toEqual([]);
+        },
+    );
+
+    it("does not resolve an ambiguous price against a passing Plus mention", async () => {
+        const { automaticKnowledge } = await retrieveSupportKnowledge([
+            { direction: "outbound", body: "A taxa do Pix Online independe do iMenu Plus." },
+            { direction: "inbound", body: "Quanto?" },
+        ]);
+        expect(automaticKnowledge).toEqual([]);
     });
 
     it.each(["Oi", "Ok", "Sim", "?"])(
@@ -277,4 +325,83 @@ describe("related restaurant data for support", () => {
             .rejects.toThrow("Data source is not available");
         expect(mockedQuery).toHaveBeenCalledTimes(2);
     });
+});
+
+describe("support menu position diagnostics", () => {
+    const conversation = { id: "conversation", phone: "5511999991234", restaurant_id: "restaurant-1" };
+    const meals = { id: "meals", name: "MARMITAS", position: 2, items: [{ id: "a", position: 4 }, { id: "b", position: 5 }] };
+    const drinks = { id: "drinks", name: "BEBIDAS", position: 6, items: [{ id: "c", position: 3 }] };
+    const other = { id: "sides", name: "Porções", position: 4, items: [{ id: "d", position: 1 }] };
+    const snapshot = { enabled: true, plus_active: true, pinned: [], categories: [meals, other, drinks] };
+
+    function lookup(table: string, rows: unknown[], state: unknown) {
+        mockedQuery
+            .mockResolvedValueOnce({ rows: [conversation] })
+            .mockResolvedValueOnce({ rows: [{ table_name: table }] })
+            .mockResolvedValueOnce({ rows: [{ column_name: "id" }, { column_name: "position" }] })
+            .mockResolvedValueOnce({ rows })
+            .mockResolvedValueOnce({ rows: state ? [state] : [] });
+        return executeSupportMcpTool(conversation.id, "query_restaurant_data", {
+            table, columns: ["position"], restaurant_id: "other-store",
+        });
+    }
+
+    it("distinguishes personalized and protected slots in one phone-scoped snapshot", async () => {
+        await expect(lookup("categories", [meals, drinks], snapshot)).resolves.toMatchObject({
+            menu_order: { verified: true, automatic_active: true },
+            rows: [
+                { position: 2, category_pinned: false, delivery_position_now: null, delivery_position_status: "may_vary_by_visitor" },
+                { position: 6, delivery_position_now: 3, delivery_position_status: "only_matching_slot" },
+            ],
+        });
+        expect(mockedQuery).toHaveBeenCalledTimes(5);
+        const [sql, params] = mockedQuery.mock.calls[4];
+        expect(params).toEqual(["restaurant-1", expect.arrayContaining([conversation.phone])]);
+        for (const clause of ["scope_restaurant.id = $1", "imenu_plus_has_access", "s.restaurant_id = r.id",
+            "a.product_key = 'ia_plus'", "c.restaurant_id = $1", "i.restaurant_id = $1", "c.is_paused IS NOT TRUE",
+            "i.is_available IS TRUE", "i.available_for_delivery IS NOT FALSE"]) expect(sql).toContain(clause);
+    });
+
+    it.each([{ enabled: false }, { plus_active: false }])("shows the visible manual position for %j", async flags => {
+        const state = { ...snapshot, ...flags, pinned: [meals.id], categories: [
+            { ...other, items: [{ id: "d", position: 1, availability_schedule: [] }] }, meals,
+            { ...drinks, availability_schedule: [] },
+        ] };
+        await expect(lookup("categories", [meals, drinks, other], state)).resolves.toMatchObject({
+            menu_order: { automatic_active: false },
+            rows: [
+                { position: 2, category_pinned: false, delivery_position_now: 1, delivery_position_status: "manual" },
+                { delivery_position_now: null, delivery_position_status: "hidden" },
+                { delivery_position_now: null, delivery_position_status: "hidden" },
+            ],
+        });
+    });
+
+    it("does not mistake a pinned tab for pinned items", async () => {
+        const state = { ...snapshot, pinned: [meals.id] };
+        await expect(lookup("categories", [meals], state)).resolves.toMatchObject({
+            rows: [{ category_pinned: true, delivery_position_now: 1, delivery_position_status: "pinned" }],
+        });
+        await expect(lookup("items", meals.items, state)).resolves.toMatchObject({
+            rows: meals.items.map(() => ({ delivery_position_now: null, delivery_position_status: "may_vary_by_visitor" })),
+        });
+    });
+
+    it("never treats unverified settings or tied positions as a known public rank", async () => {
+        await expect(lookup("categories", [meals], null)).resolves.toMatchObject({ menu_order: { verified: false } });
+        await expect(lookup("categories", [meals], {
+            ...snapshot, enabled: false, categories: [meals, { ...other, position: meals.position }],
+        })).resolves.toMatchObject({ rows: [{ delivery_position_now: null, delivery_position_status: "tied" }] });
+    });
+});
+
+it.each([
+    ["Esse pix on-line vocês cobram?", "Taxa do Pix Online"],
+    ["O cliente consegue acompanhar o pedido?", "Acompanhamento do pedido"],
+    ["Só sai na impressora 1, tenho 2 impressoras", "iMenu Impressora imprimir duas vias"],
+    ["O robô sem IA manda o link?", "Robô WhatsApp tradicional link cardápio"],
+])("retrieves the official topic while preserving the original customer question: %s", async (body, topic) => {
+    const result = await retrieveSupportKnowledge([{direction:"inbound",body}]);
+    expect(result.automaticKnowledgeQuery).toBe(body);
+    expect(mockedQuery.mock.calls[1][1][0]).toBe("%" + topic + "%");
 });

@@ -1,5 +1,6 @@
 import { CARD_AT_DELIVERY_LABELS, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { query } from "@/lib/database/sql";
+import { readWhatsAppReplies } from "@/lib/services/whatsappReplySettings";
 import { parseNeighborhoodDeliveryRules, type DeliveryFeeMode } from "@/lib/delivery/neighborhood";
 import { isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { getOrderScheduleOptions } from "@/lib/menu/orderAvailability";
@@ -388,9 +389,10 @@ export function getWhatsAppTemplateOverrides(
 }
 
 export async function getWhatsAppBotSettings(restaurantId: string) {
-    const result = await query<{ message_templates: unknown; ai_enabled: boolean | null }>(
+    const result = await query<{ message_templates: unknown; ai_enabled: boolean | null; bot_replies: unknown }>(
         `
-            SELECT message_templates, automations->>'ai_enabled'='true' AS ai_enabled
+            SELECT message_templates, automations->>'ai_enabled'='true' AS ai_enabled,
+                   automations->'bot_replies' AS bot_replies
             FROM whatsapp_bot_settings
             WHERE restaurant_id = $1
             LIMIT 1
@@ -401,6 +403,7 @@ export async function getWhatsAppBotSettings(restaurantId: string) {
     return {
         templates: mergeWhatsAppTemplates(settings?.message_templates),
         aiEnabled: settings?.ai_enabled === true,
+        replies: readWhatsAppReplies(settings?.bot_replies),
     };
 }
 

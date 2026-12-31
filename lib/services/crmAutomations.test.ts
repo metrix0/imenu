@@ -60,7 +60,7 @@ test("a rejected database claim sends nothing", async () => {
   expect(sendWahaText).not.toHaveBeenCalled();
   expect(sendWahaList).not.toHaveBeenCalled();
   expect(client.query.mock.calls[0][0]).toContain("pg_advisory_xact_lock");
-  expect(client.query.mock.calls[1][0]).toContain("automation_type IN ('cart','reactivation','habit','loyalty')");
+  expect(client.query.mock.calls[1][0]).toContain("automation_type IN ('cart','reactivation','habit','loyalty','campaign')");
   expect(client.query.mock.calls[1][0]).toContain("<$8");
   expect(client.query.mock.calls[1][0]).toContain("<$11");
   const totalsSql = (query as jest.Mock).mock.calls.find(([sql]) => String(sql).includes("GROUP BY automation_type"))?.[0];
@@ -301,7 +301,7 @@ describe("CRM recipient resolution", () => {
 
 test("the original crm_offer row resolves the stored promotion to its product link", async () => {
   (query as jest.Mock).mockImplementation(async (sql: string) => ({
-    rows: sql.includes("SELECT context FROM whatsapp_outbound_messages")
+    rows: sql.includes("SELECT context,automation_type FROM whatsapp_outbound_messages")
       ? [{ context: { offer: "promotion:promo" } }]
       : sql.includes("SELECT url_slug") ? [{ url_slug: "loja" }]
       : sql.includes("FROM promotions p") ? [{ id: "promo", name: "Oferta", type: "percent", value: 10, item_id: "item" }]
@@ -309,4 +309,20 @@ test("the original crm_offer row resolves the stored promotion to its product li
   }));
   const result = await getCrmReply(id, "5519999991234", "crm_offer");
   expect(result?.text).toContain("https://test.invalid/loja?p=item");
+});
+
+test("SAIR can opt out a campaign recipient by WhatsApp LID when number lookup fails", async () => {
+  (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
+  const reply = await getCrmReply(id, null, "SAIR", "recipient@lid");
+  expect(reply?.text).toContain("não receberá");
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("'campaign'"), [id, null, "recipient@lid"]);
+});
+
+test("campaigns count against the daily budget before looking up other contacts", async () => {
+  (query as jest.Mock)
+    .mockResolvedValueOnce({ rows: [{restaurant_id:id,automations:{dailyTotalLimit:1,cart:{enabled:true}}}] })
+    .mockResolvedValueOnce({ rows: [{automation_type:"campaign",n:1}] });
+  expect(await processCustomerAutomations()).toEqual({sent:0,failed:0});
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(checkWahaPhoneExists).not.toHaveBeenCalled();
 });

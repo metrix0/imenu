@@ -15,6 +15,23 @@ const CONVERSATION_JOIN = `LEFT JOIN support_conversations c ON c.id=d.conversat
     THEN 'imenu-blast:' || d.chat_id ELSE d.chat_id END)`;
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const VISIBLE_DRAFT_SQL = "NOT " + supportBlacklistMatchSql("c.phone", "d.chat_id");
+const INTRO_SESSION = `CASE WHEN c.mode='human' AND c.last_human_reply_at IS NULL
+    THEN EXTRACT(EPOCH FROM c.human_started_at)::text END`;
+const CONTEXT_FIELDS = `c.id,c.mode,${INTRO_SESSION} AS "introSession"`;
+
+// Two open support tabs must not introduce different attendants for one handoff.
+async function sendFirstReply(id: string, token: string, dedupeKey: string, send: () => Promise<boolean>) {
+    return withTransaction(async client => {
+        const lock = await client.query("SELECT pg_try_advisory_xact_lock(hashtextextended('support:intro:' || $1::text, 0)) AS locked", [id]);
+        if (!lock.rows[0]?.locked) return null;
+        const current = await client.query(`SELECT ${INTRO_SESSION} AS token FROM support_conversations c WHERE c.id=$1`, [id]);
+        if (current.rows[0]?.token !== token) {
+            const prior = await client.query("SELECT 1 FROM support_messages WHERE conversation_id=$1 AND dedupe_key=$2 AND send_status='sent'", [id, dedupeKey]);
+            return prior.rowCount ? true : null;
+        }
+        return send();
+    });
+}
 
 export async function GET(request: Request) {
     const denied = await authorize(request);
@@ -52,10 +69,10 @@ export async function GET(request: Request) {
                 WHERE ${condition} AND (m.direction='inbound' OR m.send_status='sent')
                 ORDER BY m.created_at DESC,m.id DESC LIMIT 40
             ) messages ORDER BY created_at,id`,[contextId]);
-            const conversation = await query<{ id: string; mode: "ai" | "human" }>(
+            const conversation = await query<{ id: string; mode: "ai" | "human"; introSession: string | null }>(
                 conversationId
-                    ? "SELECT id,mode FROM support_conversations WHERE id=$1"
-                    : `SELECT c.id,c.mode FROM support_ai_reply_drafts d ${CONVERSATION_JOIN} WHERE d.id=$1 AND c.id IS NOT NULL`,
+                    ? `SELECT ${CONTEXT_FIELDS} FROM support_conversations c WHERE c.id=$1`
+                    : `SELECT ${CONTEXT_FIELDS} FROM support_ai_reply_drafts d ${CONVERSATION_JOIN} WHERE d.id=$1 AND c.id IS NOT NULL`,
                 [contextId]
             );
             return NextResponse.json({messages:messages.rows,conversation:conversation.rows[0] ?? null},{headers:{"Cache-Control":"no-store"}});
@@ -107,7 +124,7 @@ export async function POST(request: Request) {
     if (denied) return denied;
 
 
-    let body: { id?: unknown; action?: unknown; text?: unknown; requestId?: unknown; possibleHandoff?: unknown };
+    let body: { id?: unknown; action?: unknown; text?: unknown; requestId?: unknown; possibleHandoff?: unknown; introSession?: unknown };
     try { body = await request.json(); }
     catch { return NextResponse.json({ error: "Requisição inválida." }, { status: 400 }); }
     if (typeof body?.id !== "string" || !UUID.test(body.id)) {
@@ -161,13 +178,12 @@ export async function POST(request: Request) {
             if (!chatId || !/@(?:c\.us|lid)$/.test(chatId)) {
                 return NextResponse.json({ error: "Contato WhatsApp inválido." }, { status: 400 });
             }
-            const sent = await sendTrackedSupportText({
-                conversationId: conversation.id,
-                sessionName,
-                chatId,
-                text,
-                dedupeKey: `support:human:${conversation.id}:${body.requestId}`,
-            });
+            const dedupeKey = `support:human:${conversation.id}:${body.requestId}`;
+            const send = () => sendTrackedSupportText({ conversationId: conversation.id, sessionName, chatId, text, dedupeKey });
+            const sent = typeof body.introSession === "string"
+                ? await sendFirstReply(conversation.id, body.introSession, dedupeKey, send)
+                : await send();
+            if (sent === null) return NextResponse.json({ error: "O atendimento mudou. Confira a conversa antes de enviar." }, { status: 409 });
             if (!sent) return NextResponse.json({ error: "O contato está bloqueado para envios." }, { status: 409 });
             if (body.possibleHandoff === true) {
                 // API-originated messages do not trigger the WhatsApp manual-takeover webhook.

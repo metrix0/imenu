@@ -1,6 +1,6 @@
 "use client";
 
-import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
+import OrderTrackingDetails from "@/components/costumer/OrderTrackingDetails";
 import PromotionSummary from "@/components/costumer/PromotionSummary";
 import TrackingScripts from "@/components/costumer/TrackingScripts";
 import { readPixPixelPurchase, trackPixPixelPurchase, type PixPixelPurchase } from "@/lib/analytics/metaBrowser";
@@ -9,11 +9,9 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/database/supabaseClient";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
-import { faPix, faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { faChair } from "@fortawesome/free-solid-svg-icons";
+import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import ListLoader from "@/components/ui/ListLoader";
 import Button from "@/components/ui/Button";
-import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 
 export default function PedidoPage({
     params,
@@ -192,37 +190,7 @@ export default function PedidoPage({
         );
     }
 
-    const isTableOrder = order.is_delivery === "mesa";
-    const isPickup = isTableOrder || order.is_delivery === "retirada";
-    const isCounterOrder = order.is_delivery === "balcao";
     const paymentMethod = order.payment_method ?? order.paymentMethod;
-
-    const iconMap: Record<string, any> = {
-        pix: faPix,
-        "pix-entrega": faPix,
-        cartao: icons.faCreditCard,
-        dinheiro: icons.faMoneyBill,
-        "trazer-maquininha": icons.faPersonBiking,
-    };
-
-    const statusMap: Record<string, any> = {
-        pending_online_payment: "Aguardando pagamento",
-        pending_physical_payment: "Aguardando confirmação do restaurante",
-        paid: <><b>Pagamento aprovado</b>, aguardando confirmação do restaurante</>,
-        preparing: "Preparando pedido",
-        delivering: isTableOrder ? "Pedido pronto" : isCounterOrder ? "Pedido pronto no balcão" : isPickup ? "Pedido pronto para retirada" : "Pedido a caminho",
-        done: isTableOrder ? "Pedido concluído, bom apetite!" : isCounterOrder ? "Venda concluída" : isPickup ? "Pedido retirado, bom apetite!" : "Pedido entregue, bom apetite!",
-        canceled: (
-            <>
-                Pedido cancelado pelo restaurante.
-                {paymentMethod === "pix" && (
-                    <><br />Seu dinheiro foi reembolsado.</>
-                )}
-            </>
-        ),
-    };
-
-    const readableStatus = statusMap[status] ?? status;
 
     function formatEtaFromTimestamp(iso: string | null | undefined) {
         if (!iso) return "Calculando...";
@@ -268,21 +236,6 @@ export default function PedidoPage({
     }
 
     const eta = formatEtaFromTimestamp(order.delivery_eta);
-    const isDeliveryCard = isCardAtDeliveryMethod(paymentMethod);
-    const paymentIcon = isDeliveryCard ? icons.faCreditCard : iconMap[paymentMethod];
-    const paymentText =
-        paymentMethod === "pix"
-            ? "Pix"
-            : paymentMethod === "pix-entrega"
-                ? isCounterOrder ? "Pix no balcão" : isPickup ? "Pix na retirada" : "Pix na entrega"
-                : paymentMethod === "cartao"
-                    ? "Cartão"
-                    : paymentMethod === "dinheiro"
-                        ? "Dinheiro"
-                        : isDeliveryCard
-                            ? cardAtDeliveryLabel(paymentMethod, isCounterOrder ? "balcao" : isPickup ? "retirada" : null)
-                            : "Maquininha";
-
     const totalDisplay =
         typeof order.total_cents === "number"
             ? `R$ ${(order.total_cents / 100).toFixed(2).replace(".", ",")}`
@@ -291,177 +244,69 @@ export default function PedidoPage({
     return (
         <main className="p-6 max-w-xl mx-auto min-h-screen flex flex-col">
             {pixPurchase?.data.order_id === id && <TrackingScripts metaPixelId={pixPurchase.pixelId} metaPageView={false} />}
-            <section className="p-5">
-                <h2 className="text-gray-500 text-lg 2xl:text-xl">
-                    {isTableOrder ? "Mesa" : isCounterOrder ? "Balcão" : isPickup ? "Previsão de retirada" : "Previsão de entrega"}
-                </h2>
-                <p className="flex items-center gap-2 font-semibold text-text text-2xl 2xl:text-3xl 2xl:mt-3 mt-1">
-                    {isTableOrder && <FontAwesomeIcon icon={faChair} className="text-brand" />}
-                    {isTableOrder ? order.table_name_snapshot || "Mesa" : isCounterOrder ? "Venda presencial" : eta}
-                </p>
-            </section>
-
-            {status === "canceled" ? (
-                <div className="flex gap-2 w-[94%] ml-[3%] h-1 rounded-full overflow-hidden relative mt-2 mb-2">
-                    <div className="relative inset-0 bg-red-500 rounded-full min-w-[25%] w-full max-w-[50%] border-white left-0" />
-                    <div className="relative inset-0 bg-red-500 rounded-full min-w-[25%] w-full max-w-[50%] border-white left-0" />
-                </div>
-            ) : !status.includes("pending") && status !== "paid" ? (
-                <div className="flex gap-2 w-[94%] ml-[3%] h-1 rounded-full overflow-hidden relative mt-2 mb-2">
-                    {status === "preparing" ? (
-                        <div className="relative inset-0 bg-gray-200 overflow-hidden rounded-full min-w-[25%] w-full max-w-[50%] border-white left-0">
-                            <div className="absolute inset-0 animate-[sweep_1.5s_linear_infinite] bg-gradient-to-r from-green/0 via-green to-green/0" />
-                        </div>
-                    ) : (
-                        <div className="relative inset-0 bg-green rounded-full min-w-[25%] w-full max-w-[50%] border-white left-0" />
-                    )}
-                    {status === "done" ? (
-                        <div className="relative inset-0 bg-green overflow-hidden rounded-full min-w-[25%] w-full max-w-[50%] border-white left-0" />
-                    ) : (
-                        <div className="relative inset-0 bg-gray-200 overflow-hidden rounded-full min-w-[25%] w-full max-w-[50%] border-white left-0">
-                            {status === "delivering" && (
-                                <div className="absolute inset-0 animate-[sweep_1.5s_linear_infinite] bg-gradient-to-r from-green/0 via-green to-green/0" />
-                            )}
-                        </div>
-                    )}
-                </div>
-            ) : (
-                <div className="w-[94%] ml-[3%] h-1 bg-gray-200 rounded-full overflow-hidden relative mt-2 mb-2">
-                    <div className="absolute inset-0 animate-[sweep_1.5s_linear_infinite] bg-gradient-to-r from-green/0 via-green to-green/0" />
-                </div>
-            )}
-
-            <section className="p-5 flex items-center gap-6">
-                <div className="relative">
-                    <div className={`w-3 h-3 rounded-full ${status === "canceled" ? "bg-red-500" : "bg-green"}`} />
-                    <div className={`absolute inset-0 rounded-full opacity-40 animate-[pulseHalo_2s_ease-out_infinite] ${status === "canceled" ? "bg-red-500" : "bg-green"}`} />
-                </div>
-                <div>
-                    <p className="font-medium text-[15px] 2xl:text-lg leading-tight">{readableStatus}</p>
-                </div>
-            </section>
-
-            {paymentMethod === "pix" && status === "pending_online_payment" && (
-                <section className="bg-white rounded-xl px-5 pt-3 pb-6 md:pt-2 shadow mt-3 mb-3">
-                    <div className="text-center">
-                        <p className="font-semibold text-lg">Pague com Pix</p>
-                        <p className="mt-1 text-2xl font-semibold text-text">
-                            {totalDisplay}
-                        </p>
-                    </div>
-
-                    {order?.pix_qr_base64 && (
-                        <div className="mt-1 text-center">
-                            <img
-                                className="w-[55vw] max-w-56 mx-auto"
-                                src={`data:image/png;base64,${order.pix_qr_base64}`}
-                                alt="QR Code Pix"
-                            />
-                            <p className="mt-3 text-sm text-gray-500">
-                                Escaneie com o app do seu banco
+            <OrderTrackingDetails order={order} status={status} eta={eta} restaurantName={restaurantName}
+                totalDisplay={totalDisplay} promotionSummary={<PromotionSummary promotion={order.applied_promotion} />}>
+                {paymentMethod === "pix" && status === "pending_online_payment" && (
+                    <section className="bg-white rounded-xl px-5 pt-3 pb-6 md:pt-2 shadow mt-3 mb-3">
+                        <div className="text-center">
+                            <p className="font-semibold text-lg">Pague com Pix</p>
+                            <p className="mt-1 text-2xl font-semibold text-text">
+                                {totalDisplay}
                             </p>
                         </div>
-                    )}
 
-                    {order?.pix_copia_cola && (
-                        <div className="mt-3">
-                            {order?.pix_qr_base64 && (
-                                <div className="flex items-center gap-3 mb-4">
-                                    <div className="h-px flex-1 bg-gray-100" />
-                                    <span className="text-xs text-gray-400">ou</span>
-                                    <div className="h-px flex-1 bg-gray-100" />
-                                </div>
-                            )}
-
-                            <Button
-                                type="button"
-                                className="w-full min-h-12 text-base gap-2"
-                                onClick={async () => {
-                                    try {
-                                        await navigator.clipboard.writeText(order.pix_copia_cola);
-                                    } catch {
-                                        const element = document.createElement("textarea");
-                                        element.value = order.pix_copia_cola;
-                                        document.body.appendChild(element);
-                                        element.select();
-                                        document.execCommand("copy");
-                                        document.body.removeChild(element);
-                                    }
-                                    setCopiedPix(true);
-                                    window.setTimeout(() => setCopiedPix(false), 1800);
-                                }}
-                            >
-                                <FontAwesomeIcon icon={icons.faCopy} />
-                                {copiedPix ? "Código Pix copiado!" : "Copiar código Pix"}
-                            </Button>
-                            <p className="mt-2 text-center text-xs text-gray-400">
-                                O pagamento é confirmado automaticamente.
-                            </p>
-                        </div>
-                    )}
-                </section>
-            )}
-
-            {!isTableOrder && <section className="bg-white rounded-xl p-5 shadow space-y-3 mt-5">
-                <p className="text-gray-500 text-sm 2xl:text-lg">
-                    {paymentMethod === "pix" || paymentMethod === "cartao"
-                        ? "Pago pelo site"
-                        : isCounterOrder ? "Pagamento no balcão" : isPickup ? "Pagamento na retirada" : "Pagamento na entrega"}
-                </p>
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 2xl:text-lg">
-                        <FontAwesomeIcon icon={paymentIcon} />
-                        <span className="font-medium">{paymentText}</span>
-                    </div>
-                    <span className="font-semibold text-lg 2xl:text-lg">{totalDisplay}</span>
-                </div>
-            </section>}
-
-            <section className="bg-white rounded-xl p-5 shadow space-y-4 mt-6">
-                <h3 className="font-semibold text-lg text-gray-700">
-                    Itens do Pedido <span className="text-sm font-normal text-gray-500 2xl:text-lg">{restaurantName}</span>
-                </h3>
-                {!order.items || order.items.length === 0 ? (
-                    <p className="text-gray-400 text-sm 2xl:text-lg">Carregando itens...</p>
-                ) : (
-                    order.items.map((item: any) => (
-                        <div key={item.id} className="pb-3 mb-3">
-                            <div className="flex justify-between 2xl:text-lg">
-                                <p className="font-medium">{item.quantity}× {item.name}</p>
-                                <p className="font-semibold">{formatPrice(promotionPrice(item) || item.total_cents)}</p>
-                            </div>
-                            {item.observation && (
-                                <p className="text-sm 2xl:text-lg text-gray-600 mt-1">
-                                    <span className="font-medium">Obs:</span> {item.observation}
+                        {order?.pix_qr_base64 && (
+                            <div className="mt-1 text-center">
+                                <img
+                                    className="w-[55vw] max-w-56 mx-auto"
+                                    src={`data:image/png;base64,${order.pix_qr_base64}`}
+                                    alt="QR Code Pix"
+                                />
+                                <p className="mt-3 text-sm text-gray-500">
+                                    Escaneie com o app do seu banco
                                 </p>
-                            )}
-                            {item.subitems?.length > 0 && (
-                                <ul className="ml-4 mt-2 space-y-1">
-                                    {item.subitems.map((subitem: any) => (
-                                        <li key={subitem.id} className="text-sm text-gray-600 flex justify-between">
-                                            <span>- {subitem.quantity > 1 ? `${subitem.quantity}x ` : ""}{subitem.subitem_name}</span>
-                                            <span>{item.pizza ? "Incluído" : `+R$ ${(subitem.price_cents / 100).toFixed(2).replace(".", ",")}`}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    ))
+                            </div>
+                        )}
+
+                        {order?.pix_copia_cola && (
+                            <div className="mt-3">
+                                {order?.pix_qr_base64 && (
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <div className="h-px flex-1 bg-gray-100" />
+                                        <span className="text-xs text-gray-400">ou</span>
+                                        <div className="h-px flex-1 bg-gray-100" />
+                                    </div>
+                                )}
+
+                                <Button
+                                    type="button"
+                                    className="w-full min-h-12 text-base gap-2"
+                                    onClick={async () => {
+                                        try {
+                                            await navigator.clipboard.writeText(order.pix_copia_cola);
+                                        } catch {
+                                            const element = document.createElement("textarea");
+                                            element.value = order.pix_copia_cola;
+                                            document.body.appendChild(element);
+                                            element.select();
+                                            document.execCommand("copy");
+                                            document.body.removeChild(element);
+                                        }
+                                        setCopiedPix(true);
+                                        window.setTimeout(() => setCopiedPix(false), 1800);
+                                    }}
+                                >
+                                    <FontAwesomeIcon icon={icons.faCopy} />
+                                    {copiedPix ? "Código Pix copiado!" : "Copiar código Pix"}
+                                </Button>
+                                <p className="mt-2 text-center text-xs text-gray-400">
+                                    O pagamento é confirmado automaticamente.
+                                </p>
+                            </div>
+                        )}
+                    </section>
                 )}
-                <PromotionSummary promotion={order.applied_promotion} />
-                {Number(order.service_fee_cents) > 0 && (
-                    <div className="flex items-center justify-between text-sm text-gray-600">
-                        <span>Taxa de serviço ({Number(order.service_fee_percentage).toLocaleString("pt-BR")}%)</span>
-                        <span>{formatPrice(order.service_fee_cents)}</span>
-                    </div>
-                )}
-                {isTableOrder && (
-                    <div className="flex items-center justify-between border-t border-gray-200 pt-4 text-lg font-semibold">
-                        <span>Total</span>
-                        <span>{totalDisplay}</span>
-                    </div>
-                )}
-            </section>
+            </OrderTrackingDetails>
 
             {restaurantPhone && (
                 <div className="mt-6 mb-3 mx-1 flex justify-center">

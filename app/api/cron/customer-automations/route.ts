@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { processCustomerAutomations } from "@/lib/services/crmAutomations";
+import { processMarketingCampaigns } from "@/lib/services/marketingCampaigns";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
   )
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   try {
-    const result = await processCustomerAutomations();
+    const [result] = await Promise.all([processCustomerAutomations(), processMarketingCampaigns()]);
     return NextResponse.json(result, {
       headers: { "Cache-Control": "no-store" },
     });

@@ -150,3 +150,62 @@ test("exports a PDF per archived invoice across the selected period without issu
     expect(Object.keys(files).sort()).toEqual([`danfe-${key}.pdf`, `danfe-${secondKey}.pdf`]);
     for (const pdf of Object.values(files)) expect(Buffer.from(pdf).toString().startsWith("%PDF-1.4")).toBe(true);
 });
+
+describe("item tax settings", () => {
+    const item = "091f09ae-22c9-4236-9543-553d18f865b4";
+    const endpoint = `action=item-tax&item=${item}`;
+    const valid = { ncm: "08119000", cfop: "5102", csosn: "102", origin: "0", cest: "0123456" };
+    const write = (tax: unknown) => POST(new Request(request(endpoint), { method: "POST", body: JSON.stringify({ tax }) }));
+
+    beforeEach(() => {
+        jest.mocked(query).mockReset();
+        jest.mocked(hasIMenuPlusAccess).mockResolvedValue(true);
+    });
+
+    test("requires Plus for read and write, including resets", async () => {
+        jest.mocked(hasIMenuPlusAccess).mockResolvedValue(false);
+        expect((await GET(request(endpoint))).status).toBe(403);
+        expect((await write(null)).status).toBe(403);
+        expect(requireRestaurantOwner).toHaveBeenCalledTimes(2);
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    test("returns only the owned item's codes and store default", async () => {
+        jest.mocked(query).mockResolvedValueOnce({ rows: [{ defaultTax: valid, tax: null }], rowCount: 1 });
+        expect(await (await GET(request(endpoint))).json()).toEqual({ defaultTax: valid, tax: null });
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("WHERE i.restaurant_id=$1 AND i.id=$3"), [restaurant, 2, item]);
+    });
+
+    test("rejects unknown items and malformed codes", async () => {
+        jest.mocked(query).mockResolvedValue({ rows: [], rowCount: 0 });
+        expect((await GET(request(endpoint))).status).toBe(404);
+        expect((await write(valid)).status).toBe(422);
+        expect((await write({ ...valid, cfop: "6102" })).status).toBe(422);
+        expect((await write({ ...valid, ncm: "1234" })).status).toBe(422);
+        expect((await write(undefined)).status).toBe(422);
+        expect(query).toHaveBeenCalledTimes(2);
+    });
+
+    test("scopes changes to one item without changing issuance, certificate or numbering", async () => {
+        jest.mocked(query).mockResolvedValue({ rows: [{}], rowCount: 1 });
+        expect((await write({ ...valid, ncm: "0811.90.00" })).status).toBe(200);
+        const [sql, params] = jest.mocked(query).mock.calls[0];
+        expect(sql).toContain("i.restaurant_id=$1 AND i.id=$3");
+        expect(sql).toContain("jsonb_set(nfce_issuers.data, '{itemTaxes}'");
+        expect(sql).not.toMatch(/certificate|next_number|enabled\s*=/);
+        expect(params!.slice(0, 3)).toEqual([restaurant, 2, item]);
+        expect(JSON.parse(params![3])).toEqual(valid);
+        expect(params![5]).toBe(true);
+        expect((await write(null)).status).toBe(200);
+        expect(jest.mocked(query).mock.calls[1][1]![3]).toBeNull();
+    });
+
+    test("partial drafts cannot overwrite tax configuration on an active issuer", async () => {
+        jest.mocked(query).mockResolvedValue({ rows: [], rowCount: 0 });
+        const response = await write({ ncm: valid.ncm });
+        expect(response.status).toBe(422);
+        const [sql, params] = jest.mocked(query).mock.calls[0];
+        expect(sql).toContain("$6::boolean OR NOT nfce_issuers.enabled");
+        expect(params![5]).toBe(false);
+    });
+});

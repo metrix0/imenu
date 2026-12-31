@@ -190,3 +190,44 @@ it("serves unexpired attachment bytes privately",async()=>{
  expect(await response.text()).toBe("fixture");
  expect(query).toHaveBeenCalledWith(expect.stringContaining("expires_at>NOW()"),[id]);
 });
+
+describe("first human reply", () => {
+    const token = "1798731990.000001";
+    function reply() {
+        (query as jest.Mock).mockResolvedValueOnce({ rows: [{ id, chat_id: "5511999999999@c.us", mode: "human" }] });
+        return POST(new Request("https://example.com/api/dev/support/drafts", { method: "POST", body: JSON.stringify({
+            id, action: "send_human_message", text: "Olá! Sou a Júlia do iMenu. Já estou verificando.", requestId, introSession: token,
+        }) }));
+    }
+
+    it("only returns an introduction session before the first manual answer, without sending", async () => {
+        const response = await GET(new Request(`https://example.com/api/dev/support/drafts?conversation_id=${id}`));
+        expect(response.status).toBe(200);
+        const sql = (query as jest.Mock).mock.calls[1][0];
+        expect(sql).toContain("c.mode='human' AND c.last_human_reply_at IS NULL");
+        expect(sql).toContain("c.human_started_at");
+        expect(sendTrackedSupportText).not.toHaveBeenCalled();
+    });
+
+    it("sends the reviewed greeting and reply together, once", async () => {
+        lockedQuery.mockResolvedValueOnce({ rows: [{ locked: true }] }).mockResolvedValueOnce({ rows: [{ token }] });
+        expect((await reply()).status).toBe(200);
+        expect(sendTrackedSupportText).toHaveBeenCalledTimes(1);
+        expect(sendTrackedSupportText).toHaveBeenCalledWith(expect.objectContaining({
+            text: "Olá! Sou a Júlia do iMenu. Já estou verificando.", dedupeKey: `support:human:${id}:${requestId}`,
+        }));
+    });
+
+    it("rejects a second introduction while the first send is in flight", async () => {
+        lockedQuery.mockResolvedValueOnce({ rows: [{ locked: false }] });
+        expect((await reply()).status).toBe(409);
+        expect(sendTrackedSupportText).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])("stale session checks sent receipt before a retry (%s)", async sent => {
+        lockedQuery.mockResolvedValueOnce({ rows: [{ locked: true }] }).mockResolvedValueOnce({ rows: [{ token: null }] })
+            .mockResolvedValueOnce({ rowCount: sent ? 1 : 0 });
+        expect((await reply()).status).toBe(sent ? 200 : 409);
+        expect(sendTrackedSupportText).not.toHaveBeenCalled();
+    });
+});

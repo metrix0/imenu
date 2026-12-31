@@ -3,7 +3,9 @@
 import { Send, Sparkles } from "lucide-react";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
+import TextButton from "@/components/ui/TextButton";
 import Textarea from "@/components/ui/Textarea";
+import { humanGreeting, humanReplyShortcuts } from "@/lib/dev/supportView";
 import { useSupportPolling } from "@/lib/dev/useSupportPolling";
 import DevLoading from "./DevLoading";
 import { devJson } from "@/lib/dev/client";
@@ -12,7 +14,7 @@ import { formatDateTime } from "@/lib/dev/dashboardFormat";
 
 type Message = { id:string; direction:string; body:string; model:string|null; dedupe_key?:string|null; created_at:string; media_mimetype?:string|null; media_filename?:string|null };
 
-type ConversationContext = { id: string; mode: "ai" | "human" };
+type ConversationContext = { id: string; mode: "ai" | "human"; introSession: string | null };
 type Props = { url: string; fallback?: string | null; scrollToBottomOnLoad?: boolean; possibleHandoff?: boolean; manualLabel?: string; onSent?: () => void; onSendingChange?: (sending: boolean) => void };
 
 function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSendingChange }: {
@@ -20,12 +22,27 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
     onSent: () => void; onSendingChange?: (sending: boolean) => void;
 }) {
     const inputId = useId();
+    const input = useRef<HTMLTextAreaElement>(null);
     const [reply, setReply] = useState("");
+    const [greeting] = useState(humanGreeting);
+    const [dismissedIntro, setDismissedIntro] = useState<string | null>(null);
+    const introSession = conversation.mode === "human" && conversation.introSession !== dismissedIntro
+        ? conversation.introSession : null;
+    const prefix = introSession ? greeting + "\n\n" : "";
+    const draft = prefix + reply;
     const [sending, setSending] = useState(false);
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState("");
     const [requestId, setRequestId] = useState<string | null>(null);
     const needsTakeover = conversation.mode === "ai";
+    const canSend = !!draft.trim() && draft.trim().length <= 8000 && !sending && !generating;
+    function editDraft(value: string) {
+        if (prefix && !value.startsWith(prefix)) {
+            setDismissedIntro(introSession);
+            setReply(value);
+        } else setReply(value.slice(prefix.length));
+        setRequestId(null);
+    }
     async function generateReply() {
         if (sending || generating) return;
         setGenerating(true);
@@ -43,7 +60,7 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
         }
     }
     async function sendReply() {
-        if (!reply.trim() || sending || generating) return;
+        if (!canSend) return;
         const id = requestId || window.crypto.randomUUID();
         setRequestId(id);
         setError("");
@@ -53,16 +70,18 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
             if (needsTakeover && !possibleHandoff) {
                 await devJson("/api/dev/support", {
                     method: "POST",
-                    body: JSON.stringify({ action: "set_conversation_mode", id: conversation.id, mode: "human" }),
+                    body: JSON.stringify({ action: "set_conversation_mode", id: conversation.id, mode: "human", modeOnly: true }),
                 });
             }
             await devJson("/api/dev/support/drafts", {
                 method: "POST",
                 body: JSON.stringify({
-                    id: conversation.id, action: "send_human_message", text: reply.trim(), requestId: id,
+                    id: conversation.id, action: "send_human_message", text: draft.trim(), requestId: id,
+                    ...(introSession ? { introSession } : {}),
                     ...(needsTakeover && possibleHandoff ? { possibleHandoff: true } : {}),
                 }),
             });
+            setDismissedIntro(conversation.introSession);
             setReply("");
             setRequestId(null);
         } catch (caught) {
@@ -75,11 +94,33 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
     }
     return <div className="space-y-3">
         <div>
-            <label htmlFor={inputId} className="mb-2 block text-sm panel-type-sm font-medium">{label}</label>
-            <Textarea id={inputId} value={reply} maxLength={8000} rows={4} disabled={sending || generating}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <label htmlFor={inputId} className="text-sm panel-type-sm font-medium">{label}</label>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {humanReplyShortcuts.map(({label: name, text}) => {
+                        const previous = humanReplyShortcuts.find(shortcut => reply.endsWith(shortcut.text));
+                        const base = previous ? reply.slice(0, -previous.text.length) : reply;
+                        const next = [base.trimEnd(), text].filter(Boolean).join("\n\n");
+                        return <TextButton key={name} title={text} aria-label={`Inserir modelo: ${name}`}
+                            className="text-xs panel-type-xs font-medium enabled:text-brand enabled:hover:underline"
+                            disabled={sending || generating || reply.includes(text) || prefix.length + next.length > 8000}
+                            onClick={() => {
+                                editDraft(prefix + next);
+                                requestAnimationFrame(() => {
+                                    const field = input.current;
+                                    if (!field) return;
+                                    field.focus({ preventScroll: true });
+                                    field.setSelectionRange(field.value.length, field.value.length);
+                                    field.scrollTop = field.scrollHeight;
+                                });
+                            }}>{name}</TextButton>;
+                    })}
+                </div>
+            </div>
+            <Textarea ref={input} id={inputId} value={draft} maxLength={8000} rows={4} disabled={sending || generating}
                 placeholder="Digite sua resposta..."
                 className="w-full resize-y rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white p-3 text-sm panel-type-sm focus:border-[#d93d00] focus:outline-none"
-                onChange={event => { setReply(event.target.value); setRequestId(null); }}
+                onChange={event => editDraft(event.target.value)}
                 onKeyDown={event => {
                     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
                     event.preventDefault();
@@ -87,8 +128,9 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
                 }} />
         </div>
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
+        {draft.trim().length > 8000 && <p role="alert" className="text-sm text-red-700">Use até 8.000 caracteres.</p>}
         <div className="flex flex-wrap items-center gap-2">
-            <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={sending} disabled={!reply.trim() || sending || generating}
+            <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={sending} disabled={!canSend}
                 onClick={() => void sendReply()}>{needsTakeover ? "Assumir e enviar" : "Enviar mensagem"}</Button>
             <Button variant="secondary" leftIcon={<Sparkles size={16} aria-hidden="true" />} loading={generating}
                 disabled={sending || generating} onClick={() => void generateReply()}>Gerar resposta com IA</Button>
@@ -154,7 +196,8 @@ function SupportConversation({url,fallback,scrollToBottomOnLoad=false,possibleHa
             shouldScroll.current = scrollToBottomOnLoad && (!hasLoaded.current || !!parent && parent.scrollHeight - parent.scrollTop - parent.clientHeight < 80);
             hasLoaded.current = true;
             setMessages(current => JSON.stringify(current) === JSON.stringify(result.messages) ? current : result.messages);
-            setConversation(current => current?.id === result.conversation?.id && current?.mode === result.conversation?.mode ? current : result.conversation);
+            setConversation(current => current?.id === result.conversation?.id && current?.mode === result.conversation?.mode
+                && current?.introSession === result.conversation?.introSession ? current : result.conversation);
             setError("");
         } catch (caught) {
             if (!signal.aborted) setError(caught instanceof Error ? caught.message : "Não foi possível carregar a conversa.");

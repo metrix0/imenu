@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import Card from "@/components/ui/Card";
 import {Check, LogIn, MessageCircle} from "lucide-react";
 import Button from "@/components/ui/Button";
+import SettingsToggle from "@/components/ui/SettingsToggle";
 import DevDialog from "./DevDialog";
 import SupportConversationDialog, { type ActiveSupportConversation, type SupportConversationTarget } from "./SupportConversationDialog";
 import styles from "./dashboard.module.css";
@@ -123,6 +124,26 @@ function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restau
         : normalizeCreationStep(restaurant.creation_step) - 1;
     const [due, setDue] = useState<number | null>(null);
     const [error, setError] = useState("");
+    const [pendingMode, setPendingMode] = useState<"ai" | "human" | null>(null);
+    const [modeError, setModeError] = useState("");
+    async function changeSupportMode(human: boolean) {
+        const id = data?.restaurant.support_conversation_id;
+        if (!id || pendingMode) return;
+        const mode = human ? "human" : "ai";
+        setPendingMode(mode);
+        setModeError("");
+        try {
+            await devJson("/api/dev/support", {
+                method: "POST", body: JSON.stringify({ action: "set_conversation_mode", id, mode, modeOnly: true }),
+            });
+            setData(current => current?.restaurant.support_conversation_id === id
+                ? { ...current, restaurant: { ...current.restaurant, support_mode: mode } } : current);
+        } catch (caught) {
+            setModeError(caught instanceof Error ? caught.message : "Não foi possível alterar o atendimento.");
+        } finally {
+            setPendingMode(null);
+        }
+    }
     useEffect(() => {
         let active = true;
         void devJson<Details>(`/api/dev/restaurants?mode=crm&restaurant_id=${restaurant.id}`)
@@ -150,7 +171,13 @@ function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restau
         </dl>
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <section className={styles.crmDetailBlock}>
-            <h3>Visão geral</h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="!mb-0">Visão geral</h3>
+                {restaurant.support_conversation_id && <SettingsToggle label="Atendimento humano"
+                    checked={(pendingMode ?? restaurant.support_mode) === "human"}
+                    disabled={!data || !!pendingMode} onChange={human => void changeSupportMode(human)} />}
+            </div>
+            {modeError && <p role="alert" className="mb-3 text-sm panel-type-sm text-red-700">{modeError}</p>}
             {!data ? <div className="flex min-h-32 items-center justify-center"><DevLoading /></div> : <>
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     {([["GMV", formatCurrencyFromCents(data.metrics.gmv_cents)], ["GMV online", formatCurrencyFromCents(data.metrics.online_cents)], ["GMV do mês", formatCurrencyFromCents(data.metrics.monthly_gmv_cents)], ["A repassar", due === null ? "—" : formatCurrencyFromCents(due)]] as const).map(([label, value]) => <Card key={label} className="min-w-0"><p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{label}</p><p className="mt-2 break-words text-lg panel-type-lg font-semibold panel-weight-medium tabular-nums xl:text-xl">{value}</p></Card>)}

@@ -115,7 +115,7 @@ export default function OrdersExportButton({ restaurantId, currentRange, variant
                             <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary">
                                 <input type="checkbox" className="size-4 accent-brand" checked={includeItems}
                                     onChange={event => { setIncludeItems(event.target.checked); setError(""); }} />
-                                Itens dos pedidos
+                                Itens dos pedidos e códigos fiscais
                             </label>
                             <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary">
                                 <input type="checkbox" className="size-4 accent-brand" checked={includeCustomer}

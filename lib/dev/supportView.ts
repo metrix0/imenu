@@ -1,6 +1,18 @@
 import type { Connection } from "@/lib/dev/supportTypes";
 import type { BadgeVariant } from "@/components/ui/Badge";
 
+export function humanGreeting() {
+    const names = ["a Ellen", "a Júlia", "o Rodrigo"];
+    return `Olá! Sou ${names[Math.floor(Math.random() * names.length)]} do iMenu. Vou te atender por aqui. 🧡`;
+}
+
+const respect = "Pedimos também que mantenha uma comunicação respeitosa com nossa equipe.";
+const policy = "O iMenu preza pelo respeito mútuo e não tolera comportamentos abusivos em seus canais de atendimento. Agradecemos sua compreensão. 🧡";
+export const humanReplyShortcuts = [
+    { label: "Respeito", text: `${respect} ${policy}` },
+    { label: "Pedidos repetitivos", text: `${respect} Pedidos repetitivos não tornam nosso atendimento mais rápido e podem atrapalhar o andamento da investigação. ${policy}` },
+];
+
 export function formatPhone(value: string | null): string {
     const digits = String(value || "").replace(/\D/g, "");
     const local = digits.startsWith("55") ? digits.slice(2) : digits;
