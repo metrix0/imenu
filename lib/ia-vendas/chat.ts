@@ -31,7 +31,7 @@ import { requestedImageStyle } from "./imagePolicy";
 export { requestedImageStyle } from "./imagePolicy";
 import { attachment, download } from "./files";
 import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, mergeAiRevenueEstimates, potential, proposedMarketingOpportunities } from "./peers";
-import { beginRun, recordTokens, finishRun } from "./runs";
+import { beginRun, recordTokens, finishRun, reserveAssistantRetryInput } from "./runs";
 import { LIMITS, MODELS } from "./config";
 import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, NoProposalChanges, SalesError, stable, type Data } from "./types";
 import { searchSupportKnowledge } from "@/lib/services/supportMcp";
@@ -968,11 +968,36 @@ export async function runChat(args: {
     const replyFormatTokens = isChatConversation ? estimateInputTokens(ASSISTANT_REPLY_FORMAT) : 0;
     const chatResponseTokens = 2500;
     let maxRounds = deep ? LIMITS.analysisRounds + (resumedRepair ? 1 : 0) : 5;
-    let retriedAssistantJson = false;
+    let replyRepair: "truncated" | "invalid" | null = null;
+    let assistantInputLimit: number = LIMITS.runInput;
+    // Retry only. Keep the current request, attachments, instructions and every
+    // call/result pair. Trim older conversation turns only under pressure.
+    const fitAssistantRetry = async (candidate: any[], toolTokens = 0) => {
+      const cost = (entries: any[]) => inputTokens + toolTokens +
+        (estimateInputTokens(entries) + attachments.length * 5000 + replyFormatTokens) * (toolTokens ? 2 : 1);
+      if (cost(candidate) <= assistantInputLimit) return candidate;
+      const latestUser = candidate.findLastIndex(item => item.role === "user" && typeof item.content === "string");
+      const trimHistory = (keepFrom: number) => candidate.filter((item, index) =>
+        index >= keepFrom || item.type || typeof item.content !== "string" || !["assistant", "user"].includes(item.role));
+      // Prefer keeping the preceding exchange for short follow-ups.
+      const recent = trimHistory(latestUser - 2);
+      if (cost(recent) <= assistantInputLimit) return recent;
+      const compact = trimHistory(latestUser < 0 ? candidate.length : latestUser);
+      const required = cost(compact);
+      if (required <= assistantInputLimit) return compact;
+      if (!freeAssistant && assistantInputLimit === LIMITS.runInput && inputTokens < LIMITS.runInput &&
+          required <= LIMITS.runInput + LIMITS.assistantRetryInput &&
+          await reserveAssistantRetryInput(restaurant, run, required - LIMITS.runInput).catch(() => false)) {
+        assistantInputLimit = required;
+        return compact;
+      }
+      return null;
+    };
     let retriedMissingProposal = false;
     let retryingMissingProposal = false;
     let correctingProposalReply = false;
     let pendingToolRetries = new Set<string>();
+    const retrySchemas = (names: Set<string>) => chatTools.filter(tool => names.has(tool.name));
     let assistantRetryFailed = false;
     const finalInstructions = "Finalize agora o relatório estruturado com o que foi verificado. Não crie mais ferramentas. Informe dados indisponíveis sem inventar.";
     const dataOutputs = new Map<string, { callId: string; output: string }>();
@@ -997,12 +1022,14 @@ export async function runChat(args: {
         item.type === "reasoning" ? { ...item, encrypted_content: undefined } : item,
       ) : input) + attachments.length * 5000 + (deep ? outputTokens : replyFormatTokens);
       const estimatedContext = estimateContext();
-      const remainingInput = LIMITS.runInput - inputTokens;
+      const roundTools = pendingToolRetries.size ? retrySchemas(pendingToolRetries) : chatTools;
+      const roundToolTokens = pendingToolRetries.size ? estimateInputTokens(roundTools) : chatToolTokens;
+      const remainingInput = assistantInputLimit - inputTokens;
       const remainingOutput = maxOutput - outputTokens;
       const replyReserve = pendingToolRetries.size ? 500 : chatResponseTokens;
       // Allow tools only if a subsequent answer with the same context can fit.
       const finalRound = round === maxRounds || (isChatConversation && (
-        estimatedContext * 2 + chatToolTokens > remainingInput ||
+        estimatedContext * 2 + roundToolTokens > remainingInput ||
         remainingOutput < replyReserve + 500
       ));
       // Consume the recovery request once. A failed recovery can only be followed by synthesis.
@@ -1010,7 +1037,7 @@ export async function runChat(args: {
       pendingToolRetries = new Set();
       const overhead = deep
         ? LIMITS.analysisRequestOverhead + Number(ctx.image_review?.inputs ?? ctx.image_review?.loaded ?? 0) * 2000
-        : finalRound ? 0 : chatToolTokens;
+        : finalRound ? 0 : roundToolTokens;
       let estimatedInput = estimatedContext + overhead;
       // Under pressure, remove already-consumed lookup payloads first. Keep
       // every call paired with an output, including all proposal confirmations.
@@ -1049,7 +1076,7 @@ export async function runChat(args: {
           model: deep ? MODELS.analysis : MODELS.chat,
           ...(cacheChat ? explicitPromptCache : {}),
           input: [...input],
-          tools: isChatConversation && finalRound ? [] : chatTools,
+          tools: isChatConversation && finalRound ? [] : roundTools,
           tool_choice:
             finalRound ? "none" : deep && round === 1 ? { type: "function", name: "diagnose_revenue" } : retryTools.size ? {
               type: "allowed_tools", mode: "required",
@@ -1115,7 +1142,7 @@ export async function runChat(args: {
       const inputLength = input.length;
       input.push(...response.output);
       const calls = response.output.filter((o) => o.type === "function_call");
-      if (retriedAssistantJson && calls.length) throw new Error("Unexpected tool call during assistant reply repair");
+      if (replyRepair && calls.length) throw new Error("Unexpected tool call during assistant reply repair");
       for (const name of retryTools) {
         if (calls.some(call => call.name === name)) continue;
         assistantRetryFailed = true;
@@ -1129,33 +1156,37 @@ export async function runChat(args: {
           throw new SalesError(
             "A análise não concluiu a etapa de verificação. Nenhum relatório parcial foi publicado.",
           );
-        if (response.status === "incomplete")
-          throw deep
-            ? new SalesError(
-                "A análise atingiu o limite de resposta desta execução. As propostas preparadas foram preservadas no relatório parcial.",
-              )
-            : new IaResponseLimitReached(FREE_RESPONSE_LIMIT_MESSAGE);
-        const raw = response.output_text || response.output.filter((o) => o.type === "message").flatMap((o: any) => o.content).filter((c: any) => c.type === "output_text").map((c: any) => c.text).join("");
+        const truncated = response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens";
         let result: Data;
         try {
+          if (response.status === "incomplete")
+            throw deep
+              ? new SalesError(
+                  "A análise atingiu o limite de resposta desta execução. As propostas preparadas foram preservadas no relatório parcial.",
+                )
+              : new IaResponseLimitReached(FREE_RESPONSE_LIMIT_MESSAGE);
+          const raw = response.output_text || response.output.filter((o) => o.type === "message").flatMap((o: any) => o.content).filter((c: any) => c.type === "output_text").map((c: any) => c.text).join("");
           result = JSON.parse(raw);
           if (isChatConversation && (typeof result?.reply !== "string" || !result.reply.trim() ||
               typeof result.summary !== "string" || Object.keys(result).length !== 2))
             throw new Error("Invalid assistant reply fields");
         } catch (error) {
-          if (!isChatConversation || response.status !== "completed" ||
+          if (!isChatConversation || (!truncated && response.status !== "completed") ||
               response.output.some(o => o.type === "message" && o.content.some(c => c.type === "refusal"))) throw error;
           console.warn("[IA_VENDAS] Invalid assistant reply", {
-            run, round, retry: retriedAssistantJson, reason: error instanceof SyntaxError ? "invalid_json" : "invalid_fields",
+            run, round, retry: !!replyRepair, reason: truncated ? "max_output_tokens" : error instanceof SyntaxError ? "invalid_json" : "invalid_fields",
           });
-          if (retriedAssistantJson) throw error;
-          // Reuse the tool results, discard the malformed message and request only the final text.
-          input = [...input.slice(0, inputLength), {
-            role: "developer", content: 'Responda apenas com JSON válido. Inclua uma resposta não vazia em "reply" e um texto em "summary". Se algo impediu a ação, explique o motivo em "reply". Escape as quebras de linha como \\n dentro das strings.',
-          }];
-          if (Date.now() >= deadline || outputTokens + 500 > maxOutput ||
-              inputTokens + estimateContext() > LIMITS.runInput) throw error;
-          retriedAssistantJson = true;
+          if (replyRepair === "truncated") throw new IaResponseLimitReached(FREE_RESPONSE_LIMIT_MESSAGE);
+          if (replyRepair || Date.now() >= deadline || outputTokens + 500 > maxOutput) throw error;
+          // Discard just this response. Repair text once without replaying tools.
+          const retryInput = await fitAssistantRetry([...input.slice(0, inputLength), {
+            role: "developer", content: truncated
+              ? "A resposta anterior excedeu o limite. Resuma em até 6 linhas com as prioridades e próximos passos. Não repita listas. Use até 300 caracteres em summary. Retorne apenas o JSON solicitado."
+              : 'Responda apenas com JSON válido. Inclua uma resposta não vazia em "reply" e um texto em "summary". Se algo impediu a ação, explique o motivo em "reply". Escape as quebras de linha como \\n dentro das strings.',
+          }]);
+          if (!retryInput || Date.now() >= deadline) throw error;
+          input = retryInput;
+          replyRepair = truncated ? "truncated" : "invalid";
           maxRounds = round + 1;
           continue;
         }
@@ -1233,20 +1264,20 @@ export async function runChat(args: {
           reply = report.summary;
         } else {
           const validated = await proposalReply(String(result.reply || ""), cards, restaurant, conversation);
-          if (isChatConversation && !retriedAssistantJson && validated === MISSING_PROPOSAL_CARD_REPLY &&
+          if (isChatConversation && !replyRepair && validated === MISSING_PROPOSAL_CARD_REPLY &&
               !retriedMissingProposal && !assistantRetryFailed && !imageLimitNotice && Date.now() < deadline) {
             const correction = {
               role: "developer" as const,
               content: "A resposta anterior afirmou ter uma proposta ou prévia pronta, mas a validação não encontrou um cartão válido nesta conversa. Corrija a resposta: reutilize apenas uma proposta válida desta conversa, ou use as ferramentas disponíveis para preparar a alteração solicitada, lendo os dados necessários. Não invente IDs, não repita propostas já criadas nem aplique mudanças sem aprovação. Se não for possível ou necessário criar uma proposta, responda diretamente sem afirmar que ela existe.",
             };
-            const retryContext = estimateInputTokens([...input, correction]) + attachments.length * 5000 + replyFormatTokens;
-            if (retryContext * 2 + chatToolTokens <= LIMITS.runInput - inputTokens &&
-                maxOutput - outputTokens >= chatResponseTokens + 500) {
+            const retryInput = maxOutput - outputTokens >= chatResponseTokens + 500 &&
+              await fitAssistantRetry([...input, correction], chatToolTokens);
+            if (retryInput) {
               retriedMissingProposal = true;
               retryingMissingProposal = true;
               correctingProposalReply = true;
-              maxRounds = round + 3;
-              input.push(correction);
+              maxRounds = round + (assistantInputLimit > LIMITS.runInput ? 2 : 3);
+              input = retryInput;
               continue;
             }
           }
@@ -1735,14 +1766,29 @@ export async function runChat(args: {
         maxRounds = round + 1;
         input.push({ role: "developer", content: "A única nova tentativa falhou. Finalize a resposta com o que foi concluído, explique o impedimento e preserve as propostas já registradas." });
       } else if (failedAssistantTools.size && !retryTools.size && !finalRound) {
-        pendingToolRetries = failedAssistantTools;
-        maxRounds = Math.max(maxRounds, round + 2);
-        if (failedAssistantTools.has("propose_action")) retriedMissingProposal = true;
-        input.push({ role: "developer", content:
+        const schemas = retrySchemas(failedAssistantTools);
+        const correction = { role: "developer", content:
           "Faça uma única nova tentativa das ferramentas que falharam: " + [...failedAssistantTools].join(", ") + ". " +
           "Corrija os argumentos usando os erros retornados e os dados já verificados. Nunca repita chamadas bem-sucedidas nem invente registros. " +
           `Em propose_action, use até ${LIMITS.operations} operações por proposta. Divida alterações independentes em propostas menores, preservando as dependências atômicas e excluindo invalid_records.`,
-        });
+        };
+        const retryInput = schemas.length === failedAssistantTools.size &&
+          maxOutput - outputTokens >= 1000 && Date.now() < deadline &&
+          await fitAssistantRetry([...input, correction], estimateInputTokens(schemas));
+        if (retryInput) {
+          input = retryInput;
+          pendingToolRetries = failedAssistantTools;
+          maxRounds = assistantInputLimit > LIMITS.runInput ? round + 2 : Math.max(maxRounds, round + 2);
+          if (failedAssistantTools.has("propose_action")) retriedMissingProposal = true;
+        } else {
+          assistantRetryFailed = true;
+          maxRounds = round + 1;
+          const reason = schemas.length !== failedAssistantTools.size ? "unavailable_tool"
+            : Date.now() >= deadline ? "deadline" : maxOutput - outputTokens < 1000 ? "output_budget" : "input_budget";
+          for (const name of failedAssistantTools)
+            await recordTokens(restaurant, run, 0, 0, { round, phase: "tool", name, status: "retry_skipped", reason });
+          input.push({ role: "developer", content: "Não foi possível repetir a tentativa. Explique o impedimento e preserve as propostas já registradas." });
+        }
       }
       if (deep && failedAnalysisProposal && round < LIMITS.analysisRounds - 1) {
         input.push({ role: "developer", content: "Uma ou mais propostas falharam. Na próxima verificação, corrija apenas os registros que falharam usando os erros e dados verificados, sem repetir propostas confirmadas." });

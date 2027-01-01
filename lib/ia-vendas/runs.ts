@@ -194,6 +194,26 @@ export async function beginRun(
     return null;
   });
 }
+// Only extend a fully included Assistant run. Never draw on purchased credits.
+export async function reserveAssistantRetryInput(restaurant: string, id: string, extra: number) {
+  if (!Number.isSafeInteger(extra) || extra <= 0 || extra > LIMITS.assistantRetryInput) return false;
+  return withTransaction(async c => {
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,1))", [restaurant]);
+    const result = await c.query(
+      `UPDATE public.ia_vendas_runs r
+       SET reserved_input=reserved_input+$3, credit_included_input=credit_included_input+$3::int
+       WHERE r.restaurant_id=$1 AND r.id=$2 AND r.kind='chat' AND r.status='running'
+         AND r.created_at>=date_trunc('month',now())
+         AND r.reserved_input=$4 AND r.credit_included_input=$4::int AND r.credit_input_reserved=0
+         AND (SELECT coalesce(sum(greatest(input_tokens,CASE WHEN status='running' THEN reserved_input ELSE 0 END)),0)
+              FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='chat'
+              AND created_at>=date_trunc('month',now())) + $3::int <= $5`,
+      [restaurant, id, extra, LIMITS.runInput, LIMITS.monthlyChatInput],
+    );
+    return result.rowCount === 1;
+  });
+}
+
 export async function recordTokens(
   restaurant: string,
   id: string,

@@ -15,6 +15,7 @@ export const LIMITS = {
   images: 75,
   imageBatch: 8,
   runInput: 100_000,
+  assistantRetryInput: 20_000,
   monthlyChatInput: 2_000_000,
   monthlyChatOutput: 120_000,
   analysisInput: 200_000,
