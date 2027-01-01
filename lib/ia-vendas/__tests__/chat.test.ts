@@ -23,7 +23,7 @@ import { LIMITS } from "../config";
 import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, NoProposalChanges, SalesError, type Data } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { context, measure, readData } from "../data";
-import { beginRun, recordTokens, finishRun } from "../runs";
+import { beginRun, recordTokens, finishRun, reserveAssistantRetryInput } from "../runs";
 import { propose, proposeSplit } from "../actions";
 import { applyProposal } from "../application";
 import { analysisPhotos, previewImage, prepareImagePreview } from "../images";
@@ -48,6 +48,7 @@ jest.mock("../data", () => ({
 }));
 jest.mock("../runs", () => ({
   beginRun: jest.fn(),
+  reserveAssistantRetryInput: jest.fn(),
   recordTokens: jest.fn(),
   finishRun: jest.fn(),
 }));
@@ -2039,6 +2040,87 @@ test("assistant skips JSON retry when the input budget is exhausted", async () =
   await runChat({ ...args, deep: false });
   expect(create).toHaveBeenCalledTimes(1);
   expect(args.send).toHaveBeenCalledWith("error", expect.any(Object));
+});
+
+const truncatedReply = {
+  ...assistantOutput('{"reply":"Parcial'), status: "incomplete",
+  incomplete_details: { reason: "max_output_tokens" },
+  output: [{ type: "message", content: [{ type: "output_text", text: '{"reply":"Parcial' }] }],
+  usage: { input_tokens: 14_638, output_tokens: 2500 },
+};
+
+test.each([true, false])("truncated Assistant text gets one short repair without replaying tools (recovers: %s)", async recover => {
+  mockAssistantHistory("");
+  (readData as jest.Mock).mockResolvedValueOnce({ rows: [{ name: "Café" }] });
+  create.mockResolvedValueOnce({
+    ...assistantOutput(""), output: [{ type: "function_call", name: "read_data", call_id: "items", arguments: '{"entity":"items"}' }],
+  }).mockResolvedValueOnce(truncatedReply).mockResolvedValueOnce(recover
+    ? assistantOutput('{"reply":"Resumo.","summary":""}') : truncatedReply);
+  await runChat({ ...args, deep: false, text: "Revise meus itens" });
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(readData).toHaveBeenCalledTimes(1);
+  const retry = create.mock.calls[2][0];
+  expect(retry).toMatchObject({ tools: [], tool_choice: "none", text: { format: { strict: true } } });
+  expect(retry.input).not.toContainEqual(truncatedReply.output[0]);
+  expect(retry.input).toContainEqual(expect.objectContaining({ type: "function_call_output", call_id: "items" }));
+  expect(retry.input.at(-1).content).toContain("Resuma");
+  expect((finishRun as jest.Mock).mock.calls[0][2]).toMatchObject(recover
+    ? { reply: "Resumo." } : { quota_exempt: true, reply: expect.stringContaining("Divida o pedido") });
+});
+
+test("content filtering never triggers a short reply retry", async () => {
+  mockAssistantHistory("");
+  create.mockResolvedValueOnce({ ...truncatedReply, incomplete_details: { reason: "content_filter" } });
+  await runChat({ ...args, deep: false });
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+test("compact only old history so a pending proposal can be retried before synthesis", async () => {
+  mockAssistantHistory("");
+  const original = (query as jest.Mock).getMockImplementation()!;
+  const current = { role: "user", content: "Corrija o preço deste item." };
+  const older = { role: "assistant", content: "x".repeat(40_000) };
+  (query as jest.Mock).mockImplementation((sql: string, params: unknown[]) =>
+    sql.startsWith("SELECT role,content,cards") ? { rows: [current, older] } : original(sql, params));
+  const proposal = { type: "function_call", name: "propose_action", call_id: "p",
+    arguments: JSON.stringify({ operations: [{ entity: "items", kind: "update", id: "item", values: { price_cents: 1000 } }] }) };
+  (propose as jest.Mock).mockRejectedValueOnce(new SalesError("Dados inválidos."));
+  create.mockResolvedValueOnce({ ...assistantOutput(""), output: [proposal], usage: { input_tokens: 30_000, output_tokens: 800 } })
+    .mockResolvedValueOnce({ ...assistantOutput(""), output: [{ ...proposal, call_id: "corrected" }] })
+    .mockResolvedValueOnce(assistantOutput('{"reply":"Veja o resultado.","summary":""}'));
+  await runChat({ ...args, deep: false, text: current.content });
+  const retry = create.mock.calls[1][0];
+  expect(create.mock.calls[0][0].input).toContainEqual(older);
+  expect(retry.input).not.toContainEqual(older);
+  expect(retry.input).toContainEqual(current);
+  expect(retry.input).toContainEqual(proposal);
+  expect(retry.input).toContainEqual(expect.objectContaining({ call_id: "p", output: expect.stringContaining("Dados inválidos") }));
+  expect(retry.tools.map((tool: Data) => tool.name)).toEqual(["propose_action"]);
+  expect(propose).toHaveBeenCalledTimes(2);
+  expect(reserveAssistantRetryInput).not.toHaveBeenCalled();
+});
+
+test.each([true, false])("only available included input can extend a tool retry (reserved: %s)", async reserved => {
+  mockAssistantHistory("");
+  (reserveAssistantRetryInput as jest.Mock).mockResolvedValueOnce(reserved);
+  (readData as jest.Mock).mockRejectedValueOnce(new Error("Temporary")).mockResolvedValue({ rows: [] });
+  const read = { type: "function_call", name: "read_data", call_id: "r", arguments: '{"entity":"items"}' };
+  create.mockResolvedValueOnce({ ...assistantOutput(""), output: [read], usage: { input_tokens: 81_000, output_tokens: 100 } });
+  if (reserved) create.mockResolvedValueOnce({ ...assistantOutput(""), output: [{ ...read, call_id: "second" }] });
+  create.mockResolvedValueOnce(assistantOutput('{"reply":"Concluído.","summary":""}'));
+  await runChat({ ...args, deep: false });
+  expect(reserveAssistantRetryInput).toHaveBeenCalledTimes(1);
+  const extra = (reserveAssistantRetryInput as jest.Mock).mock.calls[0][2];
+  expect(extra).toBeGreaterThan(0);
+  expect(extra).toBeLessThanOrEqual(LIMITS.assistantRetryInput);
+  expect(readData).toHaveBeenCalledTimes(reserved ? 2 : 1);
+  expect(create.mock.calls.at(-1)[0]).toMatchObject({ tools: [], tool_choice: "none" });
+  if (!reserved) {
+    expect(JSON.stringify(create.mock.calls[1][0].input)).not.toContain("Faça uma única nova tentativa");
+    expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({
+      name: "read_data", status: "retry_skipped", reason: "input_budget",
+    }));
+  }
 });
 
 test("assistant saves room for a final reply inside the shared turn budget", async () => {

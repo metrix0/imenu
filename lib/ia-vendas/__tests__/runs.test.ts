@@ -1,4 +1,4 @@
-import { beginRun, finishRun } from "../runs";
+import { beginRun, finishRun, reserveAssistantRetryInput } from "../runs";
 import { query, withTransaction } from "@/lib/database/sql";
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/database/sql", () => ({
@@ -192,4 +192,18 @@ test("rechecks scheduled eligibility after taking the restaurant lock before any
   expect(sql).toContain("v.created_at >= due.cycle_started_at");
   expect(sql).toContain(") < 3");
   expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(false);
+});
+
+test("Assistant retries can only extend an included reservation within the monthly allowance", async () => {
+  await expect(reserveAssistantRetryInput("restaurant", "run", 20_001)).resolves.toBe(false);
+  expect(withTransaction).not.toHaveBeenCalled();
+  c.query.mockResolvedValueOnce({}).mockResolvedValueOnce({ rowCount: 1 });
+  await expect(reserveAssistantRetryInput("restaurant", "run", 8000)).resolves.toBe(true);
+  expect(c.query.mock.calls[0][0]).toContain("pg_advisory_xact_lock");
+  const [sql, params] = c.query.mock.calls[1];
+  expect(sql).toContain("r.credit_input_reserved=0");
+  expect(sql).toContain("r.reserved_input=$4");
+  expect(sql).not.toContain("ia_vendas_credit_balances");
+  expect(params).toEqual(["restaurant", "run", 8000, 100_000, 2_000_000]);
+  await expect(reserveAssistantRetryInput("restaurant", "run", 8000)).resolves.toBe(false);
 });
