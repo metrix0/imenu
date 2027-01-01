@@ -1,5 +1,13 @@
 # iMenu
 
+## English overview
+
+iMenu is a production ordering platform for restaurants, built with Next.js, TypeScript, and PostgreSQL. As founder and lead engineer, I designed the architecture and built the core ordering workflows. The platform recorded **23,000+ completed orders in December 2026** across its ordering channels.
+
+**How Pix checkout recovers a lost response.** A payment provider can create a Pix charge even when the checkout request loses its reply. iMenu uses a stable reference tied to the order and looks up a matching Pix charge by reference, payment method, and exact amount before deciding whether to retry. If it finds a match, checkout can reuse the original charge.
+
+[Live product](https://www.imenuapp.com.br/) · [Pix implementation](lib/payments/mercadoPagoPix.ts) · [Recovery tests](lib/payments/mercadoPagoPix.test.ts)
+
 **Cardápio digital, pedidos e gestão para restaurantes — em um só lugar.**
 
 O iMenu permite que restaurantes vendam diretamente pelo próprio cardápio online, recebam pedidos e organizem a operação sem exigir que o cliente instale um aplicativo. O iMenu oferece seu sistema principal gratuitamente, sem taxas sobre pedidos ou limites de uso; funcionalidades complementares podem ter condições próprias.
